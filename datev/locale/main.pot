@@ -1,0 +1,766 @@
+# Translations template for DATEV.
+# Copyright (C) 2026 phamos GmbH
+# This file is distributed under the same license as the DATEV project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: DATEV VERSION\n"
+"Report-Msgid-Bugs-To: info@phamos.eu\n"
+"POT-Creation-Date: 2026-09-30 17:46+0053\n"
+"PO-Revision-Date: 2026-09-30 17:46+0053\n"
+"Last-Translator: info@phamos.eu\n"
+"Language-Team: info@phamos.eu\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.16.0\n"
+
+#: datev/datev/report/datev/datev.py:439
+msgid "<b>Company</b> is a mandatory filter."
+msgstr ""
+
+#: datev/datev/report/datev/datev.py:443
+msgid "<b>From Date</b> is a mandatory filter."
+msgstr ""
+
+#: datev/datev/report/datev/datev.py:447
+msgid "<b>To Date</b> is a mandatory filter."
+msgstr ""
+
+#. Header text in the DATEV Workspace
+#: datev/datev/workspace/datev/datev.json
+msgid "<span class=\"h4\"><b>DATEV</b></span>"
+msgstr ""
+
+#. Label of the account_number_length (Int) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Account Number Length"
+msgstr ""
+
+#. Description of the 'DATEV Account No' (Data) field in DocType 'Journal Entry
+#. Account'
+#: datev/fixtures/custom_field.json
+msgid "Account number of the account in this row. Filled automatically and used as DATEV Konto."
+msgstr ""
+
+#. Description of the 'DATEV Account No' (Data) field in DocType 'Purchase
+#. Invoice Item'
+#: datev/fixtures/custom_field.json
+msgid "Account number of the expense account of this item. Filled automatically and used as DATEV Konto."
+msgstr ""
+
+#. Description of the 'DATEV Account No' (Data) field in DocType 'Sales Invoice
+#. Item'
+#: datev/fixtures/custom_field.json
+msgid "Account number of the income account of this item. Filled automatically and used as DATEV Konto (Erlöskonto)."
+msgstr ""
+
+#. Description of the 'DATEV Account No' (Data) field in DocType 'Purchase
+#. Invoice'
+#: datev/fixtures/custom_field.json
+msgid "Account number of the payable account (Credit To). Filled automatically and used as DATEV Gegenkonto."
+msgstr ""
+
+#. Description of the 'DATEV Account No' (Data) field in DocType 'Sales
+#. Invoice'
+#: datev/fixtures/custom_field.json
+msgid "Account number of the receivable account (Debit To). Filled automatically and used as DATEV Gegenkonto."
+msgstr ""
+
+#. Name of a role
+#: datev/datev/doctype/datev_export/datev_export.json
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Accounts Manager"
+msgstr ""
+
+#. Name of a role
+#: datev/datev/doctype/datev_export/datev_export.json
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Accounts User"
+msgstr ""
+
+#. Label of the invoice_amount_basis (Data) field in DocType 'DATEV Export'
+#. Label of the invoice_amount_basis (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_export/datev_export.json
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Amount Basis"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.py:38
+msgid "Amount Basis must be Net or Gross."
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:250
+msgid "An export for this period already exists ({0} on {1}). Create another export anyway?"
+msgstr ""
+
+#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+msgid "Asset"
+msgstr ""
+
+#. Label of the custom_bu_schlussel (Data) field in DocType 'Item Tax Template'
+#. Label of the custom_bu_schlussel (Data) field in DocType 'Journal Entry
+#. Account'
+#. Label of the custom_bu_schlussel (Data) field in DocType 'Payment Entry'
+#. Label of the custom_bu_schlussel (Data) field in DocType 'Purchase Invoice
+#. Item'
+#. Label of the custom_bu_schlussel (Data) field in DocType 'Sales Invoice
+#. Item'
+#: datev/fixtures/custom_field.json
+msgid "BU-Schlüssel"
+msgstr ""
+
+#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+msgid "Bank Reconciliation"
+msgstr ""
+
+#. Option for the 'Party Account Type' (Select) field in DocType 'DATEV
+#. Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+msgid "Both"
+msgstr ""
+
+#. Label of the section_break_export_mode (Section Break) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Buchungsstapel Export"
+msgstr ""
+
+#. Label of a Workspace Sidebar Item
+#: datev/workspace_sidebar/datev_integration.json
+msgid "CSV-Export"
+msgstr ""
+
+#. Label of a Workspace Sidebar Item
+#: datev/workspace_sidebar/datev_integration.json
+msgid "CSV-Export Settings"
+msgstr ""
+
+#: datev/datev/report/datev/datev.js:52
+msgid "Change DATEV Settings"
+msgstr ""
+
+#. Label of the client (Link) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Client"
+msgstr ""
+
+#. Label of the client_number (Data) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Client ID"
+msgstr ""
+
+#. Label of the company (Link) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+#: datev/datev/page/datev/datev.js:31 datev/datev/report/datev/datev.js:5
+msgid "Company"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:220
+msgid "Company, From Date and To Date are required."
+msgstr ""
+
+#. Label of a Card Break in the DATEV Workspace
+#: datev/datev/page/datev/datev.js:115 datev/datev/workspace/datev/datev.json
+msgid "Configuration"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:104
+msgid "Connections"
+msgstr ""
+
+#. Label of the consultant (Link) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Consultant"
+msgstr ""
+
+#. Description of the 'Export Mode' (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Consultant Booking groups SI/PI/PE/JE with Personenkonten and BU-Schlüssel. Raw GL (9090) fallthrough is used only when a voucher cannot be grouped."
+msgstr ""
+
+#. Label of the consultant_number (Data) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Consultant ID"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:169
+msgid "Count of linked documents"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:197
+msgid "Create DATEV Export"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:242
+msgid "Creating DATEV Export..."
+msgstr ""
+
+#. Name of a report
+#. Name of a Workspace
+#. Label of a shortcut in the DATEV Workspace
+#. Label of the custom_datev_section (Section Break) field in DocType 'Item Tax
+#. Template'
+#. Label of the custom_datev_section (Section Break) field in DocType 'Journal
+#. Entry Account'
+#. Label of the custom_datev_section (Section Break) field in DocType 'Journal
+#. Entry'
+#. Label of the custom_datev_section (Section Break) field in DocType 'Payment
+#. Entry'
+#. Label of the custom_datev_section (Section Break) field in DocType 'Purchase
+#. Invoice Item'
+#. Label of the custom_datev_section (Section Break) field in DocType 'Purchase
+#. Invoice'
+#. Label of the custom_datev_section (Section Break) field in DocType 'Sales
+#. Invoice Item'
+#. Label of the custom_datev_section (Section Break) field in DocType 'Sales
+#. Invoice'
+#: datev/datev/page/datev/datev.js:4 datev/datev/report/datev/datev.json
+#: datev/datev/workspace/datev/datev.json datev/fixtures/custom_field.json
+msgid "DATEV"
+msgstr ""
+
+#: datev/public/js/journal_entry.js:214
+msgid "DATEV ({0}): set Item Tax Template on revenue/expense lines to group export"
+msgstr ""
+
+#. Label of the custom_datev_account_no (Data) field in DocType 'Journal Entry
+#. Account'
+#. Label of the custom_datev_account_no (Data) field in DocType 'Journal Entry'
+#. Label of the custom_datev_account_no (Data) field in DocType 'Payment Entry'
+#. Label of the custom_datev_account_no (Data) field in DocType 'Purchase
+#. Invoice Item'
+#. Label of the custom_datev_account_no (Data) field in DocType 'Purchase
+#. Invoice'
+#. Label of the custom_datev_account_no (Data) field in DocType 'Sales Invoice
+#. Item'
+#. Label of the custom_datev_account_no (Data) field in DocType 'Sales Invoice'
+#: datev/fixtures/custom_field.json
+msgid "DATEV Account No"
+msgstr ""
+
+#. Label of the custom_datev_against_account_no (Data) field in DocType
+#. 'Payment Entry'
+#: datev/fixtures/custom_field.json
+msgid "DATEV Against Account No"
+msgstr ""
+
+#. Label of the custom_datev_auto_tax (Check) field in DocType 'Journal Entry
+#. Account'
+#: datev/fixtures/custom_field.json
+msgid "DATEV Auto Tax"
+msgstr ""
+
+#. Description of the 'BU-Schlüssel' (Data) field in DocType 'Item Tax
+#. Template'
+#: datev/fixtures/custom_field.json
+#, python-format
+msgid "DATEV BU-Schlüssel (tax key) for this tax template, for example 3 for 19 % output tax. Ask your tax consultant for the correct key. Invoice items and journal entry rows copy it from here."
+msgstr ""
+
+#. Description of the 'Receive BU-Schlüssel' (Data) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "DATEV BU-Schlüssel for incoming payments (Payment Entry type Receive)"
+msgstr ""
+
+#. Description of the 'Pay BU-Schlüssel' (Data) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "DATEV BU-Schlüssel for outgoing payments (Payment Entry type Pay)"
+msgstr ""
+
+#. Description of the 'BU-Schlüssel' (Data) field in DocType 'Payment Entry'
+#: datev/fixtures/custom_field.json
+msgid "DATEV BU-Schlüssel for this payment, taken from DATEV Settings of the company (Receive or Pay). Filled automatically on save."
+msgstr ""
+
+#. Description of the 'BU-Schlüssel' (Data) field in DocType 'Purchase Invoice
+#. Item'
+#. Description of the 'BU-Schlüssel' (Data) field in DocType 'Sales Invoice
+#. Item'
+#: datev/fixtures/custom_field.json
+msgid "DATEV BU-Schlüssel from the Item Tax Template of this item. Filled automatically."
+msgstr ""
+
+#. Description of the 'BU-Schlüssel' (Data) field in DocType 'Journal Entry
+#. Account'
+#: datev/fixtures/custom_field.json
+msgid "DATEV BU-Schlüssel, copied from the selected Item Tax Template."
+msgstr ""
+
+#. Name of a DocType
+#. Label of a Link in the DATEV Workspace
+#: datev/datev/doctype/datev_export/datev_export.json
+#: datev/datev/workspace/datev/datev.json
+msgid "DATEV Export"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:258
+msgid "DATEV Export {0} created"
+msgstr ""
+
+#. Description of the 'DATEV Account No' (Data) field in DocType 'Journal
+#. Entry'
+#: datev/fixtures/custom_field.json
+msgid "DATEV Gegenkonto, filled automatically on save from the customer or supplier row (debtor/creditor number)."
+msgstr ""
+
+#. Description of the 'DATEV Against Account No' (Data) field in DocType
+#. 'Payment Entry'
+#: datev/fixtures/custom_field.json
+msgid "DATEV Gegenkonto, filled automatically on save. Receive: customer debtor/creditor number (Personenkonto). Pay: bank account number."
+msgstr ""
+
+#. Label of a Desktop Icon
+#. Title of a Workspace Sidebar
+#: datev/desktop_icon/datev_integration.json
+#: datev/workspace_sidebar/datev_integration.json
+msgid "DATEV Integration"
+msgstr ""
+
+#. Description of the 'DATEV Account No' (Data) field in DocType 'Payment
+#. Entry'
+#: datev/fixtures/custom_field.json
+msgid "DATEV Konto, filled automatically on save. Receive: bank account number. Pay: supplier debtor/creditor number (Personenkonto)."
+msgstr ""
+
+#. Name of a DocType
+#. Label of a Link in the DATEV Workspace
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+#: datev/datev/workspace/datev/datev.json
+msgid "DATEV Mapping"
+msgstr ""
+
+#. Label of the mapping_fields (Table) field in DocType 'DATEV Mapping'
+#. Name of a DocType
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+#: datev/datev/doctype/datev_mapping_field/datev_mapping_field.json
+msgid "DATEV Mapping Field"
+msgstr ""
+
+#: datev/datev/doctype/datev_mapping/datev_mapping.py:69
+msgid "DATEV Mapping for {0} with Party Account Type {1} already exists ({2})."
+msgstr ""
+
+#. Name of a DocType
+#. Label of a Link in the DATEV Workspace
+#: datev/datev/doctype/datev_settings/datev_settings.json
+#: datev/datev/workspace/datev/datev.json
+msgid "DATEV Settings"
+msgstr ""
+
+#: datev/datev/report/datev/datev.js:39
+msgid "DATEV Settings for your Company are missing. Would you like to create them now?"
+msgstr ""
+
+#: datev/datev/report/datev/datev.py:454
+msgid "DATEV Settings missing"
+msgstr ""
+
+#. Description of the 'Debtor/Creditor Number' (Data) field in DocType 'Party
+#. Account'
+#: datev/fixtures/custom_field.json
+msgid "DATEV debtor or creditor number (Personenkonto) of this customer or supplier for the selected company. Used as Konto or Gegenkonto in the DATEV export. Leave blank to use the account number of the receivable or payable account."
+msgstr ""
+
+#: datev/datev/report/datev/datev.py:425
+msgid "DATEV export failed: {0}"
+msgstr ""
+
+#: datev/public/js/journal_entry.js:200
+msgid "DATEV: set Item Tax Template on business rows {0}"
+msgstr ""
+
+#: datev/public/js/journal_entry.js:206
+msgid "DATEV: will export {0} grouped row(s) ({1} mapping)"
+msgstr ""
+
+#: datev/datev/report/datev/datev.py:464
+msgid "Dates {} and {} are not in the same fiscal year."
+msgstr ""
+
+#. Label of the debtor_creditor_number (Data) field in DocType 'Party Account'
+#: datev/fixtures/custom_field.json
+msgid "Debtor/Creditor Number"
+msgstr ""
+
+#. Label of the section_break_details (Section Break) field in DocType 'DATEV
+#. Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+msgid "Details"
+msgstr ""
+
+#: datev/datev/report/datev/datev.js:45
+msgid "Download DATEV File"
+msgstr ""
+
+#: datev/datev/doctype/datev_export/datev_export.js:4
+msgid "Download ZIP"
+msgstr ""
+
+#. Option for the 'Report Type' (Select) field in DocType 'DATEV Mapping Field'
+#: datev/datev/doctype/datev_mapping_field/datev_mapping_field.json
+msgid "EXTF_Buchungsstapel.csv"
+msgstr ""
+
+#. Option for the 'Report Type' (Select) field in DocType 'DATEV Mapping Field'
+#: datev/datev/doctype/datev_mapping_field/datev_mapping_field.json
+msgid "EXTF_Kontenbeschriftungen.csv"
+msgstr ""
+
+#. Option for the 'Report Type' (Select) field in DocType 'DATEV Mapping Field'
+#: datev/datev/doctype/datev_mapping_field/datev_mapping_field.json
+msgid "EXTF_Kunden.csv"
+msgstr ""
+
+#. Option for the 'Report Type' (Select) field in DocType 'DATEV Mapping Field'
+#: datev/datev/doctype/datev_mapping_field/datev_mapping_field.json
+msgid "EXTF_Lieferanten.csv"
+msgstr ""
+
+#. Label of the error_message (Small Text) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+msgid "Error Message"
+msgstr ""
+
+#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+msgid "Expense Claim"
+msgstr ""
+
+#. Label of the section_break_export (Section Break) field in DocType 'DATEV
+#. Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+#: datev/datev/page/datev/datev.js:305
+msgid "Export"
+msgstr ""
+
+#. Label of the export_file (Attach) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+msgid "Export File"
+msgstr ""
+
+#. Label of the export_mode (Data) field in DocType 'DATEV Export'
+#. Label of the buchungsstapel_export_mode (Select) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_export/datev_export.json
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Export Mode"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.py:30
+msgid "Export Mode must be Consultant Booking."
+msgstr ""
+
+#. Label of the exported_by (Link) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+#: datev/datev/page/datev/datev.js:308
+msgid "Exported By"
+msgstr ""
+
+#. Label of a Card Break in the DATEV Workspace
+#: datev/datev/page/datev/datev.js:119 datev/datev/workspace/datev/datev.json
+msgid "Exports"
+msgstr ""
+
+#. Option for the 'Status' (Select) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+msgid "Failed"
+msgstr ""
+
+#. Label of the from_date (Date) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+#: datev/datev/page/datev/datev.js:43 datev/datev/report/datev/datev.js:14
+msgid "From Date"
+msgstr ""
+
+#: datev/datev/doctype/datev_export/datev_export.py:18
+msgid "From Date cannot be after To Date"
+msgstr ""
+
+#. Option for the 'Status' (Select) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+msgid "Generated"
+msgstr ""
+
+#: datev/public/js/journal_entry.js:108
+msgid "Invalid Item Tax Template for this company."
+msgstr ""
+
+#. Label of the custom_item_tax_template (Link) field in DocType 'Journal Entry
+#. Account'
+#: datev/fixtures/custom_field.json
+msgid "Item Tax Template"
+msgstr ""
+
+#: datev/public/js/journal_entry.js:80
+msgid "Item Tax Template can only be set on revenue/expense lines."
+msgstr ""
+
+#. Description of the 'Item Tax Template' (Link) field in DocType 'Journal
+#. Entry Account'
+#: datev/fixtures/custom_field.json
+msgid "Item Tax Template for this row. When set, the tax row and the BU-Schlüssel are added automatically on save. Leave blank for rows without tax."
+msgstr ""
+
+#: datev/public/js/journal_entry.js:113
+msgid "Item Tax Template has {0} tax rows; DATEV export is best-effort and may be wrong. Prefer a single-rate template."
+msgstr ""
+
+#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+msgid "Journal Entry"
+msgstr ""
+
+#. Label of the map_to_column (Data) field in DocType 'DATEV Mapping Field'
+#: datev/datev/doctype/datev_mapping_field/datev_mapping_field.json
+msgid "Map to Column"
+msgstr ""
+
+#. Label of the map_to_field (Select) field in DocType 'DATEV Mapping Field'
+#: datev/datev/doctype/datev_mapping_field/datev_mapping_field.json
+msgid "Map to Field"
+msgstr ""
+
+#. Label of the naming_series (Select) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+msgid "Naming Series"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:297
+msgid "No exports yet."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:6
+msgid "Open DATEV"
+msgstr ""
+
+#. Label of the opening_against_account_number (Data) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Opening Against Account Number"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.py:25
+msgid "Opening Against Account Number must be {0} digits long"
+msgstr ""
+
+#. Label of the party_account_type (Select) field in DocType 'DATEV Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+msgid "Party Account Type"
+msgstr ""
+
+#. Label of the pay_bu_schluessel (Data) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Pay BU-Schlüssel"
+msgstr ""
+
+#. Option for the 'Party Account Type' (Select) field in DocType 'DATEV
+#. Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+msgid "Payable"
+msgstr ""
+
+#. Label of the section_break_bu_schluessel (Section Break) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Payment BU-Schlüssel"
+msgstr ""
+
+#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+msgid "Payment Entry"
+msgstr ""
+
+#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+msgid "Payroll Entry"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:306
+msgid "Period"
+msgstr ""
+
+#: datev/datev/report/datev/datev.py:453
+msgid "Please create DATEV Settings for Company {}"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:138
+msgid "Please select a Company first."
+msgstr ""
+
+#. Label of the posting_date (Date) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+#: datev/datev/page/datev/datev.js:307
+msgid "Posting Date"
+msgstr ""
+
+#. Label of a Link in the DATEV Workspace
+#: datev/datev/page/datev/datev.js:199 datev/datev/workspace/datev/datev.json
+msgid "Preview Transactions"
+msgstr ""
+
+#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+msgid "Purchase Invoice"
+msgstr ""
+
+#. Option for the 'Party Account Type' (Select) field in DocType 'DATEV
+#. Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+msgid "Receivable"
+msgstr ""
+
+#. Description of the 'Party Account Type' (Select) field in DocType 'DATEV
+#. Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+msgid "Receivable = Customer / Receive side. Payable = Supplier / Pay side. Both = direction-agnostic (typical for Sales/Purchase Invoice)."
+msgstr ""
+
+#. Label of the receive_bu_schluessel (Data) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Receive BU-Schlüssel"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:192
+msgid "Recent Exports"
+msgstr ""
+
+#. Label of the remarks (Small Text) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+#: datev/datev/page/datev/datev.js:68
+msgid "Remarks"
+msgstr ""
+
+#. Label of the report_type (Select) field in DocType 'DATEV Mapping Field'
+#: datev/datev/doctype/datev_mapping_field/datev_mapping_field.json
+msgid "Report Type"
+msgstr ""
+
+#. Label of the row_count (Int) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+msgid "Row Count"
+msgstr ""
+
+#: datev/datev/journal_entry.py:65
+msgid "Row {0}: Item Tax Template cannot be set on Tax accounts."
+msgstr ""
+
+#: datev/datev/journal_entry.py:78
+msgid "Row {0}: Item Tax Template {1} has {2} tax rows; DATEV export is best-effort and may be wrong. Prefer a single-rate template."
+msgstr ""
+
+#: datev/datev/journal_entry.py:71
+msgid "Row {0}: Item Tax Template {1} is invalid for company {2}."
+msgstr ""
+
+#: datev/datev/journal_entry.py:100
+msgid "Row {0}: set Item Tax Template so BU-Schlüssel can be determined for DATEV export."
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:309
+msgid "Rows"
+msgstr ""
+
+#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+msgid "Sales Invoice"
+msgstr ""
+
+#: datev/public/js/journal_entry.js:86
+msgid "Set a Customer or Supplier party row first so DATEV can determine sales vs purchase."
+msgstr ""
+
+#. Description of the 'DATEV Auto Tax' (Check) field in DocType 'Journal Entry
+#. Account'
+#: datev/fixtures/custom_field.json
+msgid "Set by the system on tax rows that were created automatically from an Item Tax Template. Do not edit."
+msgstr ""
+
+#. Label of the status (Select) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+#: datev/datev/page/datev/datev.js:310
+msgid "Status"
+msgstr ""
+
+#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+msgid "Stock Entry"
+msgstr ""
+
+#. Name of a role
+#: datev/datev/doctype/datev_export/datev_export.json
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "System Manager"
+msgstr ""
+
+#. Label of the temporary_against_account_number (Data) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Temporary Against Account Number"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.py:15
+msgid "Temporary Against Account Number must be {0} digits long"
+msgstr ""
+
+#. Label of the to_date (Date) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+#: datev/datev/page/datev/datev.js:52 datev/datev/report/datev/datev.js:21
+msgid "To Date"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:206
+msgid "View"
+msgstr ""
+
+#. Label of the voucher_type (Select) field in DocType 'DATEV Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json
+#: datev/datev/page/datev/datev.js:60 datev/datev/report/datev/datev.js:28
+msgid "Voucher Type"
+msgstr ""
+
+#. Label of the voucher_type (Data) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+msgid "Voucher Type Filter"
+msgstr ""
+
+#. Description of the 'Amount Basis' (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Whether grouped Sales/Purchase Invoice and Journal Entry (with Item Tax Template) Umsatz uses net or gross amounts. Match your Steuerberater BU-Schlüssel configuration. Per-company setting."
+msgstr ""
+
+#. Description of the 'Temporary Against Account Number' (Data) field in
+#. DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Will be used as against account for all normal ledger entries"
+msgstr ""
+
+#. Description of the 'Opening Against Account Number' (Data) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Will be used as against account for opening ledger entries"
+msgstr ""
+
+#. Option for the 'Export Mode' (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "consultant_booking"
+msgstr ""
+
+#. Option for the 'Amount Basis' (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "gross"
+msgstr ""
+
+#. Option for the 'Amount Basis' (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "net"
+msgstr ""
+
