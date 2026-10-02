@@ -7,13 +7,12 @@ from frappe.utils import flt
 
 from datev.datev.report.datev.datev import (
 	get_journal_entry_account_type,
-	get_journal_entry_credit_amount,
-	get_journal_entry_debit_amount,
 	get_journal_entry_row_amount,
 	get_qualifying_journal_entry_grouping,
 	is_purchase_journal_entry_party_row,
 	is_sales_journal_entry_party_row,
 )
+
 
 BUSINESS_ACCOUNT_TYPES = {
 	"Income",

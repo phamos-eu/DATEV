@@ -6,7 +6,8 @@ frappe.query_reports["DATEV"] = {
 			fieldtype: "Link",
 			options: "Company",
 			default:
-				frappe.defaults.get_user_default("Company") || frappe.defaults.get_global_default("Company"),
+				frappe.defaults.get_user_default("Company") ||
+				frappe.defaults.get_global_default("Company"),
 			reqd: 1,
 		},
 		{
@@ -36,7 +37,9 @@ frappe.query_reports["DATEV"] = {
 		frappe.db.exists("DATEV Settings", company).then((settings_exist) => {
 			if (!settings_exist) {
 				frappe.confirm(
-					__("DATEV Settings for your Company are missing. Would you like to create them now?"),
+					__(
+						"DATEV Settings for your Company are missing. Would you like to create them now?"
+					),
 					() => frappe.new_doc("DATEV Settings", { company: company })
 				);
 			}
@@ -44,7 +47,9 @@ frappe.query_reports["DATEV"] = {
 
 		query_report.page.set_primary_action(__("Download DATEV File"), () => {
 			const filters = encodeURIComponent(JSON.stringify(query_report.get_values()));
-			window.open(`/api/method/datev.datev.report.datev.datev.download_datev_csv?filters=${filters}`);
+			window.open(
+				`/api/method/datev.datev.report.datev.datev.download_datev_csv?filters=${filters}`
+			);
 		});
 
 		query_report.page.add_menu_item(__("Change DATEV Settings"), () => {

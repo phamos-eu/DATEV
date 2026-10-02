@@ -24,6 +24,7 @@ from datev.utils.datev_constants import (
 )
 from datev.utils.datev_csv import build_datev_zip_bytes, get_datev_csv, zip_and_download
 
+
 BUCHUNGSSTAPEL_REPORT = "EXTF_Buchungsstapel.csv"
 ACCOUNT_TAX_RATE_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")
 
@@ -699,7 +700,7 @@ def get_invoice_item_tax_grouping_key(item):
 
 
 def normalize_invoice_grouping_value(value):
-	if isinstance(value, (dict, list)):
+	if isinstance(value, dict | list):
 		return json.dumps(value, sort_keys=True, separators=(",", ":"))
 
 	return str(value)

@@ -1,3 +1,4 @@
+/* global datev */
 frappe.provide("datev.journal_entry");
 
 datev.journal_entry = {
@@ -36,8 +37,22 @@ datev.journal_entry = {
 		const hide = is_tax || is_party || cint(row.custom_datev_auto_tax);
 
 		["custom_item_tax_template", "custom_bu_schlussel"].forEach((fieldname) => {
-			frm.set_df_property(fieldname, "hidden", hide ? 1 : 0, frm.doc.name, "accounts", row.name);
-			frm.set_df_property(fieldname, "read_only", hide ? 1 : 0, frm.doc.name, "accounts", row.name);
+			frm.set_df_property(
+				fieldname,
+				"hidden",
+				hide ? 1 : 0,
+				frm.doc.name,
+				"accounts",
+				row.name
+			);
+			frm.set_df_property(
+				fieldname,
+				"read_only",
+				hide ? 1 : 0,
+				frm.doc.name,
+				"accounts",
+				row.name
+			);
 		});
 
 		if (hide && !cint(row.custom_datev_auto_tax)) {
@@ -58,11 +73,15 @@ datev.journal_entry = {
 	},
 
 	lock_auto_tax_row(frm, row) {
-		["account", "debit_in_account_currency", "credit_in_account_currency", "party_type", "party"].forEach(
-			(fieldname) => {
-				frm.set_df_property(fieldname, "read_only", 1, frm.doc.name, "accounts", row.name);
-			}
-		);
+		[
+			"account",
+			"debit_in_account_currency",
+			"credit_in_account_currency",
+			"party_type",
+			"party",
+		].forEach((fieldname) => {
+			frm.set_df_property(fieldname, "read_only", 1, frm.doc.name, "accounts", row.name);
+		});
 	},
 
 	on_account_change(frm, row) {
@@ -162,9 +181,14 @@ datev.journal_entry = {
 						const child = frm.add_child("accounts");
 						Object.keys(row).forEach((key) => {
 							if (
-								!["name", "idx", "parent", "parenttype", "parentfield", "doctype"].includes(
-									key
-								)
+								![
+									"name",
+									"idx",
+									"parent",
+									"parenttype",
+									"parentfield",
+									"doctype",
+								].includes(key)
 							) {
 								child[key] = row[key];
 							}
@@ -197,20 +221,26 @@ datev.journal_entry = {
 			}
 			if (data.missing_bu && data.missing_bu.length) {
 				frm.dashboard.set_headline_alert(
-					__("DATEV: set Item Tax Template on business rows {0}", [data.missing_bu.join(", ")]),
+					__("DATEV: set Item Tax Template on business rows {0}", [
+						data.missing_bu.join(", "),
+					]),
 					"red"
 				);
 			} else if (data.grouped) {
 				const direction_label = data.party_account_type || data.direction || "";
 				frm.dashboard.set_headline_alert(
-					__("DATEV: will export {0} grouped row(s) ({1} mapping)", [data.rows, direction_label]),
+					__("DATEV: will export {0} grouped row(s) ({1} mapping)", [
+						data.rows,
+						direction_label,
+					]),
 					"green"
 				);
 			} else if (data.direction) {
 				frm.dashboard.set_headline_alert(
-					__("DATEV ({0}): set Item Tax Template on revenue/expense lines to group export", [
-						data.party_account_type || data.direction,
-					]),
+					__(
+						"DATEV ({0}): set Item Tax Template on revenue/expense lines to group export",
+						[data.party_account_type || data.direction]
+					),
 					"orange"
 				);
 			}

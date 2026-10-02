@@ -7,7 +7,11 @@ frappe.ui.form.on("DATEV Mapping", {
 
 	voucher_type(frm) {
 		if (!frm.doc.voucher_type) {
-			frm.fields_dict.mapping_fields.grid.update_docfield_property("map_to_field", "options", "");
+			frm.fields_dict.mapping_fields.grid.update_docfield_property(
+				"map_to_field",
+				"options",
+				""
+			);
 			frm.refresh_field("mapping_fields");
 			return;
 		}
