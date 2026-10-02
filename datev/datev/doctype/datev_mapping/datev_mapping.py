@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+
 VOUCHER_TYPE_OPTIONS = [
 	"Sales Invoice",
 	"Purchase Invoice",

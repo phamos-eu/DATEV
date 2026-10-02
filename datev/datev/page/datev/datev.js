@@ -1,3 +1,4 @@
+/* global datev */
 frappe.pages["datev"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({
 		parent: wrapper,
@@ -28,7 +29,8 @@ datev.DatevPage = class DatevPage {
 			fieldtype: "Link",
 			options: "Company",
 			default:
-				frappe.defaults.get_user_default("Company") || frappe.defaults.get_global_default("Company"),
+				frappe.defaults.get_user_default("Company") ||
+				frappe.defaults.get_global_default("Company"),
 			reqd: 1,
 			change: () => this.refresh_company_data(),
 		});
@@ -94,7 +96,9 @@ datev.DatevPage = class DatevPage {
 
 	make_connections() {
 		this.connections_body = this.make_dashboard_section(__("Connections"), "form-links");
-		this.transactions_area = $('<div class="transactions"></div>').appendTo(this.connections_body);
+		this.transactions_area = $('<div class="transactions"></div>').appendTo(
+			this.connections_body
+		);
 
 		const internal_links = {};
 		this.connection_doctypes.forEach((doctype) => {
@@ -184,7 +188,9 @@ datev.DatevPage = class DatevPage {
 
 	make_exports_section() {
 		this.exports_body = this.make_dashboard_section(__("Recent Exports"));
-		this.exports_table = $('<div class="datev-exports-table"></div>').appendTo(this.exports_body);
+		this.exports_table = $('<div class="datev-exports-table"></div>').appendTo(
+			this.exports_body
+		);
 	}
 
 	setup_primary_action() {
@@ -310,9 +316,9 @@ datev.DatevPage = class DatevPage {
 
 		const tbody = table.find("tbody");
 		rows.forEach((row) => {
-			const period = `${frappe.datetime.str_to_user(row.from_date)} – ${frappe.datetime.str_to_user(
-				row.to_date
-			)}`;
+			const period = `${frappe.datetime.str_to_user(
+				row.from_date
+			)} – ${frappe.datetime.str_to_user(row.to_date)}`;
 			$(`
 				<tr>
 					<td><a href="/app/datev-export/${row.name}">${row.name}</a></td>

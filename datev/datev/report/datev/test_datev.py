@@ -16,7 +16,6 @@ from datev.datev.report.datev.datev import (
 	get_account_names,
 	get_customers,
 	get_invoice_item_amount,
-	get_journal_entry_bu_schluessel,
 	get_payment_entry_params,
 	get_purchase_invoice_params,
 	get_sales_invoice_params,
