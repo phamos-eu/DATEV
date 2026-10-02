@@ -29,8 +29,18 @@ erpnext = ">=16.0.0,<17.0.0"
 packages = []
 
 [tool.ruff]
+target-version = "py310"
 line-length = 110
-target-version = "py314"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "tab"
+docstring-code-format = true
+exclude = [
+	"*.pyi",
+	"**/apps/frappe/**/*.py",
+	"**/apps/erpnext/**/*.py",
+]
 
 [tool.ruff.lint]
 select = [
@@ -40,6 +50,7 @@ select = [
     "I",
     "UP",
     "B",
+    "N",
     "RUF",
 ]
 ignore = [
@@ -51,20 +62,21 @@ ignore = [
     "E402", # module level import not at top of file
     "E501", # line too long
     "E741", # ambiguous variable name
-    "F401", # "unused" imports
     "F403", # can't detect undefined names from * import
     "F405", # can't detect undefined names from * import
     "F722", # syntax error in forward type annotation
     "W191", # indentation contains tabs
+    "N815", # mixedCase variable in class scope - DocType field names
+    "N999", # invalid module name - Frappe auto-generates some module names
+    "RUF001", # string contains ambiguous unicode character
     "UP030", # Use implicit references for positional format fields (translations)
     "UP031", # Use format specifiers instead of percent format
     "UP032", # Use f-string instead of `format` call (translations)
-    "UP037", # quoted annotations
-    "UP040", # Use type aliases instead of type annotations
 ]
 typing-modules = ["frappe.types.DF"]
 
-[tool.ruff.format]
-quote-style = "double"
-indent-style = "tab"
-docstring-code-format = true
+fixable = ["ALL"]
+extend-unsafe-fixes = ["F401"] # imports may register hooks/DocTypes; don't auto-delete
+
+[tool.ruff.lint.isort]
+lines-after-imports = 2
