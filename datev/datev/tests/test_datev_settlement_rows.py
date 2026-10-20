@@ -36,6 +36,7 @@ def gl_row(**values):
 		"Beleginfo - Art 1": "Purchase Invoice",
 		"Beleginfo - Inhalt 1": "PINV-0001",
 		"Beleginfo - Art 3": "Supplier",
+		"Fälligkeit": "2026-12-04",
 	}
 	row.update(values)
 	return row
@@ -101,8 +102,9 @@ class TestPurchaseInvoiceSettlementRows(SettlementRowsTestCase):
 		settlement = rows[1]
 		self.assertEqual(settlement[report.ROW_KIND_KEY], report.ROW_KIND_SETTLEMENT)
 		self.assertEqual(settlement[report.PARTY_COLUMN_KEY], KONTO)
-		# The invoice number stays the OPOS key
+		# The invoice number stays the OPOS key; the due date stays on the invoice row only
 		self.assertEqual(settlement["Belegfeld 1"], "PINV-0001")
+		self.assertIsNone(settlement["Fälligkeit"])
 
 	def test_partially_paid_invoice_exports_the_paid_amount(self):
 		rows = self.group(purchase_invoice(is_paid=1, cash_bank_account="Bank - _TG", base_paid_amount=50))
@@ -160,7 +162,7 @@ class TestMappingRouting(SettlementRowsTestCase):
 			KONTO: None,
 			BU: None,
 			UMSATZ: None,
-			"Fälligkeit": "Fälligkeit",
+			"Fälligkeit": None,
 			"Beleginfo - Inhalt 5": "Beleginfo - Inhalt 5",
 		}
 		for column, target in expected.items():
