@@ -2,6 +2,7 @@ import datetime
 import re
 import zipfile
 from csv import QUOTE_NONNUMERIC
+from decimal import Decimal
 from io import BytesIO
 
 import frappe
@@ -13,6 +14,8 @@ from .datev_constants import DataCategory
 
 
 UMSATZ_COLUMN = "Umsatz (ohne Soll/Haben-Kz)"
+KONTO_COLUMN = "Konto"
+GEGENKONTO_COLUMN = "Gegenkonto (ohne BU-Schlüssel)"
 DATEV_ENCODING = "cp1252"
 
 
@@ -43,6 +46,85 @@ def get_exported_by(user):
 	buchhaltung@example.com, and keeps "Administrator" as it is.
 	"""
 	return clean_header_text(str(user or "").split("@", 1)[0], r"\w", 25)
+
+
+class DatevDigits(Decimal):
+	"""Digits that the CSV writes as they are and without quotes (Konto, TTMM dates).
+
+	DATEV defines these fields as unquoted numbers, but they must keep leading zeros
+	("0211" for 2 November), which an int would drop. Being a Decimal, csv.QUOTE_NONNUMERIC
+	leaves it unquoted; ``__str__`` returns the original text.
+	"""
+
+	def __new__(cls, text):
+		number = super().__new__(cls, text)
+		number._text = text
+		return number
+
+	def __str__(self):
+		return self._text
+
+	__repr__ = __str__
+
+
+def to_datev_digits(value):
+	"""``DatevDigits`` for a value made of digits only; anything else is returned unchanged.
+
+	A non-numeric account stays text, so it is written in quotes and the spec check
+	(and DATEV) reports it instead of it being silently changed.
+	"""
+	if value is None or (isinstance(value, float) and value != value):
+		return None
+	text = str(value).strip()
+	if text.isdigit() and text.isascii():
+		return DatevDigits(text)
+	return value
+
+
+def clean_buchungstext(value):
+	"""Buchungstext (field 14): no line breaks or tabs, at most 60 characters."""
+	if value is None or (isinstance(value, float) and value != value):
+		return value
+	text = " ".join(str(value).replace("\t", " ").splitlines())
+	return re.sub(" {2,}", " ", text).strip()[:60]
+
+
+def clean_belegfeld(value):
+	"""Belegfeld 1/2 (fields 11, 12): ASCII letters, digits and $ & % * + - / _, at most 36.
+
+	Belegfeld 1 is the OPOS key. Invoice and payment numbers pass the same cleaning, so a
+	payment still matches its invoice after other characters became "_".
+	"""
+	if value is None or (isinstance(value, float) and value != value):
+		return value
+	return re.sub(r"[^\w$&%*+\-/]", "_", str(value), flags=re.ASCII)[:36]
+
+
+def cut_text(value, max_length):
+	if value is None or (isinstance(value, float) and value != value):
+		return value
+	return str(value)[:max_length]
+
+
+BELEGINFO_ART_COLUMNS = [f"Beleginfo - Art {number}" for number in range(1, 9)]
+
+
+def format_transaction_fields(result):
+	"""Bring the Buchungsstapel columns into DATEV notation, right before writing.
+
+	Done here and not in the pipeline, so the preview report keeps real dates and texts.
+	"""
+	result["Belegdatum"] = result["Belegdatum"].dt.strftime("%d%m").map(to_datev_digits).astype(object)
+	result["Fälligkeit"] = result["Fälligkeit"].map(to_datev_digits).astype(object)
+	for column in (KONTO_COLUMN, GEGENKONTO_COLUMN):
+		result[column] = result[column].map(to_datev_digits).astype(object)
+	result["Buchungstext"] = result["Buchungstext"].map(clean_buchungstext)
+	for column in ("Belegfeld 1", "Belegfeld 2"):
+		result[column] = result[column].map(clean_belegfeld)
+	# Beleginfo - Art is at most 20 characters (^(["].{0,20}["])$)
+	for column in BELEGINFO_ART_COLUMNS:
+		result[column] = result[column].map(lambda value: cut_text(value, 20))
+	return result
 
 
 def get_datev_csv(data, filters, csv_class):
@@ -76,6 +158,10 @@ def get_datev_csv(data, filters, csv_class):
 		# pandas applies `decimal` only to all-float columns. Umsatz arrives as Decimal,
 		# float or str, so format it explicitly: 100,00, unquoted (DATEV field 1).
 		result[UMSATZ_COLUMN] = result[UMSATZ_COLUMN].map(to_datev_amount).astype(object)
+		result = format_transaction_fields(result)
+	elif "Konto" in result.columns:
+		# Master data: Konto (field 1) is an unquoted number, too
+		result["Konto"] = result["Konto"].map(to_datev_digits).astype(object)
 
 	if csv_class.DATA_CATEGORY == DataCategory.ACCOUNT_NAMES:
 		result["Sprach-ID"] = "de-DE"
@@ -87,8 +173,6 @@ def get_datev_csv(data, filters, csv_class):
 		decimal=filters.get("umsatz_decimal_separator") or ",",
 		# Windows "ANSI" encoding
 		encoding="cp1252",
-		# format date as DDMM
-		date_format="%d%m",
 		# Windows line terminator
 		lineterminator="\r\n",
 		# Do not number rows

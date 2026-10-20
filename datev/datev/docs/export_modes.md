@@ -88,6 +88,18 @@ The Payment Entry number stays in Beleginfo - Inhalt 1 in both cases. Lines that
 
 Hardcoded to **`,`** (German DATEV). Not configurable in Settings. The CSV writer formats every Umsatz itself (`100,00`, two decimals, no thousands separator, unquoted), whatever type the grouping or mapping step produced. Rows with an Umsatz of 0,00 are left out of preview and export, because DATEV rejects them.
 
+## File rules checked on export
+
+The CSV writer follows the DATEV-Format field rules (format version 13, CodePage 1252):
+
+- Konto, Gegenkonto, Belegdatum (TTMM) and Fälligkeit (TTMMJJJJ) are unquoted numbers.
+- Buchungstext has no line breaks and at most 60 characters; Beleginfo - Art at most 20.
+- Belegfeld 1 and 2 keep letters, digits and `$ & % * + - / _` only (other characters become `_`), at most 36.
+- More than 99,999 rows are split into `EXTF_Buchungsstapel.csv`, `EXTF_Buchungsstapel_2.csv`, … in the same ZIP.
+- The export stops with a list of vouchers when a Konto or Gegenkonto does not fit the account number length from DATEV Settings (Sachkonten exactly that length, Personenkonten one digit more), because DATEV would reject the whole file.
+
+The test suite checks generated files with the spec validator in `datev/datev/tests/extf_validator.py`.
+
 ## Monthly handoff
 
 Supported path: **DATEV page** → **DATEV Export** DocType (ZIP attachment). See [datev_workflow.md](datev_workflow.md).

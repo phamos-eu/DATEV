@@ -290,8 +290,13 @@ def build_datev_export_filters(company, from_date, to_date, voucher_type=None):
 	return filters
 
 
+# DATEV accepts at most 99,999 bookings per Buchungsstapel file
+MAX_ROWS_PER_BUCHUNGSSTAPEL = 99999
+
+
 def get_datev_csv_files(filters):
 	transactions = prepare_buchungsstapel_transactions(filters)
+	validate_account_number_lengths(transactions, filters)
 	account_names = get_account_names(filters)
 	customers = get_customers(filters)
 	suppliers = get_suppliers(filters)
@@ -299,10 +304,7 @@ def get_datev_csv_files(filters):
 	return {
 		"transactions": transactions,
 		"csv_files": [
-			{
-				"file_name": "EXTF_Buchungsstapel.csv",
-				"csv_data": get_datev_csv(transactions, filters, csv_class=Transactions),
-			},
+			*get_buchungsstapel_csv_files(transactions, filters),
 			{
 				"file_name": "EXTF_Kontenbeschriftungen.csv",
 				"csv_data": get_datev_csv(account_names, filters, csv_class=AccountNames),
@@ -317,6 +319,62 @@ def get_datev_csv_files(filters):
 			},
 		],
 	}
+
+
+def get_buchungsstapel_csv_files(transactions, filters):
+	"""One EXTF_Buchungsstapel.csv, or several (…_2.csv, …_3.csv) above 99,999 rows."""
+	transactions = sorted(transactions, key=lambda row: row.get("Belegdatum"))
+	chunks = [
+		transactions[start : start + MAX_ROWS_PER_BUCHUNGSSTAPEL]
+		for start in range(0, len(transactions), MAX_ROWS_PER_BUCHUNGSSTAPEL)
+	] or [[]]
+
+	files = []
+	for number, chunk in enumerate(chunks, start=1):
+		suffix = "" if number == 1 else f"_{number}"
+		files.append(
+			{
+				"file_name": f"EXTF_Buchungsstapel{suffix}.csv",
+				"csv_data": get_datev_csv(chunk, filters, csv_class=Transactions),
+			}
+		)
+	return files
+
+
+def validate_account_number_lengths(transactions, filters, limit=20):
+	"""Refuse the export when an account number does not fit the Sachkontenlänge.
+
+	DATEV rejects the whole batch at import when a Konto or Gegenkonto has the wrong
+	length: Sachkonten have exactly the Sachkontenlänge from DATEV Settings, Personenkonten
+	(Debitoren/Kreditoren) one digit more. Failing here names the vouchers to fix.
+	"""
+	length = cint(filters.get("account_number_length"))
+	if not length:
+		return
+
+	problems = []
+	for row in transactions:
+		for column in (KONTO_COLUMN, GEGENKONTO_COLUMN):
+			number = str(row.get(column) or "").strip()
+			if number.isdigit() and len(number) in (length, length + 1):
+				continue
+			problems.append(
+				_("{0}: {1} {2}").format(row.get("Belegfeld 1") or "?", _(column), number or _("(empty)"))
+			)
+
+	if not problems:
+		return
+
+	shown = sorted(set(problems))
+	more = len(shown) - limit
+	message = _(
+		"These account numbers do not match the account number length {0} from DATEV Settings "
+		"(Sachkonten {0} digits, Personenkonten {1} digits). DATEV would reject the file:"
+	).format(length, length + 1)
+	message += "<br>" + "<br>".join(frappe.utils.escape_html(problem) for problem in shown[:limit])
+	if more > 0:
+		message += "<br>" + _("… and {0} more").format(more)
+	frappe.throw(message, title=_("DATEV account numbers"))
 
 
 def generate_datev_zip_payload(filters):
@@ -1625,9 +1683,9 @@ def get_sales_invoice_params(filters):
 
 def get_purchase_invoice_params(filters):
 	extra_fields = """
-		, 'Lieferanten-Rechnungsnummer' as 'Beleginfo - Art 5'
+		, 'Lief.-Rechnungsnr.' as 'Beleginfo - Art 5'
 		, pi.bill_no as 'Beleginfo - Inhalt 5'
-		, 'Lieferanten-Rechnungsdatum' as 'Beleginfo - Art 6'
+		, 'Lief.-Rechnungsdatum' as 'Beleginfo - Art 6'
 		, pi.bill_date as 'Beleginfo - Inhalt 6'
 		, pi.due_date as 'Fälligkeit'
 	"""
