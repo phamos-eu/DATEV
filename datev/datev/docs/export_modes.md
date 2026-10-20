@@ -30,6 +30,7 @@ For **Payment Entry** and **Journal Entry**, Mapping owns **Konto / Gegenkonto /
 | PE Pay | Personenkonto | Bank | S |
 | PI Is Paid payment | Kreditor | Kasse/Bank | S |
 | PI write-off | Kreditor | write-off account | S |
+| JE transfer (no party) | Soll account | Haben account | S |
 | JE sales | Erlöskonto | Debitor | H |
 | JE purchase | Aufwand | Kreditor | S |
 
@@ -49,7 +50,7 @@ The only export logic. The DATEV Export record stores it as `consultant_booking`
 
 ### Fallthrough (raw GL + 9090)
 
-Accepted for v1 when a voucher cannot be grouped (e.g. PE with ≠2 GL rows, non-party JE). Those rows keep temporary Gegenkonto and usually blank BU — document for Steuerberater review; export is not blocked.
+Accepted for v1 when a voucher cannot be grouped (e.g. PE with ≠2 GL rows, non-party JE). Those rows keep temporary Gegenkonto and usually blank BU — document for Steuerberater review; export is not blocked. A party-less Journal Entry with exactly two balance-sheet rows (Bank an Kasse) is a transfer and is grouped; other party-less shapes (more than two rows, a tax row, an Income/Expense account) stay raw, and the form shows an orange headline for them. An empty mapped header field never overwrites Konto or Gegenkonto, so fallthrough rows keep 9090.
 
 ### Amount Basis
 

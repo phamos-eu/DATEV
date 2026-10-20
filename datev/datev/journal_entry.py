@@ -8,6 +8,7 @@ from frappe.utils import flt
 from datev.datev.report.datev.datev import (
 	get_journal_entry_account_type,
 	get_journal_entry_row_amount,
+	get_journal_entry_transfer_rows,
 	get_qualifying_journal_entry_grouping,
 	is_purchase_journal_entry_party_row,
 	is_sales_journal_entry_party_row,
@@ -388,6 +389,18 @@ def get_journal_entry_datev_preview(doc):
 		doc = frappe.parse_json(doc)
 		doc = frappe.get_doc(doc)
 
+	soll_row, _haben_row = get_journal_entry_transfer_rows(doc)
+	if soll_row:
+		return {
+			"grouped": True,
+			"rows": 1,
+			"missing_bu": [],
+			"direction": None,
+			"party_account_type": "Both",
+			"transfer": True,
+			"party_less": True,
+		}
+
 	party_row, grouped_row_inputs = get_qualifying_journal_entry_grouping(doc)
 	missing_bu = []
 	if grouped_row_inputs:
@@ -395,13 +408,25 @@ def get_journal_entry_datev_preview(doc):
 			if not (business_row.get("custom_bu_schlussel") or business_row.get("custom_item_tax_template")):
 				missing_bu.append(business_row.idx)
 
+	direction = get_journal_entry_datev_direction(doc)
 	return {
 		"grouped": bool(party_row and grouped_row_inputs),
 		"rows": len(grouped_row_inputs or []),
 		"missing_bu": missing_bu,
-		"direction": get_journal_entry_datev_direction(doc),
+		"direction": direction,
 		"party_account_type": {
 			"sales": "Receivable",
 			"purchase": "Payable",
-		}.get(get_journal_entry_datev_direction(doc) or "", "Both"),
+		}.get(direction or "", "Both"),
+		"transfer": False,
+		"party_less": is_party_less_journal_entry(doc),
 	}
+
+
+def is_party_less_journal_entry(doc):
+	"""True when the Journal Entry has rows with an amount and none of them carries a party."""
+	account_rows = [row for row in (doc.get("accounts") or []) if get_journal_entry_row_amount(row) > 0]
+	if not account_rows:
+		return False
+
+	return not any(row.get("party_type") or row.get("party") for row in account_rows)

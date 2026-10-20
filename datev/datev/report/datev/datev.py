@@ -45,6 +45,10 @@ ROW_KIND_INVOICE_ITEM = "invoice_item"
 ROW_KIND_SETTLEMENT = "settlement"
 ROW_KIND_PAYMENT = "payment"
 ROW_KIND_JOURNAL = "journal"
+ROW_KIND_TRANSFER = "transfer"
+
+# Party-less two-row Journal Entries between these root types export as one transfer row
+TRANSFER_ROOT_TYPES = frozenset({"Asset", "Liability", "Equity"})
 
 AMOUNT_BASIS_NET = "net"
 AMOUNT_BASIS_GROSS = "gross"
@@ -965,6 +969,10 @@ def get_grouped_journal_entry_rows(voucher_no, voucher_rows, filters):
 	if not voucher_doc:
 		return voucher_rows
 
+	soll_row, haben_row = get_journal_entry_transfer_rows(voucher_doc)
+	if soll_row:
+		return get_grouped_journal_entry_transfer_rows(voucher_rows, soll_row, haben_row)
+
 	party_row, grouped_row_inputs = get_qualifying_journal_entry_grouping(voucher_doc)
 	if not party_row or not grouped_row_inputs:
 		return voucher_rows
@@ -1008,6 +1016,80 @@ def get_grouped_journal_entry_rows(voucher_no, voucher_rows, filters):
 		grouped_rows.append(grouped_row)
 
 	return merge_journal_entry_datev_rows(grouped_rows)
+
+
+def get_journal_entry_transfer_rows(voucher_doc):
+	"""Return ``(soll_row, haben_row)`` when the Journal Entry is a party-less transfer.
+
+	A transfer such as "Bank an Kasse" has exactly two rows with an amount, no party,
+	no tax row, both accounts on a balance-sheet root type (Asset / Liability / Equity),
+	and one pure debit and one pure credit row. Any other shape returns ``(None, None)``
+	and keeps its raw GL rows against the temporary account (9090) for review.
+	"""
+	account_rows = [row for row in (voucher_doc.get("accounts") or []) if has_journal_entry_amount(row)]
+	if len(account_rows) != 2:
+		return None, None
+
+	for row in account_rows:
+		if row.get("party_type") or row.get("party") or is_journal_entry_tax_row(row):
+			return None, None
+		if get_journal_entry_account_root_type(row.get("account")) not in TRANSFER_ROOT_TYPES:
+			return None, None
+
+	soll_rows = [
+		row
+		for row in account_rows
+		if get_journal_entry_debit_amount(row) > 0 and get_journal_entry_credit_amount(row) == 0
+	]
+	haben_rows = [
+		row
+		for row in account_rows
+		if get_journal_entry_credit_amount(row) > 0 and get_journal_entry_debit_amount(row) == 0
+	]
+	if len(soll_rows) != 1 or len(haben_rows) != 1:
+		return None, None
+
+	return soll_rows[0], haben_rows[0]
+
+
+def get_grouped_journal_entry_transfer_rows(voucher_rows, soll_row, haben_row):
+	"""Collapse a party-less transfer into one row: Konto = Soll account, Gegenkonto = Haben account, S.
+
+	This is the Payment Entry pattern: Konto is the debited side, so S/H is always S. No BU,
+	because a transfer between balance-sheet accounts carries no tax.
+	"""
+	if len(voucher_rows) != 2:
+		return voucher_rows
+
+	konto = get_journal_entry_export_account_number(soll_row)
+	gegenkonto = get_journal_entry_export_account_number(haben_row)
+	if not konto or not gegenkonto:
+		return voucher_rows
+
+	# GL row order within a voucher is not deterministic, so base the row on the Soll GL row
+	base_row = next(
+		(row for row in voucher_rows if row.get("Soll/Haben-Kennzeichen") == "S"), voucher_rows[0]
+	)
+	# Company currency, like the GL rows (#13 covers foreign-currency amounts)
+	amount = soll_row.get("debit") or soll_row.get("debit_in_account_currency") or 0
+	return [
+		make_datev_row(
+			base_row,
+			kind=ROW_KIND_TRANSFER,
+			konto=konto,
+			gegenkonto=gegenkonto,
+			amount=amount,
+			indicator="S",
+			party_column=None,
+		)
+	]
+
+
+def get_journal_entry_account_root_type(account_name):
+	if not account_name:
+		return ""
+
+	return frappe.db.get_value("Account", account_name, "root_type") or ""
 
 
 def get_journal_entry_export_amount(business_row, tax_row, filters, company=None):
@@ -1662,6 +1744,10 @@ def apply_buchungsstapel_mapping(transactions, filters):
 			if target_column == UMSATZ_COLUMN and normalized is None:
 				# An empty mapped amount must not wipe the amount the row already has
 				continue
+			if target_column in ACCOUNT_COLUMNS and str(normalized).strip() == "":
+				# An empty header field must never blank an account, e.g. the 9090 Gegenkonto
+				# of a Journal Entry that falls through to raw GL rows
+				continue
 
 			row[target_column] = normalized
 
@@ -1720,6 +1806,7 @@ def select_buchungsstapel_field_mappings(mappings, voucher_type, party_account_t
 # Columns a DATEV Mapping may not write on rows the export built for a settlement.
 # Their accounts, amount and BU come from the invoice itself (see get_invoice_settlement_rows).
 SETTLEMENT_OWNED_COLUMNS = frozenset({KONTO_COLUMN, BU_COLUMN, UMSATZ_COLUMN})
+ACCOUNT_COLUMNS = frozenset({KONTO_COLUMN, GEGENKONTO_COLUMN})
 
 
 def get_mapping_target_column(row, mapping):
@@ -1731,6 +1818,13 @@ def get_mapping_target_column(row, mapping):
 	settlement rows a mapped party account goes to the Personenkonto column instead.
 	"""
 	map_to_column = mapping.get("map_to_column")
+
+	if row.get(ROW_KIND_KEY) == ROW_KIND_TRANSFER:
+		# Accounts, amount and BU come from the two account rows; a Journal Entry mapping
+		# is written for party bookings and would put a party account on a transfer
+		if map_to_column in ACCOUNT_COLUMNS or map_to_column in SETTLEMENT_OWNED_COLUMNS:
+			return None
+		return map_to_column
 
 	if row.get(ROW_KIND_KEY) == ROW_KIND_SETTLEMENT:
 		if map_to_column == GEGENKONTO_COLUMN:

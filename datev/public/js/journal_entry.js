@@ -243,6 +243,13 @@ datev.journal_entry = {
 					),
 					"orange"
 				);
+			} else if (data.party_less) {
+				frm.dashboard.set_headline_alert(
+					__(
+						"DATEV: this entry is not grouped and will be exported against the temporary account"
+					),
+					"orange"
+				);
 			}
 		};
 

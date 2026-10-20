@@ -62,3 +62,9 @@ Journal Entries have no items. Use the same **Item Tax Template** master data on
 | Template requirement | Prefer exactly one tax row on the Item Tax Template; multi-rate templates **warn** on save (export may be wrong) |
 
 Party Tax Category still guides which template to pick (Inland Ust vs Inland Vst) — same names as on invoice items.
+
+### Transfer without party
+
+A Journal Entry that only moves money between two balance-sheet accounts, for example **1800 Bank an 1600 Kasse 50,00**, is exported as one row: Konto 1800 (Soll), Gegenkonto 1600 (Haben), S, no BU. No Item Tax Template is needed. The form shows the green "will export 1 grouped row" headline.
+
+Any other Journal Entry without party (more than two rows, a tax row, or an Income/Expense account) is exported row by row against the temporary account (9090), and the form shows an orange headline. Split such entries, or book them with a party, if the Steuerberater should not rebook them.

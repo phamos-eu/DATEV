@@ -370,6 +370,10 @@ msgstr "DATEV-Export fehlgeschlagen: {0}"
 msgid "DATEV: set Item Tax Template on business rows {0}"
 msgstr "DATEV: Artikelsteuervorlage auf den Geschäftszeilen {0} setzen"
 
+#: datev/public/js/journal_entry.js
+msgid "DATEV: this entry is not grouped and will be exported against the temporary account"
+msgstr "DATEV: dieser Buchungssatz wird nicht zusammengefasst und gegen das Interimskonto exportiert"
+
 #: datev/public/js/journal_entry.js:206
 msgid "DATEV: will export {0} grouped row(s) ({1} mapping)"
 msgstr "DATEV: {0} zusammengefasste Zeile(n) werden exportiert (Zuordnung {1})"
