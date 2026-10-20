@@ -21,6 +21,19 @@ def create_default_datev_mappings():
 		upsert_mapping(voucher_type, party_account_type, mappings)
 
 
+def create_missing_default_datev_mappings():
+	"""Create default DATEV Mapping records that do not exist yet; leave existing ones alone.
+
+	Used by the migrate patch on sites that are already in use. A user may have removed
+	rows from a default mapping on purpose (for example the paid_amount → Umsatz row), so
+	an existing record is never completed or changed here.
+	"""
+	for (voucher_type, party_account_type), mappings in get_default_mappings().items():
+		if frappe.db.exists("DATEV Mapping", mapping_name(voucher_type, party_account_type)):
+			continue
+		upsert_mapping(voucher_type, party_account_type, mappings)
+
+
 def mapping_name(voucher_type, party_account_type="Both"):
 	# Must match the autoname expression of DATEV Mapping.
 	return f"{voucher_type} - {party_account_type}"
