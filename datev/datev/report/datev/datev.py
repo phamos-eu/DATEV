@@ -35,6 +35,7 @@ EXPORT_MODE_CONSULTANT = "consultant_booking"
 KONTO_COLUMN = "Konto"
 GEGENKONTO_COLUMN = "Gegenkonto (ohne BU-Schlüssel)"
 BU_COLUMN = "BU-Schlüssel"
+FAELLIGKEIT_COLUMN = "Fälligkeit"
 
 # Row model (see docs/settlement_rows_and_payment_lines.md). Every row the export builds
 # carries its kind and the column that holds the Personenkonto; raw GL rows carry neither.
@@ -706,7 +707,7 @@ def get_invoice_settlement_rows(voucher_type, voucher_doc, base_row, party_konto
 def make_purchase_settlement_row(base_row, party_konto, account, amount, bu_schluessel, filters):
 	# An account without number goes to the temporary against account (9090) for review
 	gegenkonto = get_payment_entry_account_number(account, None) or filters.get("against_account") or ""
-	return make_datev_row(
+	row = make_datev_row(
 		base_row,
 		kind=ROW_KIND_SETTLEMENT,
 		konto=party_konto,
@@ -716,6 +717,9 @@ def make_purchase_settlement_row(base_row, party_konto, account, amount, bu_schl
 		party_column=KONTO_COLUMN,
 		bu_schluessel=bu_schluessel,
 	)
+	# The due date belongs to the open item (the invoice row), not to the payment that clears it
+	row[FAELLIGKEIT_COLUMN] = None
+	return row
 
 
 def get_invoice_base_row(voucher_rows):
@@ -1978,7 +1982,7 @@ def select_buchungsstapel_field_mappings(mappings, voucher_type, party_account_t
 
 # Columns a DATEV Mapping may not write on rows the export built for a settlement.
 # Their accounts, amount and BU come from the invoice itself (see get_invoice_settlement_rows).
-SETTLEMENT_OWNED_COLUMNS = frozenset({KONTO_COLUMN, BU_COLUMN, UMSATZ_COLUMN})
+SETTLEMENT_OWNED_COLUMNS = frozenset({KONTO_COLUMN, BU_COLUMN, UMSATZ_COLUMN, FAELLIGKEIT_COLUMN})
 ACCOUNT_COLUMNS = frozenset({KONTO_COLUMN, GEGENKONTO_COLUMN})
 
 
