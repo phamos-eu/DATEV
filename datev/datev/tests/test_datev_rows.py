@@ -127,13 +127,18 @@ class TestRowFormat(TestCase):
 class TestAccountNumberLengths(TestCase):
 	def test_sachkonto_and_personenkonto_lengths_pass(self):
 		report.validate_account_number_lengths([booking()], {"account_number_length": 4})
+		# DATEV pads short Sachkonten with leading zeros: 420 is SKR03 0420
+		report.validate_account_number_lengths(
+			[booking(Konto="420"), booking(Konto="0420")], {"account_number_length": 4}
+		)
 
 	def test_wrong_lengths_are_refused_with_the_voucher(self):
 		rows = [
 			booking(Konto="84000"),
 			booking(**{"Belegfeld 1": "SINV-0002", "Gegenkonto (ohne BU-Schlüssel)": "100000"}),
 		]
-		rows[0]["Gegenkonto (ohne BU-Schlüssel)"] = "100"
+		# Not a number (a typo in the account number)
+		rows[0]["Gegenkonto (ohne BU-Schlüssel)"] = "84A0"
 		with self.assertRaises(frappe.ValidationError) as raised:
 			report.validate_account_number_lengths(rows, {"account_number_length": 4})
 
@@ -142,9 +147,10 @@ class TestAccountNumberLengths(TestCase):
 		self.assertIn("SINV-0002", message)
 		self.assertNotIn("84000", message)  # five digits are a valid Personenkonto
 
-	def test_missing_account_is_refused(self):
-		with self.assertRaises(frappe.ValidationError):
-			report.validate_account_number_lengths([booking(Konto="")], {"account_number_length": 4})
+	def test_missing_or_zero_account_is_refused(self):
+		for konto in ("", "0000"):
+			with self.subTest(konto=konto), self.assertRaises(frappe.ValidationError):
+				report.validate_account_number_lengths([booking(Konto=konto)], {"account_number_length": 4})
 
 
 class TestFileSplit(TestCase):

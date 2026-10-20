@@ -343,11 +343,13 @@ def get_buchungsstapel_csv_files(transactions, filters):
 
 
 def validate_account_number_lengths(transactions, filters, limit=20):
-	"""Refuse the export when an account number does not fit the Sachkontenlänge.
+	"""Refuse the export when a Konto or Gegenkonto cannot be a DATEV account.
 
-	DATEV rejects the whole batch at import when a Konto or Gegenkonto has the wrong
-	length: Sachkonten have exactly the Sachkontenlänge from DATEV Settings, Personenkonten
-	(Debitoren/Kreditoren) one digit more. Failing here names the vouchers to fix.
+	Personenkonten (Debitoren/Kreditoren) have the Sachkontenlänge from DATEV Settings plus
+	one digit, so no account may be longer than that. Shorter numbers are fine: DATEV pads
+	a Sachkonto with leading zeros (420 is 0420 with length 4). Empty, all-zero or
+	non-numeric values are refused too. DATEV would reject the whole batch otherwise, so
+	failing here names the vouchers to fix.
 	"""
 	length = cint(filters.get("account_number_length"))
 	if not length:
@@ -357,7 +359,7 @@ def validate_account_number_lengths(transactions, filters, limit=20):
 	for row in transactions:
 		for column in (KONTO_COLUMN, GEGENKONTO_COLUMN):
 			number = str(row.get(column) or "").strip()
-			if number.isdigit() and len(number) in (length, length + 1):
+			if number.isdigit() and number.isascii() and int(number) and len(number) <= length + 1:
 				continue
 			problems.append(
 				_("{0}: {1} {2}").format(row.get("Belegfeld 1") or "?", _(column), number or _("(empty)"))
@@ -369,8 +371,8 @@ def validate_account_number_lengths(transactions, filters, limit=20):
 	shown = sorted(set(problems))
 	more = len(shown) - limit
 	message = _(
-		"These account numbers do not match the account number length {0} from DATEV Settings "
-		"(Sachkonten {0} digits, Personenkonten {1} digits). DATEV would reject the file:"
+		"These account numbers do not fit the account number length {0} from DATEV Settings "
+		"(Sachkonten up to {0} digits, Personenkonten {1} digits). DATEV would reject the file:"
 	).format(length, length + 1)
 	message += "<br>" + "<br>".join(frappe.utils.escape_html(problem) for problem in shown[:limit])
 	if more > 0:

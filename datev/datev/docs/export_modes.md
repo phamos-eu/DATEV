@@ -96,7 +96,7 @@ The CSV writer follows the DATEV-Format field rules (format version 13, CodePage
 - Buchungstext has no line breaks and at most 60 characters; Beleginfo - Art at most 20.
 - Belegfeld 1 and 2 keep letters, digits and `$ & % * + - / _` only (other characters become `_`), at most 36.
 - More than 99,999 rows are split into `EXTF_Buchungsstapel.csv`, `EXTF_Buchungsstapel_2.csv`, … in the same ZIP.
-- The export stops with a list of vouchers when a Konto or Gegenkonto does not fit the account number length from DATEV Settings (Sachkonten exactly that length, Personenkonten one digit more), because DATEV would reject the whole file.
+- The export stops with a list of vouchers when a Konto or Gegenkonto is empty, not a number, or longer than a Personenkonto (account number length from DATEV Settings plus one), because DATEV would reject the whole file. Shorter Sachkonten are fine; DATEV pads them with leading zeros.
 
 The test suite checks generated files with the spec validator in `datev/datev/tests/extf_validator.py`.
 
