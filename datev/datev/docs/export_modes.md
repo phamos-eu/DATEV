@@ -6,6 +6,8 @@ Production mode is **Consultant Booking** only (Settings UI). Umsatz decimals ar
 
 See also [accepted_export_contract.md](accepted_export_contract.md) for the frozen orientation matrix.
 
+Planned changes (settlement rows, payment lines, amount pipeline) are designed in [settlement_rows_and_payment_lines.md](settlement_rows_and_payment_lines.md).
+
 ## DATEV Mapping direction (Receivable / Payable / Both)
 
 DATEV Mapping is keyed by **Voucher Type** + **Party Account Type**:

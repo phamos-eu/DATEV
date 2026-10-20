@@ -29,7 +29,7 @@ Installing the app adds the custom fields (see [Custom fields](#custom-fields)) 
 
 The tax category conventions we recommend (e.g. `Inland Ust` / `Inland Vst`) are described in [tax_category_training.md](datev/datev/docs/tax_category_training.md). The app does not create Tax Categories itself.
 
-More: [datev_workflow.md](datev/datev/docs/datev_workflow.md) (monthly handoff), [export_modes.md](datev/datev/docs/export_modes.md).
+More: [datev_workflow.md](datev/datev/docs/datev_workflow.md) (monthly handoff), [export_modes.md](datev/datev/docs/export_modes.md), [settlement_rows_and_payment_lines.md](datev/datev/docs/settlement_rows_and_payment_lines.md) (design for the next export changes).
 
 ## Custom fields
 
