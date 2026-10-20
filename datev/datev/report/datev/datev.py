@@ -15,7 +15,7 @@ from decimal import ROUND_HALF_UP, Decimal
 import frappe
 from erpnext.accounts.utils import get_fiscal_year
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, flt
 
 from datev.utils.datev_amount import is_zero_amount, quantize_amount
 from datev.utils.datev_constants import (
@@ -31,6 +31,20 @@ UMSATZ_COLUMN = "Umsatz (ohne Soll/Haben-Kz)"
 ACCOUNT_TAX_RATE_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")
 
 EXPORT_MODE_CONSULTANT = "consultant_booking"
+
+KONTO_COLUMN = "Konto"
+GEGENKONTO_COLUMN = "Gegenkonto (ohne BU-Schlüssel)"
+BU_COLUMN = "BU-Schlüssel"
+
+# Row model (see docs/settlement_rows_and_payment_lines.md). Every row the export builds
+# carries its kind and the column that holds the Personenkonto; raw GL rows carry neither.
+# The keys start with "_" and are never written: the CSV and the preview use fixed columns.
+ROW_KIND_KEY = "_datev_row_kind"
+PARTY_COLUMN_KEY = "_datev_party_column"
+ROW_KIND_INVOICE_ITEM = "invoice_item"
+ROW_KIND_SETTLEMENT = "settlement"
+ROW_KIND_PAYMENT = "payment"
+ROW_KIND_JOURNAL = "journal"
 
 AMOUNT_BASIS_NET = "net"
 AMOUNT_BASIS_GROSS = "gross"
@@ -562,9 +576,71 @@ def get_grouped_invoice_rows(voucher_type, voucher_no, voucher_rows, filters):
 		)
 
 	if grouped_rows:
-		return list(grouped_rows.values())
+		rows = list(grouped_rows.values())
+		rows.extend(get_invoice_settlement_rows(voucher_type, voucher_doc, base_row, gegenkonto, filters))
+		return rows
 
 	return voucher_rows
+
+
+def get_invoice_settlement_rows(voucher_type, voucher_doc, base_row, party_konto, filters):
+	"""Rows for payments and write-offs that ERPNext posts on the invoice itself.
+
+	Grouping replaces all GL rows of an invoice with its item rows, so these postings would
+	be lost. A Purchase Invoice with "Is Paid" posts Dr Kreditor / Cr Kasse-Bank, and a
+	write-off Dr Kreditor / Cr write-off account. Both follow the Payment Entry "Pay"
+	orientation: Konto = Kreditor, S; a paid return (negative amount) becomes H.
+	Belegfeld 1 stays the invoice number, so DATEV can clear the open item.
+	"""
+	if voucher_type != "Purchase Invoice":
+		return []
+
+	from datev.datev.payment_entry import get_settings_bu_schluessel
+
+	rows = []
+	paid_amount = flt(voucher_doc.get("base_paid_amount") or voucher_doc.get("paid_amount"))
+	if cint(voucher_doc.get("is_paid")) and voucher_doc.get("cash_bank_account") and paid_amount:
+		rows.append(
+			make_purchase_settlement_row(
+				base_row,
+				party_konto=party_konto,
+				account=voucher_doc.get("cash_bank_account"),
+				amount=paid_amount,
+				bu_schluessel=get_settings_bu_schluessel(voucher_doc.get("company"), "pay_bu_schluessel"),
+				filters=filters,
+			)
+		)
+
+	write_off_amount = flt(voucher_doc.get("base_write_off_amount") or voucher_doc.get("write_off_amount"))
+	if voucher_doc.get("write_off_account") and write_off_amount:
+		# No BU: a write-off carries no tax key until the Steuerberater asks for one
+		rows.append(
+			make_purchase_settlement_row(
+				base_row,
+				party_konto=party_konto,
+				account=voucher_doc.get("write_off_account"),
+				amount=write_off_amount,
+				bu_schluessel="",
+				filters=filters,
+			)
+		)
+
+	return rows
+
+
+def make_purchase_settlement_row(base_row, party_konto, account, amount, bu_schluessel, filters):
+	# An account without number goes to the temporary against account (9090) for review
+	gegenkonto = get_payment_entry_account_number(account, None) or filters.get("against_account") or ""
+	return make_datev_row(
+		base_row,
+		kind=ROW_KIND_SETTLEMENT,
+		konto=party_konto,
+		gegenkonto=gegenkonto,
+		amount=amount,
+		indicator=get_party_first_amount_indicator("purchase", amount),
+		party_column=KONTO_COLUMN,
+		bu_schluessel=bu_schluessel,
+	)
 
 
 def get_invoice_base_row(voucher_rows):
@@ -703,12 +779,33 @@ def normalize_invoice_grouping_value(value):
 
 
 def make_grouped_invoice_row(voucher_type, base_row, konto, gegenkonto, bu_schluessel, amount):
+	return make_datev_row(
+		base_row,
+		kind=ROW_KIND_INVOICE_ITEM,
+		konto=konto,
+		gegenkonto=gegenkonto,
+		amount=amount,
+		indicator=get_grouped_invoice_amount_indicator(voucher_type, amount),
+		party_column=GEGENKONTO_COLUMN,
+		bu_schluessel=bu_schluessel,
+	)
+
+
+def make_datev_row(base_row, *, kind, konto, gegenkonto, amount, indicator, party_column, bu_schluessel=""):
+	"""Build one Buchungsstapel row from ``base_row`` (Belegdatum, Belegfeld 1, Beleginfo …).
+
+	``amount`` may be signed; DATEV wants it positive, so the direction lives in
+	``indicator`` (S/H, always relative to Konto). ``kind`` and ``party_column`` drive the
+	mapping routing in ``get_mapping_target_column``.
+	"""
 	row = dict(base_row)
-	row["Umsatz (ohne Soll/Haben-Kz)"] = abs(amount)
-	row["Soll/Haben-Kennzeichen"] = get_grouped_invoice_amount_indicator(voucher_type, amount)
-	row["Konto"] = konto
-	row["Gegenkonto (ohne BU-Schlüssel)"] = gegenkonto
-	row["BU-Schlüssel"] = bu_schluessel
+	row[UMSATZ_COLUMN] = abs(quantize_amount(amount))
+	row["Soll/Haben-Kennzeichen"] = indicator
+	row[KONTO_COLUMN] = konto
+	row[GEGENKONTO_COLUMN] = gegenkonto
+	row[BU_COLUMN] = bu_schluessel or ""
+	row[ROW_KIND_KEY] = kind
+	row[PARTY_COLUMN_KEY] = party_column
 	return row
 
 
@@ -778,6 +875,8 @@ def get_grouped_payment_entry_rows(voucher_no, voucher_rows, filters):
 	base_row["BU-Schlüssel"] = ""
 	# Konto is always the debited side for both Receive (Bank) and Pay (Kreditor)
 	base_row["Soll/Haben-Kennzeichen"] = "S"
+	base_row[ROW_KIND_KEY] = ROW_KIND_PAYMENT
+	base_row[PARTY_COLUMN_KEY] = GEGENKONTO_COLUMN if voucher_doc.payment_type == "Receive" else KONTO_COLUMN
 	return [base_row]
 
 
@@ -904,6 +1003,8 @@ def get_grouped_journal_entry_rows(voucher_no, voucher_rows, filters):
 		grouped_row["Konto"] = konto
 		grouped_row["Gegenkonto (ohne BU-Schlüssel)"] = gegenkonto
 		grouped_row["BU-Schlüssel"] = get_business_row_bu_schluessel(business_row, tax_row)
+		grouped_row[ROW_KIND_KEY] = ROW_KIND_JOURNAL
+		grouped_row[PARTY_COLUMN_KEY] = GEGENKONTO_COLUMN
 		grouped_rows.append(grouped_row)
 
 	return merge_journal_entry_datev_rows(grouped_rows)
@@ -1538,10 +1639,8 @@ def apply_buchungsstapel_mapping(transactions, filters):
 			if not mapping.get("map_to_column") or not mapping.get("map_to_field"):
 				continue
 
-			if should_preserve_existing_mapped_value(
-				row=row,
-				mapping=mapping,
-			):
+			target_column = get_mapping_target_column(row, mapping)
+			if not target_column:
 				continue
 
 			value = resolve_map_to_value(
@@ -1557,14 +1656,14 @@ def apply_buchungsstapel_mapping(transactions, filters):
 
 			normalized = normalize_mapped_value(
 				value,
-				map_to_column=mapping.get("map_to_column"),
+				map_to_column=target_column,
 				account_name_to_number=account_name_to_number,
 			)
-			if mapping.get("map_to_column") == UMSATZ_COLUMN and normalized is None:
+			if target_column == UMSATZ_COLUMN and normalized is None:
 				# An empty mapped amount must not wipe the amount the row already has
 				continue
 
-			row[mapping.get("map_to_column")] = normalized
+			row[target_column] = normalized
 
 	return transactions
 
@@ -1616,6 +1715,34 @@ def select_buchungsstapel_field_mappings(mappings, voucher_type, party_account_t
 	)
 
 	return by_type.get(PARTY_ACCOUNT_TYPE_BOTH) or []
+
+
+# Columns a DATEV Mapping may not write on rows the export built for a settlement.
+# Their accounts, amount and BU come from the invoice itself (see get_invoice_settlement_rows).
+SETTLEMENT_OWNED_COLUMNS = frozenset({KONTO_COLUMN, BU_COLUMN, UMSATZ_COLUMN})
+
+
+def get_mapping_target_column(row, mapping):
+	"""Column a DATEV Mapping value may be written to on ``row``, or ``None`` to skip it.
+
+	Mappings are set up for a voucher's main booking, but one voucher can produce rows of
+	different kinds. A Purchase Invoice mapping that sets Gegenkonto to the Kreditor must
+	not turn a settlement row (Kreditor an Kasse) into Kreditor an Kreditor, so on
+	settlement rows a mapped party account goes to the Personenkonto column instead.
+	"""
+	map_to_column = mapping.get("map_to_column")
+
+	if row.get(ROW_KIND_KEY) == ROW_KIND_SETTLEMENT:
+		if map_to_column == GEGENKONTO_COLUMN:
+			return row.get(PARTY_COLUMN_KEY) or None
+		if map_to_column in SETTLEMENT_OWNED_COLUMNS:
+			return None
+		return map_to_column
+
+	if should_preserve_existing_mapped_value(row=row, mapping=mapping):
+		return None
+
+	return map_to_column
 
 
 def should_preserve_existing_mapped_value(row, mapping):

@@ -28,6 +28,8 @@ For **Payment Entry** and **Journal Entry**, Mapping owns **Konto / Gegenkonto /
 | Purchase Invoice | Aufwand | Kreditor | S |
 | PE Receive | Bank | Personenkonto | S |
 | PE Pay | Personenkonto | Bank | S |
+| PI Is Paid payment | Kreditor | Kasse/Bank | S |
+| PI write-off | Kreditor | write-off account | S |
 | JE sales | Erlöskonto | Debitor | H |
 | JE purchase | Aufwand | Kreditor | S |
 
@@ -40,6 +42,7 @@ The export includes only **submitted** vouchers (`docstatus = 1`). Draft and can
 The only export logic. The DATEV Export record stores it as `consultant_booking` for reference.
 
 - Groups Sales/Purchase Invoice lines by Erlöskonto + tax/BU key
+- Adds settlement rows for postings ERPNext makes on a Purchase Invoice itself: the **Is Paid** payment (Kreditor an Kasse/Bank, Settings pay BU) and a write-off (Kreditor an write-off account, blank BU). An account without number goes to the temporary against account
 - Groups simple Payment Entry (exactly 2 GL rows) and qualifying Journal Entry patterns
 - **Konto / Gegenkonto** for PE/JE from DATEV Mapping; SI/PI from grouping (+ metadata Mapping)
 - Temporary against account (**9090**) is **not** used on successfully grouped rows
