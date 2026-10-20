@@ -8,6 +8,7 @@ Requires Frappe and ERPNext **v16**.
 
 - **Export page** (`/desk/datev`): pick company and period, click **Create DATEV Export**. The ZIP is attached to a **DATEV Export** record, so every handoff is logged (who, when, period, row count). A second export for the same period asks for confirmation first.
 - **Consultant Booking mode**: groups Sales Invoice, Purchase Invoice, Payment Entry and Journal Entry lines into the Konto / Gegenkonto / BU-Schlüssel rows the Steuerberater expects. The fixed rules are in [accepted_export_contract.md](datev/datev/docs/accepted_export_contract.md).
+- **Payments for several invoices**: DATEV Settings → **Payment Lines** decides between one line per invoice or credit note and one line per payment, and whether Belegfeld 1 carries the invoice number. Agree both with your Steuerberater.
 - **Preview**: the **DATEV** query report shows the rows before exporting.
 - **Payment Entry / Journal Entry**: DATEV account numbers and BU-Schlüssel are filled in on save, so the form shows what will be exported. On Journal Entries, selecting an Item Tax Template on a row adds the matching tax row automatically.
 

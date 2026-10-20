@@ -44,7 +44,8 @@ The only export logic. The DATEV Export record stores it as `consultant_booking`
 
 - Groups Sales/Purchase Invoice lines by Erlöskonto + tax/BU key
 - Adds settlement rows for postings ERPNext makes on a Purchase Invoice itself: the **Is Paid** payment (Kreditor an Kasse/Bank, Settings pay BU) and a write-off (Kreditor an write-off account, blank BU). An account without number goes to the temporary against account
-- Groups simple Payment Entry (exactly 2 GL rows) and qualifying Journal Entry patterns
+- Groups Payment Entries whose party rows (one per allocated invoice or credit note, plus an unallocated amount) net exactly to one bank row, see [Payment Lines](#payment-lines)
+- Groups qualifying Journal Entry patterns, including party-less two-row transfers
 - **Konto / Gegenkonto** for PE/JE from DATEV Mapping; SI/PI from grouping (+ metadata Mapping)
 - Temporary against account (**9090**) is **not** used on successfully grouped rows
 
@@ -60,6 +61,28 @@ Accepted for v1 when a voucher cannot be grouped (e.g. PE with ≠2 GL rows, non
 | **Gross** (`gross`) | Net × (1 + tax rate) | BU keys expect gross |
 
 Per-company setting. Applies to grouped SI/PI/JE with Item Tax Template. JE GL stays net.
+
+### Payment Lines
+
+Two per-company DATEV Settings decide how payments look. Agree both with the Steuerberater.
+
+**Lines per Payment** applies when one Payment Entry settles several invoices or credit notes. A payment for a single invoice is always one line.
+
+| Setting | Export | Example: invoice 100,00 − credit note 30,00 = 70,00 bank |
+|---------|--------|----------------------------------------------------------|
+| **per_invoice** (default) | One line per invoice or credit note; credit notes take the opposite S/H | 100,00 S and 30,00 H |
+| **per_payment** | One line with the bank amount | 70,00 S |
+
+Per-invoice lines keep their allocated amount; the `paid_amount` mapping row does not overwrite it. Konto, Gegenkonto and BU still come from the mapping.
+
+**Belegfeld 1 on Payment Lines** sets the document number of a payment line that belongs to one invoice.
+
+| Setting | Belegfeld 1 | Use when |
+|---------|-------------|----------|
+| **payment_entry** (default) | Payment Entry number | The Steuerberater clears open items by hand |
+| **invoice** | Invoice or credit note number | DATEV OPOS should match payment and open item automatically |
+
+The Payment Entry number stays in Beleginfo - Inhalt 1 in both cases. Lines that settle no single invoice (an unallocated amount, or a `per_payment` line for several invoices) keep the Payment Entry number. Payments with deductions (Skonto) or exchange differences are not grouped yet and stay raw (#21).
 
 ### Umsatz Decimal Separator
 

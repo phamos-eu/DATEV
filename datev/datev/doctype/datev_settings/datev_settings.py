@@ -27,3 +27,9 @@ class DATEVSettings(Document):
 
 		if self.invoice_amount_basis not in {"net", "gross", None, ""}:
 			throw(_("Amount Basis must be Net or Gross."))
+
+		if self.get("payment_line_mode") not in {"per_invoice", "per_payment", None, ""}:
+			throw(_("Lines per Payment must be per_invoice or per_payment."))
+
+		if self.get("payment_belegfeld_1") not in {"payment_entry", "invoice", None, ""}:
+			throw(_("Belegfeld 1 on Payment Lines must be payment_entry or invoice."))

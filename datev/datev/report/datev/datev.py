@@ -44,6 +44,7 @@ PARTY_COLUMN_KEY = "_datev_party_column"
 ROW_KIND_INVOICE_ITEM = "invoice_item"
 ROW_KIND_SETTLEMENT = "settlement"
 ROW_KIND_PAYMENT = "payment"
+ROW_KIND_PAYMENT_LINE = "payment_line"
 ROW_KIND_JOURNAL = "journal"
 ROW_KIND_TRANSFER = "transfer"
 
@@ -52,6 +53,14 @@ TRANSFER_ROOT_TYPES = frozenset({"Asset", "Liability", "Equity"})
 
 AMOUNT_BASIS_NET = "net"
 AMOUNT_BASIS_GROSS = "gross"
+
+# DATEV Settings "Lines per Payment" and "Belegfeld 1 on Payment Lines"
+PAYMENT_LINES_PER_INVOICE = "per_invoice"
+PAYMENT_LINES_PER_PAYMENT = "per_payment"
+PAYMENT_BELEGFELD_PAYMENT_ENTRY = "payment_entry"
+PAYMENT_BELEGFELD_INVOICE = "invoice"
+# Settled document of a payment row, used by apply_payment_entry_belegfeld_1
+PAYMENT_REFERENCE_KEY = "_datev_payment_reference"
 
 UMSATZ_DECIMAL_COMMA = ","
 UMSATZ_DECIMAL_DOT = "."
@@ -209,6 +218,8 @@ def get_datev_export_filter_values(company):
 		"opening_account": opening_account or against_account,
 		"invoice_amount_basis": amount_basis,
 		"umsatz_decimal_separator": UMSATZ_DECIMAL_COMMA,
+		"payment_line_mode": settings.get("payment_line_mode") or PAYMENT_LINES_PER_INVOICE,
+		"payment_belegfeld_1": settings.get("payment_belegfeld_1") or PAYMENT_BELEGFELD_PAYMENT_ENTRY,
 	}
 
 
@@ -234,6 +245,8 @@ def prepare_buchungsstapel_transactions(filters):
 	transactions = group_payment_entry_buchungsstapel(transactions, filters)
 	transactions = group_journal_entry_buchungsstapel(transactions, filters)
 	transactions = apply_buchungsstapel_mapping(transactions, filters)
+	# After the mapping: the mapping finds each voucher by its Belegfeld 1
+	transactions = apply_payment_entry_belegfeld_1(transactions, filters)
 	return drop_zero_amount_rows(transactions)
 
 
@@ -855,41 +868,128 @@ def group_payment_entry_buchungsstapel(transactions, filters):
 
 
 def get_grouped_payment_entry_rows(voucher_no, voucher_rows, filters):
-	if len(voucher_rows) != 2:
+	"""Export rows for one Receive/Pay Payment Entry, or its raw GL rows when that is not safe.
+
+	ERPNext posts one party GL row per allocated invoice or credit note (plus one for an
+	unallocated amount) and one bank row. A single party row becomes one line, as before.
+	Several party rows become one line per party row (``per_invoice``) or one line with the
+	bank amount (``per_payment``), see DATEV Settings. Any other shape, for example a
+	deduction or an exchange difference, keeps its raw rows (#21).
+	"""
+	if len(voucher_rows) < 2:
 		return voucher_rows
 
 	voucher_doc = load_voucher_doc("Payment Entry", voucher_no)
 	if not voucher_doc or voucher_doc.payment_type not in {"Receive", "Pay"}:
 		return voucher_rows
 
-	party_row = get_payment_entry_party_row(voucher_rows, voucher_doc)
-	bank_row = next((row for row in voucher_rows if row is not party_row), None)
+	party_rows = get_payment_entry_party_rows(voucher_rows, voucher_doc)
+	other_rows = [row for row in voucher_rows if not any(row is party_row for party_row in party_rows)]
+	if not party_rows or len(other_rows) != 1:
+		return voucher_rows
 
-	# Mapping owns Konto/Gegenkonto via custom_datev_*; fall back if fields empty
+	bank_row = other_rows[0]
+	if len(party_rows) > 1 and not payment_party_rows_settle_bank_row(voucher_doc, party_rows, bank_row):
+		return voucher_rows
+
+	# Mapping owns Konto/Gegenkonto via custom_datev_*; fall back if the fields are empty
 	konto = voucher_doc.get("custom_datev_account_no") or ""
 	gegenkonto = voucher_doc.get("custom_datev_against_account_no") or ""
 	if not konto or not gegenkonto:
-		konto, gegenkonto = get_payment_entry_export_accounts(voucher_doc, party_row, bank_row, filters)
+		konto, gegenkonto = get_payment_entry_export_accounts(voucher_doc, party_rows[0], bank_row, filters)
 	if not konto or not gegenkonto:
 		return voucher_rows
 
-	base_row = dict(party_row or voucher_rows[0])
-	base_row["Konto"] = konto
-	base_row["Gegenkonto (ohne BU-Schlüssel)"] = gegenkonto
-	base_row["BU-Schlüssel"] = ""
-	# Konto is always the debited side for both Receive (Bank) and Pay (Kreditor)
-	base_row["Soll/Haben-Kennzeichen"] = "S"
-	base_row[ROW_KIND_KEY] = ROW_KIND_PAYMENT
-	base_row[PARTY_COLUMN_KEY] = GEGENKONTO_COLUMN if voucher_doc.payment_type == "Receive" else KONTO_COLUMN
-	return [base_row]
+	party_column = GEGENKONTO_COLUMN if voucher_doc.payment_type == "Receive" else KONTO_COLUMN
+
+	if len(party_rows) == 1:
+		row = make_payment_entry_row(party_rows[0], ROW_KIND_PAYMENT, konto, gegenkonto, party_column)
+		set_payment_entry_reference(row, party_rows[0], voucher_no)
+		return [row]
+
+	if filters.get("payment_line_mode") == PAYMENT_LINES_PER_PAYMENT:
+		# One net line; it settles several documents, so it has no single reference
+		row = make_payment_entry_row(party_rows[0], ROW_KIND_PAYMENT, konto, gegenkonto, party_column)
+		row[UMSATZ_COLUMN] = quantize_amount(bank_row.get(UMSATZ_COLUMN))
+		row["Beleginfo - Art 2"] = None
+		row["Beleginfo - Inhalt 2"] = None
+		return [row]
+
+	rows = []
+	for party_row in party_rows:
+		amount = get_payment_party_row_signed_amount(voucher_doc, party_row)
+		row = make_payment_entry_row(party_row, ROW_KIND_PAYMENT_LINE, konto, gegenkonto, party_column)
+		row[UMSATZ_COLUMN] = abs(amount)
+		# Credit notes and supplier debit notes run against the payment direction
+		row["Soll/Haben-Kennzeichen"] = "S" if amount > 0 else "H"
+		set_payment_entry_reference(row, party_row, voucher_no)
+		rows.append(row)
+
+	return rows
 
 
-def get_payment_entry_party_row(voucher_rows, voucher_doc):
-	for row in voucher_rows:
-		if row.get("Beleginfo - Art 3") == voucher_doc.party_type:
-			return row
+def make_payment_entry_row(party_row, kind, konto, gegenkonto, party_column):
+	row = dict(party_row)
+	row[KONTO_COLUMN] = konto
+	row[GEGENKONTO_COLUMN] = gegenkonto
+	row[BU_COLUMN] = ""
+	# Konto is always the debited side, for Receive (Bank) and Pay (Kreditor) alike
+	row["Soll/Haben-Kennzeichen"] = "S"
+	row[ROW_KIND_KEY] = kind
+	row[PARTY_COLUMN_KEY] = party_column
+	return row
 
-	return None
+
+def set_payment_entry_reference(row, party_row, voucher_no):
+	"""Remember the settled invoice of this line for the "Belegfeld 1 on Payment Lines" setting."""
+	reference = party_row.get("Beleginfo - Inhalt 2")
+	if reference and reference != voucher_no:
+		row[PAYMENT_REFERENCE_KEY] = reference
+
+
+def get_payment_entry_party_rows(voucher_rows, voucher_doc):
+	if not voucher_doc.get("party_type"):
+		return []
+
+	return [row for row in voucher_rows if row.get("Beleginfo - Art 3") == voucher_doc.party_type]
+
+
+def get_payment_party_row_signed_amount(voucher_doc, party_row):
+	"""Party row amount, positive in the payment's own direction.
+
+	Receive credits the Debitor for an invoice (H) and debits it for a credit note (S).
+	Pay is the mirror image.
+	"""
+	amount = quantize_amount(party_row.get(UMSATZ_COLUMN)) or Decimal("0")
+	normal_indicator = "H" if voucher_doc.payment_type == "Receive" else "S"
+	return amount if party_row.get("Soll/Haben-Kennzeichen") == normal_indicator else -amount
+
+
+def payment_party_rows_settle_bank_row(voucher_doc, party_rows, bank_row):
+	"""True when the party rows net exactly to the bank posting, so no amount is lost."""
+	bank_indicator = "S" if voucher_doc.payment_type == "Receive" else "H"
+	if bank_row.get("Soll/Haben-Kennzeichen") != bank_indicator:
+		return False
+
+	net = sum(get_payment_party_row_signed_amount(voucher_doc, row) for row in party_rows)
+	return quantize_amount(net) == quantize_amount(bank_row.get(UMSATZ_COLUMN))
+
+
+def apply_payment_entry_belegfeld_1(transactions, filters):
+	"""Put the settled invoice number into Belegfeld 1 when DATEV Settings ask for it.
+
+	This lets DATEV OPOS match the payment and the open item. The Payment Entry number
+	stays in Beleginfo - Inhalt 1.
+	"""
+	if filters.get("payment_belegfeld_1") != PAYMENT_BELEGFELD_INVOICE:
+		return transactions
+
+	for row in transactions:
+		reference = row.get(PAYMENT_REFERENCE_KEY)
+		if reference:
+			row["Belegfeld 1"] = reference
+
+	return transactions
 
 
 def get_payment_entry_export_accounts(voucher_doc, party_row, bank_row, filters):
@@ -1825,6 +1925,10 @@ def get_mapping_target_column(row, mapping):
 		if map_to_column in ACCOUNT_COLUMNS or map_to_column in SETTLEMENT_OWNED_COLUMNS:
 			return None
 		return map_to_column
+
+	if row.get(ROW_KIND_KEY) == ROW_KIND_PAYMENT_LINE and map_to_column in {UMSATZ_COLUMN, "Belegfeld 1"}:
+		# One line per invoice keeps its allocated amount; paid_amount is the whole payment
+		return None
 
 	if row.get(ROW_KIND_KEY) == ROW_KIND_SETTLEMENT:
 		if map_to_column == GEGENKONTO_COLUMN:
