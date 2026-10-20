@@ -132,6 +132,24 @@ class TestPipelineAmounts(TestCase):
 
 		self.assertEqual(row[UMSATZ], Decimal("70.00"))
 
+	def test_text_mapped_to_umsatz_gives_a_clear_message(self):
+		row = {"Beleginfo - Art 1": "Payment Entry", "Belegfeld 1": "PE-0001", UMSATZ: Decimal("70.00")}
+		mapping = {"map_to_field": "remarks", "map_to_column": UMSATZ}
+		with (
+			patch.object(report, "get_buchungsstapel_mappings", return_value=["mapping"]),
+			patch.object(report, "get_account_maps", return_value=({}, {})),
+			patch.object(report, "load_voucher_doc", return_value=frappe._dict(payment_type="Receive")),
+			patch.object(report, "get_voucher_party_account_type", return_value="Receivable"),
+			patch.object(report, "select_buchungsstapel_field_mappings", return_value=[mapping]),
+			patch.object(report, "should_preserve_existing_mapped_value", return_value=False),
+			patch.object(report, "resolve_map_to_value", return_value="Zahlung Oktober"),
+			self.assertRaises(frappe.ValidationError) as raised,
+		):
+			report.apply_buchungsstapel_mapping([row], {"company": "_Test GmbH"})
+
+		self.assertIn("remarks", str(raised.exception))
+		self.assertIn("PE-0001", str(raised.exception))
+
 	def test_zero_rows_are_dropped(self):
 		rows = [{UMSATZ: Decimal("0.00")}, {UMSATZ: Decimal("5.00")}, {UMSATZ: None}]
 		self.assertEqual(report.drop_zero_amount_rows(rows), [{UMSATZ: Decimal("5.00")}, {UMSATZ: None}])
