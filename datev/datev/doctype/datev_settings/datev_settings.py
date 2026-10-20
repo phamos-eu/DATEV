@@ -25,14 +25,5 @@ class DATEVSettings(Document):
 				_("Opening Against Account Number must be {0} digits long").format(self.account_number_length)
 			)
 
-		if self.buchungsstapel_export_mode not in {"consultant_booking", "gl_mirror"}:
-			# gl_mirror is only used internally (tests); the Settings form offers Consultant Booking only.
-			throw(_("Export Mode must be Consultant Booking."))
-
-		if self.buchungsstapel_export_mode == "consultant_booking" and self.invoice_amount_basis not in {
-			"net",
-			"gross",
-			None,
-			"",
-		}:
+		if self.invoice_amount_basis not in {"net", "gross", None, ""}:
 			throw(_("Amount Basis must be Net or Gross."))

@@ -2,7 +2,7 @@
 
 Configure export behaviour in **DATEV Settings** under **Buchungsstapel Export**.
 
-Production mode is **Consultant Booking** only (Settings UI). Umsatz decimals are always **`,`**.
+The export always uses **Consultant Booking**; there is no mode to choose. Umsatz decimals are always **`,`**.
 
 See also [accepted_export_contract.md](accepted_export_contract.md) for the frozen orientation matrix.
 
@@ -37,7 +37,7 @@ The export includes only **submitted** vouchers (`docstatus = 1`). Draft and can
 
 ## Consultant Booking (`consultant_booking`)
 
-Default (and only) production mode.
+The only export logic. The DATEV Export record stores it as `consultant_booking` for reference.
 
 - Groups Sales/Purchase Invoice lines by Erlöskonto + tax/BU key
 - Groups simple Payment Entry (exactly 2 GL rows) and qualifying Journal Entry patterns
