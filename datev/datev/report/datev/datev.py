@@ -1836,11 +1836,26 @@ def apply_buchungsstapel_mapping(transactions, filters):
 			if value is None:
 				continue
 
-			normalized = normalize_mapped_value(
-				value,
-				map_to_column=target_column,
-				account_name_to_number=account_name_to_number,
-			)
+			try:
+				normalized = normalize_mapped_value(
+					value,
+					map_to_column=target_column,
+					account_name_to_number=account_name_to_number,
+				)
+			except ValueError:
+				# A mapping that points Umsatz at a text field; say which one instead of a traceback
+				frappe.throw(
+					_(
+						"DATEV Mapping for {0}: field {1} does not hold an amount ({2}) on {3}. "
+						"Map Umsatz to a currency field."
+					).format(
+						voucher_type,
+						mapping.get("map_to_field"),
+						frappe.bold(frappe.utils.escape_html(str(value))),
+						voucher_no,
+					),
+					title=_("DATEV Mapping"),
+				)
 			if target_column == UMSATZ_COLUMN and normalized is None:
 				# An empty mapped amount must not wipe the amount the row already has
 				continue
