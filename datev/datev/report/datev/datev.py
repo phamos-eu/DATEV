@@ -1129,7 +1129,13 @@ def get_journal_entry_transfer_rows(voucher_doc):
 	no tax row, both accounts on a balance-sheet root type (Asset / Liability / Equity),
 	and one pure debit and one pure credit row. Any other shape returns ``(None, None)``
 	and keeps its raw GL rows against the temporary account (9090) for review.
+
+	Opening entries are never transfers: their rows go against the opening account (9000),
+	which is how DATEV books the Saldenvortrag.
 	"""
+	if voucher_doc.get("is_opening") == "Yes":
+		return None, None
+
 	account_rows = [row for row in (voucher_doc.get("accounts") or []) if has_journal_entry_amount(row)]
 	if len(account_rows) != 2:
 		return None, None

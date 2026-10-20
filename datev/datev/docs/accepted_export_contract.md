@@ -18,7 +18,7 @@ Ownership:
 
 - **SI/PI:** grouping owns Konto/Gegenkonto/BU/Umsatz; Mapping is metadata (Both).
 - **PI settlement rows** (Is Paid payment, write-off): built from the invoice itself, with Belegfeld 1 = invoice number. A paid return flips to H. Mapping never writes Konto, BU or Umsatz on them; a mapped Gegenkonto (the Kreditor) goes to Konto, so payment and invoice use the same Kreditor.
-- **JE transfer (no party):** exactly two rows with an amount, no party, no tax row, both accounts Asset/Liability/Equity (e.g. Bank an Kasse). Grouping takes both accounts from the rows; Mapping never writes Konto, Gegenkonto, BU or Umsatz on it.
+- **JE transfer (no party):** exactly two rows with an amount, no party, no tax row, both accounts Asset/Liability/Equity (e.g. Bank an Kasse), not an opening entry. Grouping takes both accounts from the rows; Mapping never writes Konto, Gegenkonto, BU or Umsatz on it.
 - **PE for several invoices:** one line per allocated invoice or credit note (credit notes flip to H), or one net line, per DATEV Settings **Lines per Payment**. **Belegfeld 1 on Payment Lines** can put the invoice number in Belegfeld 1 for OPOS. Per-invoice lines keep their allocated amount; the `paid_amount` mapping does not overwrite it. See [export_modes.md](export_modes.md#payment-lines).
 - **PE/JE:** Mapping owns Konto/Gegenkonto/BU; PE uses `custom_datev_*` (party = Personenkonto). Grouping collapses rows and sets S/H (+ JE Umsatz).
 
