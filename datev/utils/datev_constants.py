@@ -56,9 +56,9 @@ TRANSACTION_COLUMNS = [
 	"KOST2 - Kostenstelle",
 	"KOST-Menge",
 	# USt-ID-Nummer (Beispiel: DE133546770)
-	"EU-Mitgliedstaat u. USt-IdNr.",
+	"EU-Land u. UStID (Bestimmung)",
 	# Der im EU-Bestimmungsland gültige Steuersatz
-	"EU-Steuersatz",
+	"EU-Steuersatz (Bestimmung)",
 	# I = Ist-Versteuerung,
 	# K = keine Umsatzsteuerrechnung
 	# P = Pauschalierung (z. B. für Land- und Forstwirtschaft),
@@ -186,6 +186,14 @@ TRANSACTION_COLUMNS = [
 	"Steuersatz",
 	# Beispiel: DE für Deutschland
 	"Land",
+	# Format version 11 (2021)
+	"Abrechnungsreferenz",
+	"BVV-Position",
+	# Format version 12 (2021): EU country / VAT ID and tax rate of origin
+	"EU-Land u. UStID (Ursprung)",
+	"EU-Steuersatz (Ursprung)",
+	# Format version 13 (2024): expense account for cash discount (Skonto)
+	"Abw. Skontokonto",
 ]
 
 DEBTOR_CREDITOR_COLUMNS = [
@@ -481,7 +489,8 @@ class FormatName:
 class Transactions:
 	DATA_CATEGORY = DataCategory.TRANSACTIONS
 	FORMAT_NAME = FormatName.TRANSACTIONS
-	FORMAT_VERSION = "9"
+	# Current DATEV-Format version of the Buchungsstapel: 125 columns (see TRANSACTION_COLUMNS)
+	FORMAT_VERSION = "13"
 	COLUMNS = TRANSACTION_COLUMNS
 
 

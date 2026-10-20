@@ -1,12 +1,27 @@
 # Copyright (c) 2023, phamos GmbH and contributors
 # For license information, please see license.txt
 
+import re
+
 from frappe import _, throw
 from frappe.model.document import Document
 
 
+# DATEV header fields 11 and 12 (DATEV-Format, header version 700)
+CONSULTANT_NUMBER_PATTERN = re.compile(r"\d{4,7}")
+CLIENT_NUMBER_PATTERN = re.compile(r"\d{1,5}")
+
+
 class DATEVSettings(Document):
 	def validate(self):
+		if self.consultant_number and not CONSULTANT_NUMBER_PATTERN.fullmatch(
+			str(self.consultant_number).strip()
+		):
+			throw(_("Consultant ID (Beraternummer) must have 4 to 7 digits."))
+
+		if self.client_number and not CLIENT_NUMBER_PATTERN.fullmatch(str(self.client_number).strip()):
+			throw(_("Client ID (Mandantennummer) must have 1 to 5 digits."))
+
 		if (
 			self.temporary_against_account_number
 			and len(self.temporary_against_account_number) != self.account_number_length

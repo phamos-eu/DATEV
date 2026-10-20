@@ -1,4 +1,5 @@
 import datetime
+import re
 import zipfile
 from csv import QUOTE_NONNUMERIC
 from io import BytesIO
@@ -12,6 +13,36 @@ from .datev_constants import DataCategory
 
 
 UMSATZ_COLUMN = "Umsatz (ohne Soll/Haben-Kz)"
+DATEV_ENCODING = "cp1252"
+
+
+def clean_header_text(value, allowed, max_length):
+	"""Keep only the characters a DATEV header text field allows, cut to ``max_length``.
+
+	DATEV's ``\\w`` means ASCII letters, digits and underscore only, so umlauts are
+	transliterated first (ä → ae) instead of being dropped.
+	"""
+	text = str(value or "")
+	for umlaut, replacement in (
+		("ä", "ae"),
+		("ö", "oe"),
+		("ü", "ue"),
+		("Ä", "Ae"),
+		("Ö", "Oe"),
+		("Ü", "Ue"),
+		("ß", "ss"),
+	):
+		text = text.replace(umlaut, replacement)
+	return re.sub(f"[^{allowed}]", "", text, flags=re.ASCII)[:max_length]
+
+
+def get_exported_by(user):
+	"""Header field 9 "Exportiert von": ``\\w{0,25}``, so no e-mail address.
+
+	Uses the part before "@" of the user ID, for example "buchhaltung" for
+	buchhaltung@example.com, and keeps "Administrator" as it is.
+	"""
+	return clean_header_text(str(user or "").split("@", 1)[0], r"\w", 25)
 
 
 def get_datev_csv(data, filters, csv_class):
@@ -55,7 +86,7 @@ def get_datev_csv(data, filters, csv_class):
 		# Decimal separator for Umsatz and other numeric columns (DATEV Settings)
 		decimal=filters.get("umsatz_decimal_separator") or ",",
 		# Windows "ANSI" encoding
-		encoding="latin_1",
+		encoding="cp1252",
 		# format date as DDMM
 		date_format="%d%m",
 		# Windows line terminator
@@ -68,10 +99,12 @@ def get_datev_csv(data, filters, csv_class):
 		quoting=QUOTE_NONNUMERIC,
 	)
 
-	data = data.encode("latin_1", errors="replace")
+	# DATEV reads CodePage 1252. Unlike latin_1 it has the euro sign, German quotes and dashes;
+	# anything else becomes "?"
+	data = data.encode(DATEV_ENCODING, errors="replace")
 
 	header = get_header(filters, csv_class)
-	header = ";".join(header).encode("latin_1", errors="replace")
+	header = ";".join(header).encode(DATEV_ENCODING, errors="replace")
 
 	# 1st Row: Header with meta data
 	# 2nd Row: Data heading (Überschrift der Nutzdaten), included in `data` here.
@@ -108,7 +141,7 @@ def get_header(filters, csv_class):
 		# Origin. Any two symbols, will be replaced by "SV" on import.
 		'"EN"',
 		# I = Exported by
-		f'"{frappe.session.user}"',
+		f'"{get_exported_by(frappe.session.user)}"',
 		# J = Imported by -- stays empty
 		"",
 		# K = Tax consultant number (Beraternummer)
@@ -128,7 +161,9 @@ def get_header(filters, csv_class):
 		if csv_class.DATA_CATEGORY == DataCategory.TRANSACTIONS
 		else "",
 		# Q = Description (for example, "Sales Invoice") Max. 30 chars
-		'"{}"'.format(_(description)) if csv_class.DATA_CATEGORY == DataCategory.TRANSACTIONS else "",
+		'"{}"'.format(clean_header_text(_(description), r"\w.\-/ ", 30))
+		if csv_class.DATA_CATEGORY == DataCategory.TRANSACTIONS
+		else "",
 		# R = Diktatkürzel
 		"",
 		# S = Buchungstyp
@@ -144,9 +179,9 @@ def get_header(filters, csv_class):
 		# 11 = Reserviert
 		# 12 = Reserviert
 		"0" if csv_class.DATA_CATEGORY == DataCategory.TRANSACTIONS else "",
-		# U = Festschreibung
-		# TODO: Filter by Accounting Period. In export for closed Accounting Period, this will be "1"
-		"0",
+		# U = Festschreibung, only for Bewegungsdaten (stays empty for master data).
+		# Always 0 until DATEV Settings get a Festschreibung option (#25)
+		"0" if csv_class.DATA_CATEGORY == DataCategory.TRANSACTIONS else "",
 		# V = Default currency, for example, "EUR"
 		f'"{default_currency}"' if csv_class.DATA_CATEGORY == DataCategory.TRANSACTIONS else "",
 		# reserviert

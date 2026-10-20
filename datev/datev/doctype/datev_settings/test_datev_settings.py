@@ -64,3 +64,34 @@ class TestDATEVSettings(TestCase):
 		)
 
 		self.assertEqual(filter_values["umsatz_decimal_separator"], UMSATZ_DECIMAL_COMMA)
+
+
+class TestDATEVSettingsValidation(TestCase):
+	def settings(self, **values):
+		doc = frappe.new_doc("DATEV Settings")
+		doc.update(
+			{
+				"client": "_Test GmbH",
+				"client_number": "55003",
+				"consultant_number": "29098",
+				"account_number_length": 4,
+				"temporary_against_account_number": "9090",
+			}
+		)
+		doc.update(values)
+		return doc
+
+	def test_valid_numbers_pass(self):
+		self.settings().validate()
+		self.settings(consultant_number="1001", client_number="1").validate()
+
+	def test_invalid_consultant_and_client_numbers_are_refused(self):
+		for values in (
+			{"consultant_number": "123"},
+			{"consultant_number": "12345678"},
+			{"consultant_number": "29O98"},
+			{"client_number": "123456"},
+			{"client_number": "55-03"},
+		):
+			with self.subTest(values=values), self.assertRaises(frappe.ValidationError):
+				self.settings(**values).validate()
