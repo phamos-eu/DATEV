@@ -121,6 +121,13 @@ class TestJournalEntryTransfer(TransferTestCase):
 		)
 		self.assertEqual(rows, voucher_rows)
 
+	def test_opening_entry_keeps_raw_rows_against_the_opening_account(self):
+		doc = frappe._dict(
+			is_opening="Yes",
+			accounts=[je_row("Bank - _TG", debit=50), je_row("Kasse - _TG", credit=50)],
+		)
+		self.assertEqual(report.get_journal_entry_transfer_rows(doc), (None, None))
+
 	def test_party_row_is_no_transfer(self):
 		doc = frappe._dict(
 			accounts=[
