@@ -20,8 +20,10 @@ def quantize_amount(value):
 
 	Accepts ``Decimal``, ``int``, ``float`` and ``str``. Strings may use German
 	(``1.234,56``) or English (``1,234.56``) notation: whichever separator comes last
-	is the decimal separator. Returns ``None`` for ``None``, ``NaN`` or a blank string, so an
-	empty mapped value stays empty instead of becoming ``0.00``.
+	is the decimal separator. A string with only dots (``1.234``) is read as English notation,
+	so it is 1.23, not 1234.00; mapped amounts normally come from number fields, not text.
+	Returns ``None`` for ``None``, ``NaN`` or a blank string, so an empty mapped value stays
+	empty instead of becoming ``0.00``.
 
 	Raises ``ValueError`` for text that is not a number, so a wrong mapping fails
 	loudly instead of exporting a wrong amount.
