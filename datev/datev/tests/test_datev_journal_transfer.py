@@ -137,7 +137,12 @@ class TestTransferMappingRouting(TransferTestCase):
 		for column in (KONTO, GEGENKONTO, UMSATZ, "BU-Schlüssel"):
 			with self.subTest(column=column):
 				self.assertIsNone(report.get_mapping_target_column(row, {"map_to_column": column}))
-		self.assertEqual(report.get_mapping_target_column(row, {"map_to_column": "Fälligkeit"}), "Fälligkeit")
+		# A transfer is no open item, so no due date either; other columns pass through
+		self.assertIsNone(report.get_mapping_target_column(row, {"map_to_column": "Fälligkeit"}))
+		self.assertEqual(
+			report.get_mapping_target_column(row, {"map_to_column": "Beleginfo - Inhalt 5"}),
+			"Beleginfo - Inhalt 5",
+		)
 
 	def test_empty_mapped_account_keeps_the_temporary_account(self):
 		row = gl_row("1610", "S", 50)
