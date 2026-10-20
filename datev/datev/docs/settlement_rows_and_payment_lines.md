@@ -166,11 +166,11 @@ Removed: `buchungsstapel_export_mode` (#14).
 
 ## 9. Custom fields, default mappings, patches
 
-- New fixture `Journal Entry-custom_datev_against_account_no` (Data, read-only, module DATEV) (#18).
+- No new field for Journal Entry transfers (#18): the grouping reads both accounts from the two account rows, and the form's preview headline shows what is exported. (Decided during implementation, see !8.)
 - New fixtures `custom_datev_direction` on Tax Category and Item Tax Template (#24).
-- `install.get_default_mappings` gets `("Journal Entry", "Both")`: `custom_datev_account_no` → Konto, `custom_datev_against_account_no` → Gegenkonto (#18). Payment Entry defaults stay; the routing neutralises `paid_amount` on `payment_line` and `deduction` rows.
+- No new default mapping for transfers; the routing keeps their accounts, amount and BU. Payment Entry defaults stay; the routing neutralises `paid_amount` on `payment_line` and `deduction` rows.
 - Default mappings are still created on install. A patch `datev.patches.v1_0.seed_default_mappings` calls the idempotent `create_default_datev_mappings()` for existing sites. Later additions re-trigger it by appending a dated comment to its line in `patches.txt`. User-edited mapping rows are never deleted.
-- `datev.patches.v1_0.fill_journal_entry_against_account_no` fills the new header field on submitted transfer entries, or the backfill action covers it (#23).
+- Submitted transfer entries need no data patch, because nothing is stored on them.
 
 ## 10. Implementation order
 
