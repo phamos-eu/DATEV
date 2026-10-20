@@ -85,6 +85,11 @@ class TestDATEVSettingsValidation(TestCase):
 		self.settings().validate()
 		self.settings(consultant_number="1001", client_number="1").validate()
 
+	def test_numbers_are_stored_without_spaces(self):
+		doc = self.settings(consultant_number=" 29098 ", client_number="55003 ")
+		doc.validate()
+		self.assertEqual((doc.consultant_number, doc.client_number), ("29098", "55003"))
+
 	def test_invalid_consultant_and_client_numbers_are_refused(self):
 		for values in (
 			{"consultant_number": "123"},
