@@ -17,6 +17,7 @@ from erpnext.accounts.utils import get_fiscal_year
 from frappe import _
 from frappe.utils import cint
 
+from datev.utils.datev_amount import is_zero_amount, quantize_amount
 from datev.utils.datev_constants import (
 	AccountNames,
 	DebtorsCreditors,
@@ -26,6 +27,7 @@ from datev.utils.datev_csv import build_datev_zip_bytes, get_datev_csv, zip_and_
 
 
 BUCHUNGSSTAPEL_REPORT = "EXTF_Buchungsstapel.csv"
+UMSATZ_COLUMN = "Umsatz (ohne Soll/Haben-Kz)"
 ACCOUNT_TAX_RATE_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")
 
 EXPORT_MODE_CONSULTANT = "consultant_booking"
@@ -213,7 +215,18 @@ def prepare_buchungsstapel_transactions(filters):
 	transactions = group_sales_invoice_buchungsstapel(transactions, filters)
 	transactions = group_payment_entry_buchungsstapel(transactions, filters)
 	transactions = group_journal_entry_buchungsstapel(transactions, filters)
-	return apply_buchungsstapel_mapping(transactions, filters)
+	transactions = apply_buchungsstapel_mapping(transactions, filters)
+	return drop_zero_amount_rows(transactions)
+
+
+def drop_zero_amount_rows(transactions):
+	"""Leave out rows whose Umsatz is 0.00.
+
+	DATEV rejects an Umsatz of 0,00 (field 1). Such rows come from zero GL entries or
+	from grouped items that are fully discounted, and carry no booking. Preview and
+	export use the same pipeline, so the preview shows exactly what is exported.
+	"""
+	return [row for row in transactions if not is_zero_amount(row.get(UMSATZ_COLUMN))]
 
 
 def build_buchungsstapel_transactions(filters):
@@ -471,6 +484,11 @@ def get_transactions(filters, as_dict=1):
 		# generic query method for all other voucher types
 		filters["exclude_voucher_types"] = tuple(type_map)
 		transactions.extend(run(params_method=get_generic_params, filters=filters))
+
+	if as_dict:
+		# One amount type for every later step: a two-decimal Decimal (see datev_amount)
+		for row in transactions:
+			row[UMSATZ_COLUMN] = quantize_amount(row.get(UMSATZ_COLUMN))
 
 	return sorted(transactions, key=sort_by)
 
@@ -1537,11 +1555,16 @@ def apply_buchungsstapel_mapping(transactions, filters):
 			if value is None:
 				continue
 
-			row[mapping.get("map_to_column")] = normalize_mapped_value(
+			normalized = normalize_mapped_value(
 				value,
 				map_to_column=mapping.get("map_to_column"),
 				account_name_to_number=account_name_to_number,
 			)
+			if mapping.get("map_to_column") == UMSATZ_COLUMN and normalized is None:
+				# An empty mapped amount must not wipe the amount the row already has
+				continue
+
+			row[mapping.get("map_to_column")] = normalized
 
 	return transactions
 
@@ -1861,6 +1884,9 @@ def normalize_mapped_value(value, map_to_column=None, account_name_to_number=Non
 		and value in account_name_to_number
 	):
 		return account_name_to_number[value]
+	if map_to_column == UMSATZ_COLUMN:
+		# Keep a mapped amount numeric; as text the preview reads "303.41" as 30.341,00
+		return quantize_amount(value)
 	return str(value)
 
 

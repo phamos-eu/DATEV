@@ -59,7 +59,7 @@ Per-company setting. Applies to grouped SI/PI/JE with Item Tax Template. JE GL s
 
 ### Umsatz Decimal Separator
 
-Hardcoded to **`,`** (German DATEV). Not configurable in Settings.
+Hardcoded to **`,`** (German DATEV). Not configurable in Settings. The CSV writer formats every Umsatz itself (`100,00`, two decimals, no thousands separator, unquoted), whatever type the grouping or mapping step produced. Rows with an Umsatz of 0,00 are left out of preview and export, because DATEV rejects them.
 
 ## Monthly handoff
 

@@ -7,7 +7,11 @@ import frappe
 import pandas as pd
 from frappe import _
 
+from .datev_amount import to_datev_amount
 from .datev_constants import DataCategory
+
+
+UMSATZ_COLUMN = "Umsatz (ohne Soll/Haben-Kz)"
 
 
 def get_datev_csv(data, filters, csv_class):
@@ -37,6 +41,10 @@ def get_datev_csv(data, filters, csv_class):
 		result["Fälligkeit"] = result["Fälligkeit"].dt.strftime("%d%m%Y")
 
 		result = result.sort_values(by="Belegdatum", kind="stable", ignore_index=True)
+
+		# pandas applies `decimal` only to all-float columns. Umsatz arrives as Decimal,
+		# float or str, so format it explicitly: 100,00, unquoted (DATEV field 1).
+		result[UMSATZ_COLUMN] = result[UMSATZ_COLUMN].map(to_datev_amount).astype(object)
 
 	if csv_class.DATA_CATEGORY == DataCategory.ACCOUNT_NAMES:
 		result["Sprach-ID"] = "de-DE"
