@@ -14,12 +14,14 @@ CLIENT_NUMBER_PATTERN = re.compile(r"\d{1,5}")
 
 class DATEVSettings(Document):
 	def validate(self):
-		if self.consultant_number and not CONSULTANT_NUMBER_PATTERN.fullmatch(
-			str(self.consultant_number).strip()
-		):
+		# Stored without spaces: the header writes these values as they are (fields 11 and 12)
+		self.consultant_number = str(self.consultant_number or "").strip()
+		self.client_number = str(self.client_number or "").strip()
+
+		if self.consultant_number and not CONSULTANT_NUMBER_PATTERN.fullmatch(self.consultant_number):
 			throw(_("Consultant ID (Beraternummer) must have 4 to 7 digits."))
 
-		if self.client_number and not CLIENT_NUMBER_PATTERN.fullmatch(str(self.client_number).strip()):
+		if self.client_number and not CLIENT_NUMBER_PATTERN.fullmatch(self.client_number):
 			throw(_("Client ID (Mandantennummer) must have 1 to 5 digits."))
 
 		if (
