@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="DATEV Integration">
+  <!-- Own app icon for phamos/datev. Deliberately not the DATEV eG logo: no green, no wordmark. -->
+  <rect width="128" height="128" rx="28" fill="#1E3A5F"/>
+  <path fill="#FFFFFF" fill-rule="evenodd" d="M30 26 H60 A38 38 0 0 1 60 102 H30 Z M46 42 H59 A22 22 0 0 1 59 86 H46 Z"/>
+  <rect x="51" y="55" width="16" height="5" rx="2.5" fill="#7DD3FC"/>
+  <rect x="51" y="68" width="11" height="5" rx="2.5" fill="#7DD3FC"/>
+</svg>

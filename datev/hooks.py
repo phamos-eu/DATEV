@@ -17,7 +17,7 @@ fixtures = [{"dt": "Custom Field", "filters": [["module", "=", "DATEV"]]}]
 # add_to_apps_screen = [
 # 	{
 # 		"name": "datev",
-# 		"logo": "/assets/datev/logo.png",
+# 		"logo": "/assets/datev/img/datev-icon.svg",
 # 		"title": "DATEV",
 # 		"route": "/datev",
 # 		"has_permission": "datev.api.permission.has_app_permission"
