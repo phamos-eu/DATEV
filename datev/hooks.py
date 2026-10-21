@@ -191,6 +191,10 @@ doc_events = {
 	"Supplier": {
 		"before_validate": "datev.datev.party_account.ensure_personenkonten",
 	},
+	# Company.on_update creates the accounts; see datev.datev.chart_of_accounts
+	"Company": {
+		"validate": "datev.datev.chart_of_accounts.install_chart_loader",
+	},
 }
 
 # Scheduled Tasks
@@ -231,16 +235,19 @@ doc_events = {
 # Overriding Methods
 # ------------------------------
 #
-# override_whitelisted_methods = {
-# 	"frappe.desk.doctype.event.event.get_events": "datev.event.get_events"
-# }
-#
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,
 # along with any modifications made in other Frappe apps
 # override_doctype_dashboards = {
 # 	"Task": "datev.task.get_dashboard_data"
 # }
+
+# Charts of accounts shipped with this app (SKR42), listed next to ERPNext's SKR03/SKR04.
+# See datev.datev.chart_of_accounts for why ERPNext's methods are replaced.
+override_whitelisted_methods = {
+	"erpnext.accounts.doctype.account.chart_of_accounts.chart_of_accounts.get_charts_for_country": "datev.datev.chart_of_accounts.get_charts_for_country",
+	"erpnext.accounts.doctype.account.chart_of_accounts.chart_of_accounts.get_chart": "datev.datev.chart_of_accounts.get_chart",
+}
 
 # exempt linked doctypes from being automatically cancelled
 #
