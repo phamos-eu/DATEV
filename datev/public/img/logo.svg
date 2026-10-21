@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="DATEV Integration">
+  <!-- Original mark for the phamos datev app: a geometric "D" split by one ledger line
+       (Soll / Haben). Deliberately unlike the DATEV trademark: no green, no wordmark. -->
+  <rect width="256" height="256" rx="56" fill="#2F4A75"/>
+  <path fill="#FFFFFF" fill-rule="evenodd"
+        d="M72 56 H128 A72 72 0 0 1 128 200 H72 Z
+           M104 88 V168 H128 A40 40 0 0 0 128 88 Z"/>
+  <rect x="72" y="121" width="128" height="14" fill="#8FB3E6"/>
+</svg>
