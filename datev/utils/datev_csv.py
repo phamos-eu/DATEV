@@ -93,7 +93,11 @@ def clean_postcode(value):
 	DATEV allows digits only. Non-text values (empty cells) stay as they are.
 	"""
 	if isinstance(value, str):
-		return re.sub(r"[^0-9]", "", value)
+		digits = re.sub(r"[^0-9]", "", value)
+		# A postcode with letters ("SW1A 1AA") is not a number; sending its digits ("11")
+		# would be wrong, so leave the field empty.
+		letters = re.sub(r"^[A-Za-z]{1,3}-", "", value.strip())
+		return digits if re.fullmatch(r"[0-9 ]*", letters) else ""
 	return value
 
 
@@ -147,6 +151,12 @@ def get_datev_csv(data, filters, csv_class):
 
 		# Format after sorting: TTMM as text would sort by day, not by date.
 		result["Belegdatum"] = result["Belegdatum"].dt.strftime("%d%m").map(as_datev_number)
+		# Empty Festschreibung (#114) means "lock automatically"; 0 keeps the batch open,
+		# matching header field #21.
+		result["Festschreibung"] = result["Festschreibung"].map(
+			lambda value: value if value not in (None, "") and not pd.isna(value) else 0
+		)
+		result["Festschreibung"] = result["Festschreibung"].map(as_datev_number).astype(object)
 		for column in UNQUOTED_ACCOUNT_COLUMNS:
 			result[column] = result[column].map(as_datev_number).astype(object)
 
@@ -191,13 +201,24 @@ def get_datev_csv(data, filters, csv_class):
 	return header + b"\r\n" + data
 
 
+SKR_CODES = {"SKR42": "42", "SKR04": "04", "SKR03": "03"}
+
+
+def get_company_skr_code(company):
+	"""DATEV Sachkontenrahmen code of the company's chart of accounts, "" when unknown.
+
+	Company.chart_of_accounts is empty for a company created from an existing company.
+	"""
+	chart = frappe.get_value("Company", company, "chart_of_accounts") or ""
+	return next((code for name, code in SKR_CODES.items() if name in chart), "")
+
+
 def get_header(filters, csv_class):
 	description = filters.get("voucher_type", csv_class.FORMAT_NAME)
 	company = filters.get("company")
 	datev_settings = frappe.get_doc("DATEV Settings", {"client": company})
 	default_currency = frappe.get_value("Company", company, "default_currency")
-	coa = frappe.get_value("Company", company, "chart_of_accounts")
-	coa_short_code = "04" if "SKR04" in coa else ("03" if "SKR03" in coa else "")
+	coa_short_code = get_company_skr_code(company)
 
 	header = [
 		# DATEV format

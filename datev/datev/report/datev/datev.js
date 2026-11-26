@@ -28,8 +28,7 @@ frappe.query_reports["DATEV"] = {
 			fieldname: "voucher_type",
 			label: __("Voucher Type"),
 			fieldtype: "Select",
-			options:
-				"\nSales Invoice\nPurchase Invoice\nPayment Entry\nExpense Claim\nPayroll Entry\nBank Reconciliation\nAsset\nStock Entry\nJournal Entry",
+			options: "\nSales Invoice\nPurchase Invoice\nPayment Entry\nJournal Entry",
 		},
 	],
 	onload: function (query_report) {
@@ -40,7 +39,7 @@ frappe.query_reports["DATEV"] = {
 					__(
 						"DATEV Settings for your Company are missing. Would you like to create them now?"
 					),
-					() => frappe.new_doc("DATEV Settings", { company: company })
+					() => frappe.new_doc("DATEV Settings", { client: company })
 				);
 			}
 		});
@@ -71,7 +70,9 @@ function check_datev_settings(company) {
 			if (!result.missing.length) return true;
 
 			const dialog = new frappe.ui.Dialog({
-				title: __("DATEV Settings incomplete"),
+				title: result.settings_exist
+					? __("DATEV Settings incomplete")
+					: __("DATEV Settings missing"),
 				fields: [
 					{
 						fieldtype: "HTML",
@@ -79,7 +80,9 @@ function check_datev_settings(company) {
 						options: `<p>${result.message}</p>`,
 					},
 				],
-				primary_action_label: __("Open DATEV Settings"),
+				primary_action_label: result.settings_exist
+					? __("Open DATEV Settings")
+					: __("Create DATEV Settings"),
 				primary_action() {
 					dialog.hide();
 					if (result.settings_exist) {

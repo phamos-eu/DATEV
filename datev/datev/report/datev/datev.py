@@ -28,6 +28,7 @@ from datev.utils.datev_constants import (
 from datev.utils.datev_csv import (
 	build_datev_zip_bytes,
 	cut_text,
+	get_company_skr_code,
 	get_datev_csv,
 	zip_and_download,
 )
@@ -414,14 +415,13 @@ def build_datev_export_filters(company, from_date, to_date, voucher_type=None):
 	validate(filters)
 
 	fiscal_year = get_fiscal_year(date=from_date, company=company)
-	coa = frappe.get_value("Company", company, "chart_of_accounts")
 	datev_settings = frappe.get_doc("DATEV Settings", company)
 
 	filters.update(get_datev_export_filter_values(company))
 	filters.update(
 		{
 			"fiscal_year_start": fiscal_year[1],
-			"skr": "04" if "SKR04" in coa else ("03" if "SKR03" in coa else ""),
+			"skr": get_company_skr_code(company),
 			"account_number_length": datev_settings.account_number_length,
 		}
 	)
@@ -639,7 +639,7 @@ def get_datev_connection_counts(company):
 @frappe.whitelist()
 def get_recent_datev_exports(company, limit=10):
 	check_datev_access(company)
-	limit = min(int(limit or 10), 50)
+	limit = max(1, min(cint(limit) or 10, 50))
 
 	return frappe.get_all(
 		"DATEV Export",
@@ -684,11 +684,15 @@ def check_datev_settings(company):
 	"""For the DATEV page and report: what to show in the dialog before an export starts."""
 	check_datev_access(company)
 	missing = get_missing_datev_settings(company)
-	return {
-		"missing": missing,
-		"message": get_missing_settings_message(company, missing) if missing else "",
-		"settings_exist": get_required_export_setting_values(company) is not None,
-	}
+	settings_exist = get_required_export_setting_values(company) is not None
+	if missing and not settings_exist:
+		message = _(
+			"There are no DATEV Settings for {0} yet. Create them (Beraternummer, Mandantennummer, "
+			"account numbers, Steuernummer / USt-IdNr fields) before the first export."
+		).format(frappe.bold(frappe.utils.escape_html(company)))
+	else:
+		message = get_missing_settings_message(company, missing) if missing else ""
+	return {"missing": missing, "message": message, "settings_exist": settings_exist}
 
 
 def get_missing_settings_message(company, missing):
@@ -764,6 +768,9 @@ def create_datev_export(company, from_date, to_date, voucher_type=None, remarks=
 		export_doc.status = "Failed"
 		export_doc.error_message = frappe.as_unicode(error)
 		export_doc.save(ignore_permissions=True)
+		# The throw below rolls the request back; commit first so the Failed record
+		# stays as the audit trail of the attempt.
+		frappe.db.commit()
 		frappe.log_error(message=frappe.get_traceback(), title="DATEV Export failed")
 		frappe.throw(_("DATEV export failed: {0}").format(error))
 
@@ -793,8 +800,7 @@ def validate(filters):
 	validate_fiscal_year(from_date, to_date, company)
 
 	if not frappe.db.exists("DATEV Settings", filters.get("company")):
-		msg = _("Please create DATEV Settings for Company {}").format(filters.get("company"))
-		frappe.log_error(message=msg, title=_("DATEV Settings missing"))
+		# The report and page scripts tell the user; no Error Log entry for an expected state.
 		return False
 
 	return True
@@ -963,19 +969,23 @@ def get_grouped_invoice_rows(voucher_type, voucher_no, voucher_rows, filters):
 	base_row = get_invoice_base_row(voucher_rows)
 	party_konto = get_invoice_party_konto(voucher_type, voucher_doc, base_row, filters)
 	grouped_rows = {}
+	group_tax_rates = {}
 
 	for item in voucher_doc.get("items") or []:
 		item_konto = get_invoice_item_konto(voucher_type, item, filters.get("company"))
 		if not item_konto:
 			continue
 
-		amount = get_invoice_item_amount(item, filters)
+		# Net per item; the gross basis is applied per group below
+		amount = get_invoice_item_net_amount(item)
 		if amount == 0:
 			continue
 
 		bu_schluessel = item.get("custom_bu_schlussel") or ""
 		tax_grouping_key = get_invoice_item_tax_grouping_key(item)
 		group_key = (item_konto, tax_grouping_key)
+		# The grouping key holds the item tax rate, so one group has one rate
+		group_tax_rates.setdefault(group_key, get_invoice_item_tax_rate_total(item))
 
 		if group_key not in grouped_rows:
 			grouped_rows[group_key] = make_grouped_invoice_row(
@@ -994,6 +1004,13 @@ def get_grouped_invoice_rows(voucher_type, voucher_no, voucher_rows, filters):
 		grouped_rows[group_key]["Soll/Haben-Kennzeichen"] = get_grouped_invoice_amount_indicator(
 			voucher_type, total_amount
 		)
+
+	if (filters or {}).get("invoice_amount_basis") == AMOUNT_BASIS_GROSS:
+		# Gross from the summed net of a group, rounded once: rounding every item first
+		# drifts from the invoice total by cents (3 x 33.33 at 19 % is 118.99, not 118.98)
+		for group_key, row in grouped_rows.items():
+			net_total = Decimal(str(row["Umsatz (ohne Soll/Haben-Kz)"]))
+			row["Umsatz (ohne Soll/Haben-Kz)"] = to_gross_amount(net_total, group_tax_rates[group_key])
 
 	if grouped_rows:
 		rows = list(grouped_rows.values())
@@ -1081,11 +1098,14 @@ def get_invoice_item_konto(voucher_type, item, company):
 def get_invoice_item_amount(item, filters=None):
 	net_amount = get_invoice_item_net_amount(item)
 	if (filters or {}).get("invoice_amount_basis") == AMOUNT_BASIS_GROSS:
-		tax_rate = get_invoice_item_tax_rate_total(item)
-		gross_amount = net_amount * (Decimal("1") + tax_rate / Decimal("100"))
-		return gross_amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+		return to_gross_amount(net_amount, get_invoice_item_tax_rate_total(item))
 
 	return net_amount
+
+
+def to_gross_amount(net_amount, tax_rate):
+	gross_amount = net_amount * (Decimal("1") + tax_rate / Decimal("100"))
+	return gross_amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def get_invoice_item_net_amount(item):
@@ -1815,11 +1835,12 @@ def get_journal_entry_row_amount(row):
 
 
 def get_journal_entry_debit_amount(row):
-	return Decimal(str(row.get("debit_in_account_currency") or row.get("debit") or 0))
+	# Company currency first: the Buchungsstapel is in the company currency, like the GL.
+	return Decimal(str(row.get("debit") or row.get("debit_in_account_currency") or 0))
 
 
 def get_journal_entry_credit_amount(row):
-	return Decimal(str(row.get("credit_in_account_currency") or row.get("credit") or 0))
+	return Decimal(str(row.get("credit") or row.get("credit_in_account_currency") or 0))
 
 
 def get_journal_entry_account_type(account_name):
@@ -2131,7 +2152,7 @@ def run_query(filters, extra_fields, extra_joins, extra_filters, as_dict=1):
 
 			gl.posting_date as 'Belegdatum',
 			gl.voucher_no as 'Belegfeld 1',
-			REPLACE(LEFT(gl.remarks, 60), '\n', ' ') as 'Buchungstext',
+			REPLACE(REPLACE(LEFT(gl.remarks, 60), '\r', ''), '\n', ' ') as 'Buchungstext',
 			gl.voucher_type as 'Beleginfo - Art 1',
 			gl.voucher_no as 'Beleginfo - Inhalt 1',
 			gl.against_voucher_type as 'Beleginfo - Art 2',
@@ -2164,7 +2185,7 @@ def run_query(filters, extra_fields, extra_joins, extra_filters, as_dict=1):
 
 		{extra_filters}
 
-		ORDER BY 'Belegdatum', gl.voucher_no""".format(
+		ORDER BY gl.posting_date, gl.voucher_no""".format(
 		cancelled_fields=cancelled_fields,
 		cancelled_filter=cancelled_filter,
 		extra_fields=extra_fields,
@@ -2290,7 +2311,30 @@ def apply_buchungsstapel_mapping(transactions, filters):
 				account_name_to_number=account_name_to_number,
 			)
 
-	return transactions
+	return drop_journal_entry_self_bookings(transactions)
+
+
+def drop_journal_entry_self_bookings(transactions):
+	"""
+	Leave out raw Journal Entry party rows whose Konto equals the Gegenkonto.
+
+	An ungrouped Journal Entry with one Customer/Supplier row maps the Personenkonto
+	onto the Gegenkonto of every raw row. The counter rows then carry the whole booking
+	(Konto = their account, Gegenkonto = the Personenkonto); the party row itself would
+	only book the Debitor/Kreditor against itself and double the receivable.
+	"""
+	kept = []
+	for row in transactions:
+		if (
+			row.get("Beleginfo - Art 1") == "Journal Entry"
+			and row.get("Beleginfo - Art 3") in {"Customer", "Supplier"}
+			and not row.get("_datev_party_no")
+			and row.get("Konto")
+			and cstr(row.get("Konto")) == cstr(row.get("Gegenkonto (ohne BU-Schlüssel)"))
+		):
+			continue
+		kept.append(row)
+	return kept
 
 
 def get_voucher_party_account_type(voucher_type, voucher_doc):
@@ -2693,7 +2737,8 @@ def get_debtors_creditors(filters, party_type, names=None):
 		"Supplier": ("tabSupplier", "sup", "supplier_type", "supplier_name"),
 	}[party_type]
 	zahlungssperre = (
-		f", case {alias}.on_hold when 1 then {alias}.release_date else null end as 'Zahlungssperre bis'"
+		f", case {alias}.on_hold when 1 then DATE_FORMAT({alias}.release_date, '%%d%%m%%Y') else null end"
+		" as 'Zahlungssperre bis'"
 		if party_type == "Supplier"
 		else ""
 	)

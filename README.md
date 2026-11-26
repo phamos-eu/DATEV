@@ -50,6 +50,8 @@ All custom fields belong to module **DATEV** and are shipped as fixtures:
 | Account | DATEV Automatikkonto |
 | Tax Category | Tax Category Type |
 
+The field name `debtor_creditor_number` on Party Account has no `custom_` prefix for historical reasons; keep it, the export and existing sites rely on it.
+
 ## Permissions
 
 Exports can be created by **Accounts User** and **Accounts Manager**, and only for companies the user is allowed to read (User Permissions on Company are respected). DATEV Settings and DATEV Mapping can be changed by Accounts Manager and System Manager.
@@ -66,6 +68,10 @@ Linting uses pre-commit (ruff, prettier, eslint):
 ```bash
 pre-commit install
 ```
+
+## Branches
+
+`version-15` is the Frappe/ERPNext v15 line. The folders `datev/workspace_sidebar` and `datev/desktop_icon` are for v16 (`develop`) and are ignored on v15, where the Workspace "DATEV Integration" takes their place.
 
 ## Not included (yet)
 

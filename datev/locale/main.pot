@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: DATEV VERSION\n"
 "Report-Msgid-Bugs-To: info@phamos.eu\n"
-"POT-Creation-Date: 2026-11-26 13:14+0053\n"
-"PO-Revision-Date: 2026-11-26 13:14+0053\n"
+"POT-Creation-Date: 2026-11-26 16:12+0053\n"
+"PO-Revision-Date: 2026-11-26 16:12+0053\n"
 "Last-Translator: info@phamos.eu\n"
 "Language-Team: info@phamos.eu\n"
 "MIME-Version: 1.0\n"
@@ -16,15 +16,15 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.13.1\n"
 
-#: datev/datev/report/datev/datev.py:782
+#: datev/datev/report/datev/datev.py:789
 msgid "<b>Company</b> is a mandatory filter."
 msgstr ""
 
-#: datev/datev/report/datev/datev.py:786
+#: datev/datev/report/datev/datev.py:793
 msgid "<b>From Date</b> is a mandatory filter."
 msgstr ""
 
-#: datev/datev/report/datev/datev.py:790
+#: datev/datev/report/datev/datev.py:797
 msgid "<b>To Date</b> is a mandatory filter."
 msgstr ""
 
@@ -51,8 +51,6 @@ msgstr ""
 
 #. Name of a role
 #: datev/datev/doctype/datev_export/datev_export.json
-#: datev/datev/doctype/datev_mapping/datev_mapping.json
-#: datev/datev/doctype/datev_settings/datev_settings.json
 msgid "Accounts User"
 msgstr ""
 
@@ -67,21 +65,11 @@ msgstr ""
 msgid "Amount Basis must be Net or Gross."
 msgstr ""
 
-#: datev/datev/page/datev/datev.js:251
+#: datev/datev/page/datev/datev.js:250
 msgid "An export for this period already exists ({0} on {1}). Create another export anyway?"
 msgstr ""
 
-#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
-#: datev/datev/doctype/datev_mapping/datev_mapping.json
-msgid "Asset"
-msgstr ""
-
-#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
-#: datev/datev/doctype/datev_mapping/datev_mapping.json
-msgid "Bank Reconciliation"
-msgstr ""
-
-#: datev/datev/report/datev/datev.py:697
+#: datev/datev/report/datev/datev.py:701
 msgid "Before a DATEV export, set in DATEV Settings for {0} which Customer/Supplier field holds the Steuernummer and which the USt-IdNr. Both may name the same field. Missing:"
 msgstr ""
 
@@ -110,7 +98,7 @@ msgstr ""
 msgid "Cancelled Vouchers"
 msgstr ""
 
-#: datev/datev/report/datev/datev.js:58
+#: datev/datev/report/datev/datev.js:57
 msgid "Change DATEV Settings"
 msgstr ""
 
@@ -130,17 +118,17 @@ msgstr ""
 msgid "Company"
 msgstr ""
 
-#: datev/datev/page/datev/datev.js:220
+#: datev/datev/page/datev/datev.js:219
 msgid "Company, From Date and To Date are required."
 msgstr ""
 
 #. Label of a Card Break in the DATEV Integration Workspace
-#: datev/datev/page/datev/datev.js:112
+#: datev/datev/page/datev/datev.js:111
 #: datev/datev/workspace/datev_integration/datev_integration.json
 msgid "Configuration"
 msgstr ""
 
-#: datev/datev/page/datev/datev.js:98
+#: datev/datev/page/datev/datev.js:97
 msgid "Connections"
 msgstr ""
 
@@ -154,15 +142,19 @@ msgstr ""
 msgid "Consultant ID"
 msgstr ""
 
-#: datev/datev/page/datev/datev.js:167
+#: datev/datev/page/datev/datev.js:166
 msgid "Count of linked documents"
 msgstr ""
 
-#: datev/datev/page/datev/datev.js:197
+#: datev/datev/page/datev/datev.js:196
 msgid "Create DATEV Export"
 msgstr ""
 
-#: datev/datev/page/datev/datev.js:243
+#: datev/datev/page/datev/datev.js:359 datev/datev/report/datev/datev.js:85
+msgid "Create DATEV Settings"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:242
 msgid "Creating DATEV Export..."
 msgstr ""
 
@@ -199,8 +191,8 @@ msgstr ""
 msgid "DATEV Export"
 msgstr ""
 
-#: datev/datev/page/datev/datev.js:259
-msgid "DATEV Export {0} created"
+#: datev/datev/page/datev/datev.js:260
+msgid "DATEV Export {0} created. Download the ZIP from the export record."
 msgstr ""
 
 #. Name of a Workspace
@@ -222,7 +214,7 @@ msgstr ""
 msgid "DATEV Mapping Field"
 msgstr ""
 
-#: datev/datev/doctype/datev_mapping/datev_mapping.py:70
+#: datev/datev/doctype/datev_mapping/datev_mapping.py:65
 msgid "DATEV Mapping for {0} with Party Account Type {1} already exists ({2})."
 msgstr ""
 
@@ -233,16 +225,16 @@ msgstr ""
 msgid "DATEV Settings"
 msgstr ""
 
-#: datev/datev/report/datev/datev.js:40
+#: datev/datev/report/datev/datev.js:39
 msgid "DATEV Settings for your Company are missing. Would you like to create them now?"
 msgstr ""
 
-#: datev/datev/page/datev/datev.js:346 datev/datev/report/datev/datev.js:74
-#: datev/datev/report/datev/datev.py:709
+#: datev/datev/page/datev/datev.js:348 datev/datev/report/datev/datev.js:74
+#: datev/datev/report/datev/datev.py:713
 msgid "DATEV Settings incomplete"
 msgstr ""
 
-#: datev/datev/report/datev/datev.py:797
+#: datev/datev/page/datev/datev.js:349 datev/datev/report/datev/datev.js:75
 msgid "DATEV Settings missing"
 msgstr ""
 
@@ -250,7 +242,7 @@ msgstr ""
 msgid "DATEV calculates the tax on an Automatikkonto from the gross amount, but the Amount Basis in DATEV Settings is Net. Please check the Amount Basis with your Steuerberater."
 msgstr ""
 
-#: datev/datev/report/datev/datev.py:768
+#: datev/datev/report/datev/datev.py:775
 msgid "DATEV export failed: {0}"
 msgstr ""
 
@@ -266,7 +258,7 @@ msgstr ""
 msgid "DATEV: will export {0} grouped row(s) ({1} mapping)"
 msgstr ""
 
-#: datev/datev/report/datev/datev.py:807
+#: datev/datev/report/datev/datev.py:813
 msgid "Dates {} and {} are not in the same fiscal year."
 msgstr ""
 
@@ -292,7 +284,7 @@ msgstr ""
 msgid "Document number in Belegfeld 1 of a payment line that belongs to one invoice. payment_entry: the Payment Entry number. invoice: the invoice / credit note number, so DATEV can match the payment to its open item (OPOS). The Payment Entry number stays in Beleginfo - Inhalt 1 either way. Lines without a single invoice (per_payment with several invoices, unallocated amounts) keep the Payment Entry number."
 msgstr ""
 
-#: datev/datev/report/datev/datev.js:48
+#: datev/datev/report/datev/datev.js:47
 msgid "Download DATEV File"
 msgstr ""
 
@@ -325,14 +317,9 @@ msgstr ""
 msgid "Error Message"
 msgstr ""
 
-#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
-#: datev/datev/doctype/datev_mapping/datev_mapping.json
-msgid "Expense Claim"
-msgstr ""
-
 #. Label of a Section Break field in DocType 'DATEV Export'
 #: datev/datev/doctype/datev_export/datev_export.json
-#: datev/datev/page/datev/datev.js:306
+#: datev/datev/page/datev/datev.js:305
 msgid "Export"
 msgstr ""
 
@@ -349,17 +336,17 @@ msgstr ""
 #. Description of the 'Include Cancelled Vouchers' (Check) field in DocType
 #. 'DATEV Settings'
 #: datev/datev/doctype/datev_settings/datev_settings.json
-msgid "Export cancelled vouchers as their original rows plus a Storno on the same date (GitLab #106). Meant for clean-up runs, e.g. an invoice that was cancelled and amended instead of credited. Drafts are never exported."
+msgid "Export cancelled vouchers as their original rows plus a Storno on the same date. Meant for clean-up runs, e.g. an invoice that was cancelled and amended instead of credited. Drafts are never exported."
 msgstr ""
 
 #. Label of a Link field in DocType 'DATEV Export'
 #: datev/datev/doctype/datev_export/datev_export.json
-#: datev/datev/page/datev/datev.js:309
+#: datev/datev/page/datev/datev.js:308
 msgid "Exported By"
 msgstr ""
 
 #. Label of a Card Break in the DATEV Integration Workspace
-#: datev/datev/page/datev/datev.js:116
+#: datev/datev/page/datev/datev.js:115
 #: datev/datev/workspace/datev_integration/datev_integration.json
 msgid "Exports"
 msgstr ""
@@ -459,15 +446,19 @@ msgstr ""
 msgid "Naming Series"
 msgstr ""
 
-#: datev/datev/page/datev/datev.js:298
+#: datev/datev/page/datev/datev.js:297
 msgid "No exports yet."
+msgstr ""
+
+#: datev/datev/journal_entry.py:383
+msgid "Only a Journal Entry can be previewed."
 msgstr ""
 
 #: datev/datev/doctype/datev_settings/datev_settings.js:10
 msgid "Open DATEV"
 msgstr ""
 
-#: datev/datev/page/datev/datev.js:354 datev/datev/report/datev/datev.js:82
+#: datev/datev/page/datev/datev.js:358 datev/datev/report/datev/datev.js:84
 msgid "Open DATEV Settings"
 msgstr ""
 
@@ -511,12 +502,7 @@ msgstr ""
 msgid "Payment Lines"
 msgstr ""
 
-#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
-#: datev/datev/doctype/datev_mapping/datev_mapping.json
-msgid "Payroll Entry"
-msgstr ""
-
-#: datev/datev/page/datev/datev.js:307
+#: datev/datev/page/datev/datev.js:306
 msgid "Period"
 msgstr ""
 
@@ -524,22 +510,18 @@ msgstr ""
 msgid "Personenkonto {0} is used in the Buchungsstapel but belongs to no Customer or Supplier"
 msgstr ""
 
-#: datev/datev/report/datev/datev.py:796
-msgid "Please create DATEV Settings for Company {}"
-msgstr ""
-
-#: datev/datev/page/datev/datev.js:136
+#: datev/datev/page/datev/datev.js:135
 msgid "Please select a Company first."
 msgstr ""
 
 #. Label of a Date field in DocType 'DATEV Export'
 #: datev/datev/doctype/datev_export/datev_export.json
-#: datev/datev/page/datev/datev.js:308
+#: datev/datev/page/datev/datev.js:307
 msgid "Posting Date"
 msgstr ""
 
 #. Label of a Link in the DATEV Integration Workspace
-#: datev/datev/page/datev/datev.js:199
+#: datev/datev/page/datev/datev.js:198
 #: datev/datev/workspace/datev_integration/datev_integration.json
 msgid "Preview Transactions"
 msgstr ""
@@ -566,13 +548,13 @@ msgstr ""
 msgid "Receive BU-Schlüssel"
 msgstr ""
 
-#: datev/datev/page/datev/datev.js:190
+#: datev/datev/page/datev/datev.js:189
 msgid "Recent Exports"
 msgstr ""
 
 #. Label of a Small Text field in DocType 'DATEV Export'
 #: datev/datev/doctype/datev_export/datev_export.json
-#: datev/datev/page/datev/datev.js:65
+#: datev/datev/page/datev/datev.js:64
 msgid "Remarks"
 msgstr ""
 
@@ -602,7 +584,7 @@ msgstr ""
 msgid "Row {0}: set Item Tax Template so BU-Schlüssel can be determined for DATEV export."
 msgstr ""
 
-#: datev/datev/page/datev/datev.js:310
+#: datev/datev/page/datev/datev.js:309
 msgid "Rows"
 msgstr ""
 
@@ -633,18 +615,13 @@ msgstr ""
 
 #. Label of a Select field in DocType 'DATEV Export'
 #: datev/datev/doctype/datev_export/datev_export.json
-#: datev/datev/page/datev/datev.js:311
+#: datev/datev/page/datev/datev.js:310
 msgid "Status"
 msgstr ""
 
 #. Label of a Autocomplete field in DocType 'DATEV Settings'
 #: datev/datev/doctype/datev_settings/datev_settings.json
 msgid "Steuernummer from Field"
-msgstr ""
-
-#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
-#: datev/datev/doctype/datev_mapping/datev_mapping.json
-msgid "Stock Entry"
 msgstr ""
 
 #. Label of a Data field in DocType 'DATEV Export'
@@ -670,6 +647,10 @@ msgstr ""
 msgid "Temporary Against Account Number must be {0} digits long"
 msgstr ""
 
+#: datev/datev/report/datev/datev.py:689
+msgid "There are no DATEV Settings for {0} yet. Create them (Beraternummer, Mandantennummer, account numbers, Steuernummer / USt-IdNr fields) before the first export."
+msgstr ""
+
 #. Label of a Date field in DocType 'DATEV Export'
 #: datev/datev/doctype/datev_export/datev_export.json
 #: datev/datev/page/datev/datev.js:49 datev/datev/report/datev/datev.js:22
@@ -687,7 +668,7 @@ msgstr ""
 msgid "Used in the Buchungsstapel but left out of the Debitoren/Kreditoren files"
 msgstr ""
 
-#: datev/datev/page/datev/datev.js:206
+#: datev/datev/page/datev/datev.js:205
 msgid "View"
 msgstr ""
 
@@ -710,7 +691,7 @@ msgstr ""
 #. Description of the 'Master Data (Debitoren/Kreditoren)' (Section Break)
 #. field in DocType 'DATEV Settings'
 #: datev/datev/doctype/datev_settings/datev_settings.json
-msgid "Which Customer/Supplier field holds the Steuernummer and which the USt-IdNr (GitLab #114). Custom fields work too; the field must exist on both Customer and Supplier. Same field for both: a value starting with two letters (DE123…) is sent as USt-IdNr, any other as Steuernummer."
+msgid "Which Customer/Supplier field holds the Steuernummer and which the USt-IdNr. Custom fields work too; the field must exist on both Customer and Supplier. Same field for both: a value starting with two letters (DE123…) is sent as USt-IdNr, any other as Steuernummer."
 msgstr ""
 
 #. Description of the 'Temporary Against Account Number' (Data) field in

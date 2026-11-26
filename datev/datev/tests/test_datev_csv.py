@@ -319,11 +319,15 @@ class TestStammdatenFormat(TestCase):
 				stammdaten_field(csv_bytes, DebtorsCreditors, "Postleitzahl"), expected, postcode
 			)
 
-	def test_postcode_digits_survive_the_length_cut(self):
-		csv_bytes = render_stammdaten(
-			[{"Konto": "10006", "Postleitzahl": "CH-8000 Zuerich 1234"}], DebtorsCreditors
-		)
-		self.assertEqual(stammdaten_field(csv_bytes, DebtorsCreditors, "Postleitzahl"), '"80001234"')
+	def test_postcode_with_country_prefix_keeps_its_digits(self):
+		csv_bytes = render_stammdaten([{"Konto": "10006", "Postleitzahl": "CH-8000"}], DebtorsCreditors)
+		self.assertEqual(stammdaten_field(csv_bytes, DebtorsCreditors, "Postleitzahl"), '"8000"')
+
+	def test_postcode_with_letters_is_left_empty(self):
+		# DATEV takes digits only; "11" for a UK postcode would be a wrong value, not a shorter one
+		for postcode in ("SW1A 1AA", "CH-8000 Zuerich 1234"):
+			csv_bytes = render_stammdaten([{"Konto": "10006", "Postleitzahl": postcode}], DebtorsCreditors)
+			self.assertEqual(stammdaten_field(csv_bytes, DebtorsCreditors, "Postleitzahl"), '""', postcode)
 
 	def test_empty_postcode_stays_empty(self):
 		csv_bytes = render_stammdaten([{"Konto": "10006", "Postleitzahl": None}], DebtorsCreditors)

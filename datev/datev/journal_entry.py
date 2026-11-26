@@ -377,6 +377,12 @@ def get_item_tax_template_details(template, company=None):
 	return result
 
 
+def assert_journal_entry_payload(doc):
+	"""The form endpoints build a Document from client JSON; only a Journal Entry is allowed."""
+	if not isinstance(doc, dict) or doc.get("doctype") != "Journal Entry":
+		frappe.throw(_("Only a Journal Entry can be previewed."))
+
+
 @frappe.whitelist()
 def sync_journal_entry_datev_tax_lines(doc):
 	"""Whitelisted helper for client-side recalc before save."""
@@ -384,6 +390,7 @@ def sync_journal_entry_datev_tax_lines(doc):
 	if isinstance(doc, str):
 		doc = frappe.parse_json(doc)
 
+	assert_journal_entry_payload(doc)
 	journal_entry = frappe.get_doc(doc)
 	sync_datev_tax_lines(journal_entry)
 	clear_datev_fields_on_tax_rows(journal_entry)
@@ -401,6 +408,7 @@ def get_journal_entry_datev_preview(doc):
 		# Called from the form (JSON payload); internal callers pass a Document.
 		check_journal_entry_access()
 		doc = frappe.parse_json(doc)
+		assert_journal_entry_payload(doc)
 		doc = frappe.get_doc(doc)
 
 	soll_row, _haben_row = get_journal_entry_transfer_rows(doc)

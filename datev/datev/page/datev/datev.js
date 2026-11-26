@@ -56,8 +56,7 @@ datev.DatevPage = class DatevPage {
 			fieldname: "voucher_type",
 			label: __("Voucher Type"),
 			fieldtype: "Select",
-			options:
-				"\nSales Invoice\nPurchase Invoice\nPayment Entry\nExpense Claim\nPayroll Entry\nBank Reconciliation\nAsset\nStock Entry\nJournal Entry",
+			options: "\nSales Invoice\nPurchase Invoice\nPayment Entry\nJournal Entry",
 		});
 
 		this.remarks_field = this.page.add_field({
@@ -255,16 +254,16 @@ datev.DatevPage = class DatevPage {
 					return;
 				}
 
+				// No window.open here: browsers block pop-ups after an async call.
+				// The DATEV Export form has the Download ZIP button.
 				frappe.show_alert({
-					message: __("DATEV Export {0} created", [message.name]),
+					message: __(
+						"DATEV Export {0} created. Download the ZIP from the export record.",
+						[message.name]
+					),
 					indicator: "green",
 				});
 				this.refresh_company_data();
-
-				if (message.export_file) {
-					window.open(frappe.urllib.get_full_url(message.export_file));
-				}
-
 				frappe.set_route("Form", "DATEV Export", message.name);
 			},
 		});
@@ -322,12 +321,14 @@ datev.DatevPage = class DatevPage {
 			)} – ${frappe.datetime.str_to_user(row.to_date)}`;
 			$(`
 				<tr>
-					<td><a href="/app/datev-export/${row.name}">${row.name}</a></td>
+					<td><a href="/app/datev-export/${encodeURIComponent(row.name)}">${frappe.utils.escape_html(
+				row.name
+			)}</a></td>
 					<td>${period}</td>
 					<td>${frappe.datetime.str_to_user(row.posting_date)}</td>
-					<td>${row.exported_by || ""}</td>
+					<td>${frappe.utils.escape_html(frappe.user.full_name(row.exported_by) || "")}</td>
 					<td>${row.row_count || 0}</td>
-					<td>${row.status || ""}</td>
+					<td>${frappe.utils.escape_html(__(row.status || ""))}</td>
 				</tr>
 			`).appendTo(tbody);
 		});
@@ -343,7 +344,9 @@ function check_datev_settings(company) {
 			if (!result.missing.length) return true;
 
 			const dialog = new frappe.ui.Dialog({
-				title: __("DATEV Settings incomplete"),
+				title: result.settings_exist
+					? __("DATEV Settings incomplete")
+					: __("DATEV Settings missing"),
 				fields: [
 					{
 						fieldtype: "HTML",
@@ -351,7 +354,9 @@ function check_datev_settings(company) {
 						options: `<p>${result.message}</p>`,
 					},
 				],
-				primary_action_label: __("Open DATEV Settings"),
+				primary_action_label: result.settings_exist
+					? __("Open DATEV Settings")
+					: __("Create DATEV Settings"),
 				primary_action() {
 					dialog.hide();
 					if (result.settings_exist) {

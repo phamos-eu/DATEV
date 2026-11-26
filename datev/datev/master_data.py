@@ -25,6 +25,6 @@ def is_party_tax_id_field(fieldname):
 
 	for doctype in PARTY_DOCTYPES:
 		field = frappe.get_meta(doctype).get_field(fieldname)
-		if not field or field.fieldtype not in TAX_ID_FIELDTYPES:
+		if not field or field.fieldtype not in TAX_ID_FIELDTYPES or getattr(field, "is_virtual", 0):
 			return False
 	return True

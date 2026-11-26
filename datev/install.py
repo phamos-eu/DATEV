@@ -56,7 +56,8 @@ def upsert_mapping(voucher_type, party_account_type, mappings):
 def get_default_mappings():
 	"""Default field → Buchungsstapel column mappings, keyed by (voucher_type, party_account_type)."""
 	payment_entry = [
-		{"map_to_field": "paid_amount", "map_to_column": "Umsatz (ohne Soll/Haben-Kz)"},
+		# Company currency, like the GL; paid_amount would export a foreign-currency figure.
+		{"map_to_field": "base_paid_amount", "map_to_column": "Umsatz (ohne Soll/Haben-Kz)"},
 		{"map_to_field": "custom_datev_account_no", "map_to_column": "Konto"},
 		{
 			"map_to_field": "custom_datev_against_account_no",
