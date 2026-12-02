@@ -105,7 +105,8 @@ class TestGrossInvoiceRounding(EndToEndCase):
 	"""Gross Umsatz of a group is rounded once, so it matches the posted receivable."""
 
 	def test_three_items_at_19_percent(self):
-		item = make_item("_Test Item", self.company)
+		# Three different items: ERPNext v16 refuses the same item twice in one invoice by default.
+		items = [make_item(f"_Test Item {n}", self.company) for n in range(1, 4)]
 		tax_account = frappe.db.get_value(
 			"Account", {"account_number": "3806", "company": self.company.name}, "name"
 		)
@@ -129,7 +130,7 @@ class TestGrossInvoiceRounding(EndToEndCase):
 						"income_account": self.income_account,
 						"cost_center": self.company.cost_center,
 					}
-					for _ in range(3)
+					for item in items
 				],
 				"taxes": [
 					{

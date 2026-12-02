@@ -207,8 +207,8 @@ doc_events = {
 # Testing
 # -------
 
-# ERPNext test records need a completed setup wizard; this completes it on a fresh test site.
-before_tests = "erpnext.setup.utils.before_tests"
+# ERPNext v16 has no before_tests hook; run the tests on a site whose setup wizard is complete.
+# before_tests = "datev.install.before_tests"
 
 # Extend DocType Class
 # ------------------------------

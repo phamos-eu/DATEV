@@ -23,6 +23,7 @@ from datev.datev.report.datev.datev import (
 	get_datev_csv_files,
 	get_debtors_creditors,
 	get_invoice_item_amount,
+	get_invoice_item_tax_rate_total,
 	get_payment_entry_params,
 	get_purchase_invoice_params,
 	get_sales_invoice_params,
@@ -4136,3 +4137,11 @@ class TestDatevPaymentEntryMultiInvoice(TestCase):
 				("ACC-SINV-2026-00018", Decimal("34.50"), "H", "80"),
 			],
 		)
+
+
+class TestInvoiceItemTaxRateTotal(TestCase):
+	def test_not_applicable_rates_are_skipped(self):
+		# ERPNext v16 writes "N/A" for tax accounts the Item Tax Template does not apply to.
+		item = frappe._dict(item_tax_rate='{"Umsatzsteuer 19 %": 19.0, "Umsatzsteuer 7 %": "N/A"}')
+
+		self.assertEqual(get_invoice_item_tax_rate_total(item), Decimal("19"))

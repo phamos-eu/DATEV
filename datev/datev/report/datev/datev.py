@@ -14,6 +14,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 import frappe
 from erpnext.accounts.utils import get_fiscal_year
+from erpnext.stock.get_item_details import NOT_APPLICABLE_TAX
 from frappe import _
 from frappe.utils import cint, cstr, escape_html, flt
 
@@ -1133,7 +1134,8 @@ def get_invoice_item_tax_rate_total(item):
 
 	total_rate = Decimal("0")
 	for rate in item_tax_rate.values():
-		if rate in (None, ""):
+		# ERPNext v16 marks tax accounts an Item Tax Template does not apply to with "N/A".
+		if rate in (None, "", NOT_APPLICABLE_TAX):
 			continue
 		total_rate += Decimal(str(rate).replace(",", "."))
 
