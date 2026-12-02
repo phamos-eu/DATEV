@@ -45,8 +45,32 @@ fixtures = [{"dt": "Custom Field", "filters": [["module", "=", "DATEV"]]}]
 # include js in page
 # page_js = {"page" : "public/js/file.js"}
 
+TAX_CATEGORY_FILTER_JS = "public/js/tax_category_filter.js"
+
 # include js in doctype views
-doctype_js = {"Journal Entry": "public/js/journal_entry.js"}
+doctype_js = {
+	"Journal Entry": "public/js/journal_entry.js",
+	**{
+		doctype: TAX_CATEGORY_FILTER_JS
+		for doctype in (
+			"Quotation",
+			"Sales Order",
+			"Delivery Note",
+			"Sales Invoice",
+			"POS Invoice",
+			"POS Profile",
+			"Customer",
+			"Sales Taxes and Charges Template",
+			"Supplier Quotation",
+			"Purchase Order",
+			"Purchase Receipt",
+			"Purchase Invoice",
+			"Supplier",
+			"Purchase Taxes and Charges Template",
+			"Tax Rule",
+		)
+	},
+}
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -154,6 +178,9 @@ doc_events = {
 	"Journal Entry": {
 		"validate": "datev.datev.journal_entry.validate_datev_fields",
 	},
+	"Account": {
+		"validate": "datev.datev.account.validate_automatic_account",
+	},
 }
 
 # Scheduled Tasks
@@ -180,7 +207,8 @@ doc_events = {
 # Testing
 # -------
 
-# before_tests = "datev.install.before_tests"
+# ERPNext test records need a completed setup wizard; this completes it on a fresh test site.
+before_tests = "erpnext.setup.utils.before_tests"
 
 # Extend DocType Class
 # ------------------------------

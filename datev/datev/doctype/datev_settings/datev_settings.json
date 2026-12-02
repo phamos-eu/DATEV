@@ -5,14 +5,13 @@
  "doctype": "DocType",
  "editable_grid": 1,
  "engine": "InnoDB",
-  "field_order": [
+ "field_order": [
   "client",
   "client_number",
   "column_break_2",
   "consultant_number",
   "consultant",
   "section_break_export_mode",
-  "buchungsstapel_export_mode",
   "invoice_amount_basis",
   "section_break_4",
   "account_number_length",
@@ -22,7 +21,20 @@
   "section_break_bu_schluessel",
   "receive_bu_schluessel",
   "column_break_bu_schluessel",
-  "pay_bu_schluessel"
+  "pay_bu_schluessel",
+  "section_break_payment_lines",
+  "payment_line_mode",
+  "column_break_payment_lines",
+  "payment_belegfeld_1",
+  "section_break_cancelled",
+  "include_cancelled",
+  "column_break_cancelled",
+  "storno_mode",
+  "section_break_master_data",
+  "steuernummer_field",
+  "disabled_party_mode",
+  "column_break_master_data",
+  "ust_idnr_field"
  ],
  "fields": [
   {
@@ -67,18 +79,8 @@
    "label": "Buchungsstapel Export"
   },
   {
-   "default": "consultant_booking",
-   "description": "Consultant Booking groups SI/PI/PE/JE with Personenkonten and BU-Schl\u00fcssel. Raw GL (9090) fallthrough is used only when a voucher cannot be grouped.",
-   "fieldname": "buchungsstapel_export_mode",
-   "fieldtype": "Select",
-   "label": "Export Mode",
-   "options": "consultant_booking",
-   "reqd": 1
-  },
-  {
    "default": "net",
-   "depends_on": "eval:doc.buchungsstapel_export_mode=='consultant_booking'",
-   "description": "Whether grouped Sales/Purchase Invoice and Journal Entry (with Item Tax Template) Umsatz uses net or gross amounts. Match your Steuerberater BU-Schl\u00fcssel configuration. Per-company setting.",
+   "description": "Whether grouped Sales/Purchase Invoice and Journal Entry (with Item Tax Template) Umsatz uses net or gross amounts. Match your Steuerberater BU-Schlüssel configuration. Per-company setting.",
    "fieldname": "invoice_amount_basis",
    "fieldtype": "Select",
    "label": "Amount Basis",
@@ -137,11 +139,93 @@
    "fieldname": "pay_bu_schluessel",
    "fieldtype": "Data",
    "label": "Pay BU-Schlüssel"
+  },
+  {
+   "description": "How Payment Entries appear in the Buchungsstapel. Agree both options with your Steuerberater before the first export.",
+   "fieldname": "section_break_payment_lines",
+   "fieldtype": "Section Break",
+   "label": "Payment Lines"
+  },
+  {
+   "default": "per_invoice",
+   "description": "For a payment that settles several invoices or credit notes. per_invoice: one line per invoice / credit note with its allocated amount; credit notes get the opposite S/H, and the lines add up to the bank amount. per_payment: one line with the net bank amount. Payments settling a single invoice always export as one line.",
+   "fieldname": "payment_line_mode",
+   "fieldtype": "Select",
+   "label": "Lines per Payment",
+   "options": "per_invoice\nper_payment"
+  },
+  {
+   "fieldname": "column_break_payment_lines",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "payment_entry",
+   "description": "Document number in Belegfeld 1 of a payment line that belongs to one invoice. payment_entry: the Payment Entry number. invoice: the invoice / credit note number, so DATEV can match the payment to its open item (OPOS). The Payment Entry number stays in Beleginfo - Inhalt 1 either way. Lines without a single invoice (per_payment with several invoices, unallocated amounts) keep the Payment Entry number.",
+   "fieldname": "payment_belegfeld_1",
+   "fieldtype": "Select",
+   "label": "Belegfeld 1 on Payment Lines",
+   "options": "payment_entry\ninvoice"
+  },
+  {
+   "fieldname": "section_break_cancelled",
+   "fieldtype": "Section Break",
+   "label": "Cancelled Vouchers"
+  },
+  {
+   "default": "0",
+   "description": "Export cancelled vouchers as their original rows plus a Storno on the same date. Meant for clean-up runs, e.g. an invoice that was cancelled and amended instead of credited. Drafts are never exported.",
+   "fieldname": "include_cancelled",
+   "fieldtype": "Check",
+   "label": "Include Cancelled Vouchers"
+  },
+  {
+   "fieldname": "column_break_cancelled",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "generalumkehr",
+   "depends_on": "include_cancelled",
+   "description": "How Storno rows are written. generalumkehr: same Soll/Haben as the original, Generalumkehr (GU) = 1. swap_soll_haben: Soll/Haben swapped, GU empty. Agree with the Steuerberater.",
+   "fieldname": "storno_mode",
+   "fieldtype": "Select",
+   "label": "Storno Rows",
+   "options": "generalumkehr\nswap_soll_haben"
+  },
+  {
+   "description": "Which Customer/Supplier field holds the Steuernummer and which the USt-IdNr. Custom fields work too; the field must exist on both Customer and Supplier. Same field for both: a value starting with two letters (DE123…) is sent as USt-IdNr, any other as Steuernummer.",
+   "fieldname": "section_break_master_data",
+   "fieldtype": "Section Break",
+   "label": "Master Data (Debitoren/Kreditoren)"
+  },
+  {
+   "default": "tax_id",
+   "description": "Sent as DATEV Steuernummer. Empty: no Steuernummer.",
+   "fieldname": "steuernummer_field",
+   "fieldtype": "Autocomplete",
+   "label": "Steuernummer from Field"
+  },
+  {
+   "default": "export",
+   "description": "Disabled Customers/Suppliers that have bookings in the exported period. export: as any other party. export_inactive: DATEV Status = 1 (inaktiv); active parties keep their status in DATEV. leave_out: not in the Debitoren/Kreditoren file, listed under Master Data Warnings of the export.",
+   "fieldname": "disabled_party_mode",
+   "fieldtype": "Select",
+   "label": "Disabled Customers/Suppliers",
+   "options": "export\nexport_inactive\nleave_out"
+  },
+  {
+   "fieldname": "column_break_master_data",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Sent as DATEV EU-Land + EU-USt-IdNr. (country prefix split off). Empty: no USt-IdNr.",
+   "fieldname": "ust_idnr_field",
+   "fieldtype": "Autocomplete",
+   "label": "USt-IdNr from Field"
   }
  ],
  "grid_page_length": 50,
  "links": [],
- "modified": "2026-09-02 18:00:00.000000",
+ "modified": "2026-11-26 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "DATEV",
  "name": "DATEV Settings",
@@ -171,19 +255,9 @@
    "role": "Accounts Manager",
    "share": 1,
    "write": 1
-  },
-  {
-   "create": 1,
-   "email": 1,
-   "export": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "Accounts User",
-   "share": 1
   }
  ],
- "quick_entry": 1,
+ "quick_entry": 0,
  "row_format": "Dynamic",
  "sort_field": "modified",
  "sort_order": "DESC",

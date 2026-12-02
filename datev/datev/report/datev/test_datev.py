@@ -1,4 +1,6 @@
+import csv
 import zipfile
+from decimal import Decimal
 from io import BytesIO
 from unittest import TestCase
 from unittest.mock import Mock, patch
@@ -11,10 +13,15 @@ from frappe.utils import cstr, now_datetime, today
 
 from datev.datev.report.datev.datev import (
 	apply_buchungsstapel_mapping,
+	apply_payment_entry_belegfeld_1,
+	build_datev_export_filters,
+	collect_used_master_data,
 	download_datev_csv,
 	execute,
 	get_account_names,
 	get_customers,
+	get_datev_csv_files,
+	get_debtors_creditors,
 	get_invoice_item_amount,
 	get_payment_entry_params,
 	get_purchase_invoice_params,
@@ -24,6 +31,7 @@ from datev.datev.report.datev.datev import (
 	group_journal_entry_buchungsstapel,
 	group_payment_entry_buchungsstapel,
 	group_sales_invoice_buchungsstapel,
+	normalize_mapped_value,
 	prepare_buchungsstapel_transactions,
 	run_query,
 )
@@ -104,6 +112,8 @@ def make_customer_with_account(customer_name, company):
 				"doctype": "Customer",
 				"customer_name": customer_name,
 				"customer_type": "Company",
+				# The site default may be the group "All Customer Groups", which a Customer must not use.
+				"customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}, "name"),
 				"accounts": [{"company": company.name, "account": acc_name}],
 			}
 		)
@@ -150,6 +160,15 @@ def make_datev_settings(company):
 				"temporary_against_account_number": "9999",
 			}
 		).insert()
+
+
+def soll_haben_accounts(row):
+	"""(Soll account, Haben account, BU) of a DATEV row; S/H refers to Konto."""
+	konto = row["Konto"]
+	gegenkonto = row["Gegenkonto (ohne BU-Schlüssel)"]
+	if row["Soll/Haben-Kennzeichen"] == "S":
+		return konto, gegenkonto, row["BU-Schlüssel"]
+	return gegenkonto, konto, row["BU-Schlüssel"]
 
 
 class TestDatev(TestCase):
@@ -260,6 +279,11 @@ class TestDatev(TestCase):
 		)
 		self.assertIn(b"100,5", comma_csv)
 
+	# DATEV Settings tax fields: tested in test_datev_settings_check (GitLab #114)
+	@patch(
+		"datev.datev.report.datev.datev.assert_datev_settings_complete",
+		new=lambda company: None,
+	)
 	def test_download(self):
 		"""Assert that the returned file is a ZIP file."""
 		download_datev_csv(self.filters)
@@ -269,6 +293,267 @@ class TestDatev(TestCase):
 		zip_buffer.write(frappe.response["filecontent"])
 
 		self.assertTrue(zipfile.is_zipfile(zip_buffer))
+
+	def test_master_data_comes_from_the_buchungsstapel(self):
+		"""Master-data files hold what the Buchungsstapel uses, nothing else (GitLab #76)."""
+		set_debtor_creditor_number(self.customer.name, self.company.name, "10001")
+		unused = make_customer_without_bookings("_Test Kunde ohne Buchung", self.company.name, "10002")
+
+		filters = build_datev_export_filters(self.company.name, today(), today())
+		files = {
+			csv_file["file_name"]: read_datev_csv(csv_file["csv_data"])
+			for csv_file in get_datev_csv_files(filters)["csv_files"]
+		}
+
+		buchungsstapel = files["EXTF_Buchungsstapel.csv"]
+		used_numbers = {row["Konto"] for row in buchungsstapel} | {
+			row["Gegenkonto (ohne BU-Schlüssel)"] for row in buchungsstapel
+		}
+		kunden = {row["Konto"]: row for row in files["EXTF_Kunden.csv"]}
+		konten = {row["Konto"] for row in files["EXTF_Kontenbeschriftungen.csv"]}
+
+		# The customer has no address and is still exported
+		self.assertIn("10001", used_numbers)
+		self.assertEqual(kunden["10001"]["Name (Adressatentyp Unternehmen)"], self.customer.customer_name)
+		# A customer without bookings in the period is left out
+		self.assertNotIn("10002", kunden, unused.name)
+		# Every Sachkonto of the Buchungsstapel is labelled, and only those
+		existing = set(
+			frappe.get_all(
+				"Account", filters={"company": self.company.name, "is_group": 0}, pluck="account_number"
+			)
+		)
+		self.assertEqual(konten, (used_numbers & existing) - set(kunden))
+		self.assertNotIn("10001", konten)
+
+
+class TestCollectUsedMasterData(TestCase):
+	"""Edge cases of collect_used_master_data (GitLab #76)."""
+
+	def collect(self, transactions, personenkonten, disabled_party_mode="export"):
+		rows = [
+			frappe._dict(
+				party_type=row[0], party=row[1], number=row[2], disabled=row[3] if len(row) > 3 else 0
+			)
+			for row in personenkonten
+		]
+		filters = {"company": "X", "account_number_length": 4, "disabled_party_mode": disabled_party_mode}
+		with patch("datev.datev.report.datev.datev.get_personenkonten", return_value=rows):
+			return collect_used_master_data(transactions, filters)
+
+	def test_disabled_party_is_exported_by_default(self):
+		used = self.collect([{"Konto": "70003"}], [("Supplier", "Rufus", "70003", 1)])
+		self.assertEqual(used["parties"]["Supplier"], ["Rufus"])
+		self.assertEqual(used["warnings"], [])
+
+	def test_disabled_party_left_out_when_set(self):
+		"""Left out with a warning; its number is neither a Sachkonto nor an orphan."""
+		used = self.collect(
+			[{"Konto": "70003", "Gegenkonto (ohne BU-Schlüssel)": "1800"}],
+			[("Supplier", "Rufus", "70003", 1)],
+			disabled_party_mode="leave_out",
+		)
+		self.assertEqual(used["parties"]["Supplier"], [])
+		self.assertEqual(used["account_numbers"], ["1800"])
+		self.assertEqual(len(used["warnings"]), 1)
+		self.assertIn("disabled", used["warnings"][0])
+
+	def test_party_found_by_number_only(self):
+		"""A Personenkonto a DATEV Mapping put on Konto, without Beleginfo 3."""
+		used = self.collect(
+			[{"Konto": "70003", "Gegenkonto (ohne BU-Schlüssel)": "1800"}],
+			[("Supplier", "Rufus", "70003")],
+		)
+		self.assertEqual(used["parties"]["Supplier"], ["Rufus"])
+		self.assertEqual(used["account_numbers"], ["1800"])
+		self.assertEqual(used["warnings"], [])
+
+	def test_party_without_number_is_reported(self):
+		used = self.collect(
+			[
+				{
+					"Konto": "1200",
+					"Gegenkonto (ohne BU-Schlüssel)": "4400",
+					"Beleginfo - Art 3": "Customer",
+					"Beleginfo - Inhalt 3": "<b>Kunde</b>",
+				}
+			],
+			[("Customer", "<b>Kunde</b>", None)],
+		)
+		self.assertEqual(used["parties"]["Customer"], [])
+		self.assertEqual(used["account_numbers"], ["1200", "4400"])
+		self.assertEqual(len(used["warnings"]), 1)
+		# Shown as HTML on the DATEV Export form
+		self.assertIn("&lt;b&gt;Kunde&lt;/b&gt;", used["warnings"][0])
+
+	def test_orphan_personenkonto_is_reported_not_labelled(self):
+		"""A 5-digit number no party owns never goes to Kontenbeschriftungen."""
+		used = self.collect([{"Konto": "10999", "Gegenkonto (ohne BU-Schlüssel)": "4400"}], [])
+		self.assertEqual(used["account_numbers"], ["4400"])
+		self.assertEqual(len(used["warnings"]), 1)
+		self.assertIn("10999", used["warnings"][0])
+
+
+class TestDebtorsCreditorsRows(TestCase):
+	"""Konto and address of a Debitoren/Kreditoren row (GitLab #76)."""
+
+	def setUp(self):
+		self.company = make_company("_Test GmbH", "_TG")
+		self.filters = {"company": self.company.name, "account_number_length": 4}
+
+	def test_billing_address_when_no_primary_address(self):
+		customer = make_customer_without_bookings("_Test Kunde Rechnungsadresse", self.company.name, "10003")
+		make_address(customer.name, "Shipping", "Lagerweg 1")
+		make_address(customer.name, "Billing", "Rechnungsweg 2")
+
+		(row,) = get_debtors_creditors(self.filters, "Customer", [customer.name])
+
+		self.assertEqual(row["Konto"], "10003")
+		self.assertEqual(row["Straße"], "Rechnungsweg 2")
+
+	def test_primary_address_wins_over_billing_address(self):
+		customer = make_customer_without_bookings("_Test Kunde Hauptadresse", self.company.name, "10004")
+		make_address(customer.name, "Billing", "Rechnungsweg 2")
+		make_address(customer.name, "Shipping", "Hauptweg 3", is_primary_address=1)
+
+		(row,) = get_debtors_creditors(self.filters, "Customer", [customer.name])
+
+		self.assertEqual(row["Straße"], "Hauptweg 3")
+
+	def test_disabled_party_marked_inactive_when_set(self):
+		"""DATEV Status #245 = 1, unquoted; active parties get no Status."""
+		active = make_customer_without_bookings("_Test Kunde aktiv", self.company.name, "10008")
+		disabled = make_customer_without_bookings("_Test Kunde gesperrt", self.company.name, "10009")
+		frappe.db.set_value("Customer", disabled.name, "disabled", 1)
+		filters = {**self.filters, "disabled_party_mode": "export_inactive"}
+
+		rows = {
+			row["Konto"]: row
+			for row in get_debtors_creditors(filters, "Customer", [active.name, disabled.name])
+		}
+		self.assertEqual(rows["10009"]["Status"], "1")
+		self.assertIsNone(rows["10008"]["Status"])
+
+		csv_rows = {
+			line.split(";")[0]: line.split(";")
+			for line in get_datev_csv(
+				list(rows.values()), {**filters, "fiscal_year_start": today()}, DebtorsCreditors
+			)
+			.decode("cp1252")
+			.split("\r\n")[2:]
+			if line
+		}
+		status_index = DebtorsCreditors.COLUMNS.index("Status")
+		self.assertEqual(csv_rows["10009"][status_index], "1")
+		self.assertEqual(csv_rows["10008"][status_index], "")
+
+	def test_disabled_party_without_status_by_default(self):
+		disabled = make_customer_without_bookings("_Test Kunde gesperrt", self.company.name, "10009")
+		frappe.db.set_value("Customer", disabled.name, "disabled", 1)
+
+		(row,) = get_debtors_creditors(self.filters, "Customer", [disabled.name])
+
+		self.assertNotIn("Status", row)
+
+	def test_debtor_creditor_number_wins_over_own_account(self):
+		"""Same rule as get_party_account_number in the Buchungsstapel."""
+		customer = make_customer_with_own_account(
+			"_Test Kunde zwei Nummern", self.company, account_number="10006", debtor_number="10005"
+		)
+
+		(row,) = get_debtors_creditors(self.filters, "Customer", [customer.name])
+
+		self.assertEqual(row["Konto"], "10005")
+
+	def test_own_account_number_without_debtor_creditor_number(self):
+		"""The GitLab #53 setup: a Personenkonto per customer in the chart."""
+		customer = make_customer_with_own_account(
+			"_Test Kunde eigenes Konto", self.company, account_number="10007", debtor_number=""
+		)
+
+		(row,) = get_debtors_creditors(self.filters, "Customer", [customer.name])
+
+		self.assertEqual(row["Konto"], "10007")
+
+
+def make_address(customer, address_type, street, is_primary_address=0):
+	if frappe.db.exists("Address", {"address_line1": street, "address_title": customer}):
+		return
+	frappe.get_doc(
+		{
+			"doctype": "Address",
+			"address_title": customer,
+			"address_type": address_type,
+			"address_line1": street,
+			"city": "Berlin",
+			"country": "Germany",
+			"is_primary_address": is_primary_address,
+			"links": [{"link_doctype": "Customer", "link_name": customer}],
+		}
+	).insert()
+
+
+def make_customer_with_own_account(customer_name, company, account_number, debtor_number):
+	"""Customer whose Party Account points to its own receivable account."""
+	if frappe.db.exists("Customer", customer_name):
+		return frappe.get_doc("Customer", customer_name)
+
+	account = frappe.db.get_value("Account", {"account_number": account_number, "company": company.name})
+	if not account:
+		account = (
+			frappe.get_doc(
+				{
+					"doctype": "Account",
+					"parent_account": "1 - Forderungen aus Lieferungen und Leistungen - _TG",
+					"account_name": customer_name,
+					"account_number": account_number,
+					"company": company.name,
+					"account_type": "Receivable",
+				}
+			)
+			.insert()
+			.name
+		)
+
+	return frappe.get_doc(
+		{
+			"doctype": "Customer",
+			"customer_name": customer_name,
+			"customer_type": "Company",
+			"customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}),
+			"accounts": [
+				{"company": company.name, "account": account, "debtor_creditor_number": debtor_number}
+			],
+		}
+	).insert()
+
+
+def set_debtor_creditor_number(customer, company, number):
+	party_account = frappe.db.get_value(
+		"Party Account", {"parent": customer, "parenttype": "Customer", "company": company}
+	)
+	frappe.db.set_value("Party Account", party_account, "debtor_creditor_number", number)
+
+
+def make_customer_without_bookings(customer_name, company, number):
+	if frappe.db.exists("Customer", customer_name):
+		return frappe.get_doc("Customer", customer_name)
+
+	return frappe.get_doc(
+		{
+			"doctype": "Customer",
+			"customer_name": customer_name,
+			"customer_type": "Company",
+			"customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}),
+			"accounts": [{"company": company, "debtor_creditor_number": number}],
+		}
+	).insert()
+
+
+def read_datev_csv(csv_data):
+	"""Rows of an EXTF file as dicts; line 1 is the DATEV header."""
+	lines = csv_data.decode("cp1252").split("\r\n")[1:]
+	return list(csv.DictReader(lines, delimiter=";"))
 
 
 class TestDatevSalesInvoiceGrouping(TestCase):
@@ -335,7 +620,6 @@ class TestDatevSalesInvoiceGrouping(TestCase):
 				return_value={
 					"against_account": "9999",
 					"opening_account": "9998",
-					"buchungsstapel_export_mode": "consultant_booking",
 					"invoice_amount_basis": "net",
 				},
 			),
@@ -389,6 +673,11 @@ class TestDatevSalesInvoiceGrouping(TestCase):
 			journal_grouped_transactions, get_transactions_mock.call_args.args[0]
 		)
 
+	# DATEV Settings tax fields: tested in test_datev_settings_check (GitLab #114)
+	@patch(
+		"datev.datev.report.datev.datev.assert_datev_settings_complete",
+		new=lambda company: None,
+	)
 	def test_download_applies_journal_entry_grouping_before_csv_export(self):
 		raw_transactions = [
 			{
@@ -424,7 +713,6 @@ class TestDatevSalesInvoiceGrouping(TestCase):
 				"account_number_length": 4,
 				"temporary_against_account_number": "9999",
 				"opening_against_account_number": "9998",
-				"buchungsstapel_export_mode": "consultant_booking",
 				"invoice_amount_basis": "net",
 			}
 		)
@@ -449,7 +737,6 @@ class TestDatevSalesInvoiceGrouping(TestCase):
 				return_value={
 					"against_account": "9999",
 					"opening_account": "9998",
-					"buchungsstapel_export_mode": "consultant_booking",
 					"invoice_amount_basis": "net",
 				},
 			),
@@ -630,13 +917,14 @@ class TestDatevSalesInvoiceGrouping(TestCase):
 		sales_rows = [row for row in grouped if row["Beleginfo - Art 1"] == "Sales Invoice"]
 		self.assertEqual(len(sales_rows), 4)
 		self.assertEqual(
-			{(row["Konto"], float(row["Umsatz (ohne Soll/Haben-Kz)"])) for row in sales_rows},
+			{
+				(row["Gegenkonto (ohne BU-Schlüssel)"], float(row["Umsatz (ohne Soll/Haben-Kz)"]))
+				for row in sales_rows
+			},
 			{("8400", 25.0), ("8400", 7.0), ("8300", 9.0), ("4400", 11.0)},
 		)
-		self.assertEqual(
-			{row["Gegenkonto (ohne BU-Schlüssel)"] for row in sales_rows},
-			{"10001"},
-		)
+		self.assertEqual({row["Konto"] for row in sales_rows}, {"10001"})
+		self.assertEqual({row["Soll/Haben-Kennzeichen"] for row in sales_rows}, {"S"})
 
 		other_rows = [row for row in grouped if row["Beleginfo - Art 1"] != "Sales Invoice"]
 		self.assertEqual(len(other_rows), 1)
@@ -755,21 +1043,257 @@ class TestDatevSalesInvoiceGrouping(TestCase):
 		purchase_rows = [row for row in grouped if row["Beleginfo - Art 1"] == "Purchase Invoice"]
 		self.assertEqual(len(purchase_rows), 3)
 		self.assertEqual(
-			{(row["Konto"], float(row["Umsatz (ohne Soll/Haben-Kz)"])) for row in purchase_rows},
+			{
+				(row["Gegenkonto (ohne BU-Schlüssel)"], float(row["Umsatz (ohne Soll/Haben-Kz)"]))
+				for row in purchase_rows
+			},
 			{("3400", 25.0), ("3400", 7.0), ("3300", 9.0)},
 		)
+		self.assertEqual({row["Konto"] for row in purchase_rows}, {"70001"})
 		self.assertEqual(
-			{row["Gegenkonto (ohne BU-Schlüssel)"] for row in purchase_rows},
-			{"70001"},
-		)
-		self.assertEqual(
-			{(row["Konto"], row["Soll/Haben-Kennzeichen"]) for row in purchase_rows},
-			{("3400", "S"), ("3300", "S")},
+			{(row["Gegenkonto (ohne BU-Schlüssel)"], row["Soll/Haben-Kennzeichen"]) for row in purchase_rows},
+			{("3400", "H"), ("3300", "H")},
 		)
 
 		other_rows = [row for row in grouped if row["Beleginfo - Art 1"] != "Purchase Invoice"]
 		self.assertEqual(len(other_rows), 1)
 		self.assertEqual(other_rows[0]["Belegfeld 1"], "ACC-PAY-0001")
+
+	def make_paid_purchase_invoice_transactions(self, sign=1):
+		"""GL rows of a PI with Is Paid: Kreditor H, expense S, then Kreditor S / Kasse H."""
+
+		def gl_row(amount, indicator, konto, party=False):
+			row = {
+				"Umsatz (ohne Soll/Haben-Kz)": amount,
+				"Soll/Haben-Kennzeichen": indicator,
+				"Konto": konto,
+				"Gegenkonto (ohne BU-Schlüssel)": "9999",
+				"BU-Schlüssel": "",
+				"Belegdatum": today(),
+				"Belegfeld 1": "PINV-260020",
+				"Buchungstext": "Against Supplier Invoice RE-1",
+				"Beleginfo - Art 1": "Purchase Invoice",
+				"Beleginfo - Inhalt 1": "PINV-260020",
+			}
+			if party:
+				row["Beleginfo - Art 3"] = "Supplier"
+				row["Beleginfo - Inhalt 3"] = "Test Supplier"
+			return row
+
+		invoice, payment = ("H", "S") if sign > 0 else ("S", "H")
+		return [
+			gl_row(119, invoice, "70000", party=True),
+			gl_row(100, payment, "3400"),
+			gl_row(19, payment, "1576"),
+			gl_row(119, payment, "70000", party=True),
+			gl_row(119, invoice, "1000"),
+		]
+
+	def make_paid_purchase_invoice(self, sign=1, **values):
+		purchase_invoice = frappe._dict(
+			{
+				"name": "PINV-260020",
+				"company": "_Test GmbH",
+				"supplier": "Test Supplier",
+				"credit_to": "Creditors - _TG",
+				"is_paid": 1,
+				"cash_bank_account": "Kasse - _TG",
+				"paid_amount": sign * 119,
+				"base_paid_amount": sign * 119,
+				"items": [
+					frappe._dict(
+						{
+							"expense_account": "Expense A",
+							"custom_datev_account_no": "3400",
+							"custom_bu_schlussel": "9",
+							"item_tax_template": "DE Standard 19 Vorsteuer",
+							"base_net_amount": sign * 100,
+						}
+					),
+				],
+			}
+		)
+		purchase_invoice.update(values)
+		return purchase_invoice
+
+	def group_paid_purchase_invoice(self, purchase_invoice, transactions, bank_account_number="1000"):
+		with (
+			patch(
+				"datev.datev.report.datev.datev.load_voucher_doc",
+				return_value=purchase_invoice,
+			),
+			patch(
+				"datev.datev.report.datev.datev.get_party_account_number",
+				return_value="70001",
+			),
+			patch(
+				"datev.datev.report.datev.datev.get_payment_entry_account_number",
+				side_effect=lambda account_name, fallback_row: {
+					"Kasse - _TG": bank_account_number,
+					"Write Off - _TG": "4980",
+				}.get(account_name, ""),
+			),
+			patch(
+				"datev.datev.report.datev.datev.get_settings_bu_schluessel",
+				return_value="90",
+			),
+		):
+			return group_sales_invoice_buchungsstapel(
+				transactions, {"company": "_Test GmbH", "against_account": "9999"}
+			)
+
+	@staticmethod
+	def summarize_rows(rows):
+		return sorted(
+			(
+				row["Konto"],
+				row["Gegenkonto (ohne BU-Schlüssel)"],
+				float(row["Umsatz (ohne Soll/Haben-Kz)"]),
+				row["Soll/Haben-Kennzeichen"],
+				row["BU-Schlüssel"],
+			)
+			for row in rows
+		)
+
+	def test_paid_purchase_invoice_exports_payment_row(self):
+		grouped = self.group_paid_purchase_invoice(
+			self.make_paid_purchase_invoice(), self.make_paid_purchase_invoice_transactions()
+		)
+
+		self.assertEqual(
+			self.summarize_rows(grouped),
+			[
+				("70001", "1000", 119.0, "S", "90"),
+				("70001", "3400", 100.0, "H", "9"),
+			],
+		)
+		self.assertEqual({row["Belegfeld 1"] for row in grouped}, {"PINV-260020"})
+		# Same Decimal formatting as item rows in the CSV
+		self.assertEqual(
+			sorted(str(row["Umsatz (ohne Soll/Haben-Kz)"]) for row in grouped),
+			["100.00", "119.00"],
+		)
+
+	def test_partially_paid_purchase_invoice_exports_paid_amount(self):
+		grouped = self.group_paid_purchase_invoice(
+			self.make_paid_purchase_invoice(paid_amount=50, base_paid_amount=50),
+			self.make_paid_purchase_invoice_transactions(),
+		)
+
+		self.assertIn(("70001", "1000", 50.0, "S", "90"), self.summarize_rows(grouped))
+		self.assertEqual(len(grouped), 2)
+
+	def test_unpaid_purchase_invoice_has_no_payment_row(self):
+		grouped = self.group_paid_purchase_invoice(
+			self.make_paid_purchase_invoice(is_paid=0),
+			self.make_paid_purchase_invoice_transactions(),
+		)
+
+		self.assertEqual(self.summarize_rows(grouped), [("70001", "3400", 100.0, "H", "9")])
+
+	def test_paid_purchase_return_exports_refund_as_haben(self):
+		grouped = self.group_paid_purchase_invoice(
+			self.make_paid_purchase_invoice(sign=-1, is_return=1),
+			self.make_paid_purchase_invoice_transactions(sign=-1),
+		)
+
+		self.assertEqual(
+			self.summarize_rows(grouped),
+			[
+				("70001", "1000", 119.0, "H", "90"),
+				("70001", "3400", 100.0, "S", "9"),
+			],
+		)
+
+	def test_purchase_invoice_write_off_exports_write_off_row(self):
+		grouped = self.group_paid_purchase_invoice(
+			self.make_paid_purchase_invoice(
+				paid_amount=118,
+				base_paid_amount=118,
+				write_off_account="Write Off - _TG",
+				write_off_amount=1,
+				base_write_off_amount=1,
+			),
+			self.make_paid_purchase_invoice_transactions(),
+		)
+
+		self.assertEqual(
+			self.summarize_rows(grouped),
+			[
+				("70001", "1000", 118.0, "S", "90"),
+				("70001", "3400", 100.0, "H", "9"),
+				("70001", "4980", 1.0, "S", ""),
+			],
+		)
+
+	def test_payment_row_falls_back_to_temporary_against_account(self):
+		grouped = self.group_paid_purchase_invoice(
+			self.make_paid_purchase_invoice(),
+			self.make_paid_purchase_invoice_transactions(),
+			bank_account_number="",
+		)
+
+		self.assertIn(("70001", "9999", 119.0, "S", "90"), self.summarize_rows(grouped))
+
+	def test_purchase_invoice_mapping_cannot_move_invoice_or_settlement_accounts(self):
+		"""A PI Mapping that puts header and item accounts elsewhere changes nothing (GitLab #97)."""
+		purchase_invoice = self.make_paid_purchase_invoice(
+			paid_amount=118,
+			base_paid_amount=118,
+			write_off_account="Write Off - _TG",
+			write_off_amount=1,
+			base_write_off_amount=1,
+		)
+		grouped = self.group_paid_purchase_invoice(
+			purchase_invoice, self.make_paid_purchase_invoice_transactions()
+		)
+		# PI mapping as found on customer sites; the accounts it names are ignored
+		mapped_values = {
+			"custom_datev_account_no": "3300",
+			"items.custom_datev_account_no": "3400",
+			"items.custom_bu_schlussel": "9",
+			"bill_no": "RE-1",
+		}
+
+		with (
+			patch(
+				"datev.datev.report.datev.datev.get_buchungsstapel_mappings",
+				return_value={
+					"Purchase Invoice": [
+						frappe._dict({"map_to_field": field, "map_to_column": column})
+						for field, column in (
+							("custom_datev_account_no", "Gegenkonto (ohne BU-Schlüssel)"),
+							("items.custom_datev_account_no", "Konto"),
+							("items.custom_bu_schlussel", "BU-Schlüssel"),
+							("bill_no", "Beleginfo - Inhalt 5"),
+						)
+					]
+				},
+			),
+			patch(
+				"datev.datev.report.datev.datev.get_account_maps",
+				return_value=({}, {}),
+			),
+			patch(
+				"datev.datev.report.datev.datev.load_voucher_doc",
+				return_value=purchase_invoice,
+			),
+			patch(
+				"datev.datev.report.datev.datev.resolve_map_to_value",
+				side_effect=lambda voucher_doc, map_to_field, **kwargs: mapped_values[map_to_field],
+			),
+		):
+			mapped = apply_buchungsstapel_mapping(grouped, {"company": "_Test GmbH"})
+
+		self.assertEqual(
+			self.summarize_rows(mapped),
+			[
+				("70001", "1000", 118.0, "S", "90"),
+				("70001", "3400", 100.0, "H", "9"),
+				("70001", "4980", 1.0, "S", ""),
+			],
+		)
+		self.assertEqual({row["Beleginfo - Inhalt 5"] for row in mapped}, {"RE-1"})
 
 	def test_groups_receive_payment_entry_rows_with_blank_bu_schluessel(self):
 		transactions = [
@@ -940,6 +1464,283 @@ class TestDatevSalesInvoiceGrouping(TestCase):
 		)
 
 		self.assertEqual(grouped, transactions)
+
+	def make_transfer_journal_entry_transactions(self, voucher_no, soll_konto="1800", haben_konto="1600"):
+		# Haben row first on purpose: GL row order within a voucher is not deterministic
+		return [
+			{
+				"Umsatz (ohne Soll/Haben-Kz)": 100,
+				"Soll/Haben-Kennzeichen": "H",
+				"Konto": haben_konto,
+				"Gegenkonto (ohne BU-Schlüssel)": "9090",
+				"BU-Schlüssel": "",
+				"Belegdatum": today(),
+				"Belegfeld 1": voucher_no,
+				"Buchungstext": "Bank an Kasse",
+				"Beleginfo - Art 1": "Journal Entry",
+				"Beleginfo - Inhalt 1": voucher_no,
+			},
+			{
+				"Umsatz (ohne Soll/Haben-Kz)": 100,
+				"Soll/Haben-Kennzeichen": "S",
+				"Konto": soll_konto,
+				"Gegenkonto (ohne BU-Schlüssel)": "9090",
+				"BU-Schlüssel": "",
+				"Belegdatum": today(),
+				"Belegfeld 1": voucher_no,
+				"Buchungstext": "Bank an Kasse",
+				"Beleginfo - Art 1": "Journal Entry",
+				"Beleginfo - Inhalt 1": voucher_no,
+			},
+		]
+
+	def group_transfer_journal_entry(self, transactions, journal_entry, root_types, tax_accounts=()):
+		account_numbers = {
+			"Bank - _TG": "1800",
+			"Cash - _TG": "1600",
+			"Sales - _TG": "4400",
+			"VAT 19 - _TG": "3806",
+		}
+		with (
+			patch(
+				"datev.datev.report.datev.datev.load_voucher_doc",
+				return_value=journal_entry,
+			),
+			patch(
+				"datev.datev.report.datev.datev.get_journal_entry_account_root_type",
+				side_effect=lambda account: root_types.get(account, ""),
+			),
+			patch(
+				"datev.datev.report.datev.datev.get_journal_entry_account_type",
+				side_effect=lambda account: "Tax" if account in tax_accounts else "",
+			),
+			patch(
+				"datev.datev.report.datev.datev.is_journal_entry_tax_row",
+				side_effect=lambda row: row.account in tax_accounts,
+			),
+			patch(
+				"datev.datev.report.datev.datev.get_journal_entry_export_account_number",
+				side_effect=lambda row: account_numbers.get(row.account, ""),
+			),
+		):
+			return group_journal_entry_buchungsstapel(
+				transactions, {"company": "_Test GmbH", "against_account": "9090"}
+			)
+
+	def test_groups_party_less_transfer_journal_entry_into_single_soll_row(self):
+		transactions = self.make_transfer_journal_entry_transactions("ACC-JV-2026-00009")
+		journal_entry = frappe._dict(
+			{
+				"name": "ACC-JV-2026-00009",
+				"company": "_Test GmbH",
+				"accounts": [
+					# Haben row first: Konto must still be the Soll side
+					frappe._dict(
+						{
+							"account": "Cash - _TG",
+							"debit_in_account_currency": 0,
+							"credit_in_account_currency": 100,
+						}
+					),
+					frappe._dict(
+						{
+							"account": "Bank - _TG",
+							"debit_in_account_currency": 100,
+							"credit_in_account_currency": 0,
+						}
+					),
+				],
+			}
+		)
+
+		grouped = self.group_transfer_journal_entry(
+			transactions,
+			journal_entry,
+			root_types={"Bank - _TG": "Asset", "Cash - _TG": "Asset"},
+		)
+
+		self.assertEqual(len(grouped), 1)
+		self.assertEqual(grouped[0]["Konto"], "1800")
+		self.assertEqual(grouped[0]["Gegenkonto (ohne BU-Schlüssel)"], "1600")
+		self.assertEqual(grouped[0]["Soll/Haben-Kennzeichen"], "S")
+		self.assertEqual(grouped[0]["BU-Schlüssel"], "")
+		self.assertEqual(str(grouped[0]["Umsatz (ohne Soll/Haben-Kz)"]), "100.00")
+		self.assertEqual(grouped[0]["Buchungstext"], "Bank an Kasse")
+
+	def test_leaves_party_less_journal_entry_with_income_row_untouched(self):
+		transactions = self.make_transfer_journal_entry_transactions(
+			"ACC-JV-2026-00010", soll_konto="1800", haben_konto="4400"
+		)
+		journal_entry = frappe._dict(
+			{
+				"name": "ACC-JV-2026-00010",
+				"company": "_Test GmbH",
+				"accounts": [
+					frappe._dict(
+						{
+							"account": "Bank - _TG",
+							"debit_in_account_currency": 100,
+							"credit_in_account_currency": 0,
+						}
+					),
+					frappe._dict(
+						{
+							"account": "Sales - _TG",
+							"debit_in_account_currency": 0,
+							"credit_in_account_currency": 100,
+						}
+					),
+				],
+			}
+		)
+
+		grouped = self.group_transfer_journal_entry(
+			[dict(row) for row in transactions],
+			journal_entry,
+			root_types={"Bank - _TG": "Asset", "Sales - _TG": "Income"},
+		)
+
+		self.assertEqual(len(grouped), 2)
+		self.assertEqual(
+			sorted((row["Konto"], row["Gegenkonto (ohne BU-Schlüssel)"]) for row in grouped),
+			[("1800", "9090"), ("4400", "9090")],
+		)
+
+	def test_leaves_party_less_journal_entry_with_tax_row_untouched(self):
+		transactions = self.make_transfer_journal_entry_transactions(
+			"ACC-JV-2026-00011", soll_konto="1800", haben_konto="3806"
+		)
+		journal_entry = frappe._dict(
+			{
+				"name": "ACC-JV-2026-00011",
+				"company": "_Test GmbH",
+				"accounts": [
+					frappe._dict(
+						{
+							"account": "Bank - _TG",
+							"debit_in_account_currency": 100,
+							"credit_in_account_currency": 0,
+						}
+					),
+					frappe._dict(
+						{
+							"account": "VAT 19 - _TG",
+							"debit_in_account_currency": 0,
+							"credit_in_account_currency": 100,
+						}
+					),
+				],
+			}
+		)
+
+		grouped = self.group_transfer_journal_entry(
+			[dict(row) for row in transactions],
+			journal_entry,
+			root_types={"Bank - _TG": "Asset", "VAT 19 - _TG": "Liability"},
+			tax_accounts={"VAT 19 - _TG"},
+		)
+
+		self.assertEqual(len(grouped), 2)
+		self.assertTrue(all(row["Gegenkonto (ohne BU-Schlüssel)"] == "9090" for row in grouped))
+
+	def test_leaves_party_less_one_to_many_journal_entry_untouched(self):
+		voucher_no = "ACC-JV-2026-00012"
+		transactions = self.make_transfer_journal_entry_transactions(voucher_no)
+		transactions.append(dict(transactions[0], **{"Konto": "1610"}))
+		journal_entry = frappe._dict(
+			{
+				"name": voucher_no,
+				"company": "_Test GmbH",
+				"accounts": [
+					frappe._dict({"account": "Bank - _TG", "debit_in_account_currency": 100}),
+					frappe._dict({"account": "Cash - _TG", "credit_in_account_currency": 50}),
+					frappe._dict({"account": "Cash 2 - _TG", "credit_in_account_currency": 50}),
+				],
+			}
+		)
+
+		grouped = self.group_transfer_journal_entry(
+			[dict(row) for row in transactions],
+			journal_entry,
+			root_types={"Bank - _TG": "Asset", "Cash - _TG": "Asset", "Cash 2 - _TG": "Asset"},
+		)
+
+		self.assertEqual(len(grouped), 3)
+
+	def test_journal_entry_both_mapping_sets_transfer_accounts_and_never_blanks_9090(self):
+		transfer_row = {
+			"Umsatz (ohne Soll/Haben-Kz)": 100,
+			"Soll/Haben-Kennzeichen": "S",
+			"Konto": "1800",
+			"Gegenkonto (ohne BU-Schlüssel)": "1600",
+			"BU-Schlüssel": "",
+			"Belegfeld 1": "ACC-JV-2026-00009",
+			"Beleginfo - Art 1": "Journal Entry",
+		}
+		fallthrough_row = {
+			"Umsatz (ohne Soll/Haben-Kz)": 50,
+			"Soll/Haben-Kennzeichen": "H",
+			"Konto": "1610",
+			"Gegenkonto (ohne BU-Schlüssel)": "9090",
+			"BU-Schlüssel": "",
+			"Belegfeld 1": "ACC-JV-2026-00012",
+			"Beleginfo - Art 1": "Journal Entry",
+		}
+		vouchers = {
+			"ACC-JV-2026-00009": frappe._dict(
+				{
+					"name": "ACC-JV-2026-00009",
+					"custom_datev_account_no": "1800",
+					"custom_datev_against_account_no": "1600",
+				}
+			),
+			# Ungrouped party-less JE: validate leaves both header fields empty
+			"ACC-JV-2026-00012": frappe._dict(
+				{
+					"name": "ACC-JV-2026-00012",
+					"custom_datev_account_no": "",
+					"custom_datev_against_account_no": None,
+				}
+			),
+		}
+		both_mapping = {
+			"Journal Entry": {
+				"Both": [
+					frappe._dict({"map_to_field": "custom_datev_account_no", "map_to_column": "Konto"}),
+					frappe._dict(
+						{
+							"map_to_field": "custom_datev_against_account_no",
+							"map_to_column": "Gegenkonto (ohne BU-Schlüssel)",
+						}
+					),
+				]
+			}
+		}
+
+		with (
+			patch(
+				"datev.datev.report.datev.datev.get_buchungsstapel_mappings",
+				return_value=both_mapping,
+			),
+			patch(
+				"datev.datev.report.datev.datev.get_account_maps",
+				return_value=({}, {}),
+			),
+			patch(
+				"datev.datev.report.datev.datev.load_voucher_doc",
+				side_effect=lambda voucher_type, voucher_no: vouchers.get(voucher_no),
+			),
+			patch(
+				"datev.datev.report.datev.datev.get_voucher_party_account_type",
+				return_value="Both",
+			),
+		):
+			mapped = apply_buchungsstapel_mapping([transfer_row, fallthrough_row], {"company": "_Test GmbH"})
+
+		self.assertEqual(mapped[0]["Konto"], "1800")
+		self.assertEqual(mapped[0]["Gegenkonto (ohne BU-Schlüssel)"], "1600")
+		self.assertEqual(mapped[1]["Konto"], "1610")
+		self.assertEqual(mapped[1]["Gegenkonto (ohne BU-Schlüssel)"], "9090")
 
 	def test_groups_sales_journal_entry_into_single_line(self):
 		transactions = [
@@ -2201,8 +3002,9 @@ class TestDatevPaymentEntryGrouping(TestCase):
 		self.assertEqual(mapped[0]["Gegenkonto (ohne BU-Schlüssel)"], "1800")
 
 
-class TestDatevExportMode(TestCase):
-	def test_gl_mirror_mode_exports_raw_gl_with_9090_and_blank_bu(self):
+class TestDatevConsultantBooking(TestCase):
+	def test_stored_gl_mirror_value_still_groups(self):
+		# A DATEV Settings value left from the removed gl_mirror mode changes nothing (GitLab #117)
 		transactions = [
 			{
 				"Umsatz (ohne Soll/Haben-Kz)": 119,
@@ -2247,12 +3049,15 @@ class TestDatevExportMode(TestCase):
 			),
 			patch(
 				"datev.datev.report.datev.datev.group_sales_invoice_buchungsstapel",
+				side_effect=lambda rows, _filters: rows,
 			) as group_mock,
 			patch(
 				"datev.datev.report.datev.datev.group_payment_entry_buchungsstapel",
+				side_effect=lambda rows, _filters: rows,
 			) as payment_group_mock,
 			patch(
 				"datev.datev.report.datev.datev.group_journal_entry_buchungsstapel",
+				side_effect=lambda rows, _filters: rows,
 			) as journal_group_mock,
 			patch(
 				"datev.datev.report.datev.datev.apply_buchungsstapel_mapping",
@@ -2262,88 +3067,9 @@ class TestDatevExportMode(TestCase):
 			result = prepare_buchungsstapel_transactions(filters)
 
 		self.assertEqual(len(result), 3)
-		self.assertEqual(
-			{row["Gegenkonto (ohne BU-Schlüssel)"] for row in result},
-			{"9090"},
-		)
-		self.assertTrue(all(row["BU-Schlüssel"] == "" for row in result))
-		group_mock.assert_not_called()
-		payment_group_mock.assert_not_called()
-		journal_group_mock.assert_not_called()
-
-	def test_mapping_skipped_for_accounts_in_gl_mirror_mode(self):
-		transactions = [
-			{
-				"Konto": "4300",
-				"Gegenkonto (ohne BU-Schlüssel)": "9090",
-				"BU-Schlüssel": "",
-				"Umsatz (ohne Soll/Haben-Kz)": 100,
-				"Belegfeld 1": "ACC-SINV-2026-00003",
-				"Beleginfo - Art 1": "Sales Invoice",
-			}
-		]
-		sales_invoice = frappe.get_doc(
-			{
-				"doctype": "Sales Invoice",
-				"name": "ACC-SINV-2026-00003",
-				"custom_datev_account_no": "10111",
-				"items": [
-					{
-						"custom_datev_account_no": "4300",
-						"custom_bu_schlussel": "14",
-						"net_amount": 100,
-						"amount": 100,
-					}
-				],
-			}
-		)
-
-		with (
-			patch(
-				"datev.datev.report.datev.datev.get_buchungsstapel_mappings",
-				return_value={
-					"Sales Invoice": [
-						frappe._dict(
-							{
-								"map_to_field": "custom_datev_account_no",
-								"map_to_column": "Konto",
-							}
-						),
-						frappe._dict(
-							{
-								"map_to_field": "items.custom_datev_account_no",
-								"map_to_column": "Gegenkonto (ohne BU-Schlüssel)",
-							}
-						),
-						frappe._dict(
-							{
-								"map_to_field": "items.custom_bu_schlussel",
-								"map_to_column": "BU-Schlüssel",
-							}
-						),
-					]
-				},
-			),
-			patch(
-				"datev.datev.report.datev.datev.get_account_maps",
-				return_value=({}, {}),
-			),
-			patch(
-				"datev.datev.report.datev.datev.load_voucher_doc",
-				return_value=sales_invoice,
-			),
-		):
-			mapped = apply_buchungsstapel_mapping(
-				transactions,
-				{
-					"company": "My Company",
-					"buchungsstapel_export_mode": "gl_mirror",
-				},
-			)
-
-		self.assertEqual(mapped[0]["Konto"], "4300")
-		self.assertEqual(mapped[0]["Gegenkonto (ohne BU-Schlüssel)"], "9090")
-		self.assertEqual(mapped[0]["BU-Schlüssel"], "")
+		group_mock.assert_called_once()
+		payment_group_mock.assert_called_once()
+		journal_group_mock.assert_called_once()
 
 	def test_consultant_mode_gross_amount_basis(self):
 		item = {
@@ -2404,7 +3130,7 @@ class TestDatevExportMode(TestCase):
 				return_value=sales_invoice,
 			),
 			patch(
-				"datev.datev.report.datev.datev.get_invoice_gegenkonto",
+				"datev.datev.report.datev.datev.get_invoice_party_konto",
 				return_value="10111",
 			),
 		):
@@ -2548,7 +3274,7 @@ class TestDatevExportMode(TestCase):
 				return_value="10111",
 			),
 			patch(
-				"datev.datev.report.datev.datev.get_invoice_gegenkonto",
+				"datev.datev.report.datev.datev.get_invoice_party_konto",
 				return_value="10111",
 			),
 			patch(
@@ -2582,24 +3308,13 @@ class TestDatevExportMode(TestCase):
 				{"company": "_Test GmbH"},
 			)
 
-		expected = ("4300", "10111", "14", "H")
+		# Same booking in DATEV: Debitor 10111 Soll, Erlös 4300 Haben, BU 14.
+		# JE keeps Erlös on Konto, SI puts the Debitor on Konto (GitLab #97).
+		self.assertEqual(soll_haben_accounts(je_grouped[0]), ("10111", "4300", "14"))
+		self.assertEqual(soll_haben_accounts(si_grouped[0]), ("10111", "4300", "14"))
 		self.assertEqual(
-			(
-				je_grouped[0]["Konto"],
-				je_grouped[0]["Gegenkonto (ohne BU-Schlüssel)"],
-				je_grouped[0]["BU-Schlüssel"],
-				je_grouped[0]["Soll/Haben-Kennzeichen"],
-			),
-			expected,
-		)
-		self.assertEqual(
-			(
-				si_grouped[0]["Konto"],
-				si_grouped[0]["Gegenkonto (ohne BU-Schlüssel)"],
-				si_grouped[0]["BU-Schlüssel"],
-				si_grouped[0]["Soll/Haben-Kennzeichen"],
-			),
-			expected,
+			(si_grouped[0]["Konto"], si_grouped[0]["Soll/Haben-Kennzeichen"]),
+			("10111", "S"),
 		)
 
 	def test_selects_receivable_mapping_over_both_for_payment_entry(self):
@@ -2662,7 +3377,7 @@ class TestDatevFrozenExportContract(TestCase):
 		self.assertEqual(row["BU-Schlüssel"], bu)
 		self.assertEqual(row["Soll/Haben-Kennzeichen"], sh)
 
-	def test_golden_sales_invoice_erloes_to_debitor(self):
+	def test_golden_sales_invoice_debitor_to_erloes(self):
 		transactions = [
 			{
 				"Konto": "4300",
@@ -2701,7 +3416,7 @@ class TestDatevFrozenExportContract(TestCase):
 				return_value=sales_invoice,
 			),
 			patch(
-				"datev.datev.report.datev.datev.get_invoice_gegenkonto",
+				"datev.datev.report.datev.datev.get_invoice_party_konto",
 				return_value="10111",
 			),
 		):
@@ -2711,9 +3426,9 @@ class TestDatevFrozenExportContract(TestCase):
 			)
 
 		self.assertEqual(len(grouped), 1)
-		self._assert_orientation(grouped[0], "4300", "10111", "14", "H")
+		self._assert_orientation(grouped[0], "10111", "4300", "14", "S")
 
-	def test_golden_purchase_invoice_aufwand_to_kreditor(self):
+	def test_golden_purchase_invoice_kreditor_to_aufwand(self):
 		transactions = [
 			{
 				"Konto": "5300",
@@ -2752,7 +3467,7 @@ class TestDatevFrozenExportContract(TestCase):
 				return_value=purchase_invoice,
 			),
 			patch(
-				"datev.datev.report.datev.datev.get_invoice_gegenkonto",
+				"datev.datev.report.datev.datev.get_invoice_party_konto",
 				return_value="70001",
 			),
 		):
@@ -2762,7 +3477,7 @@ class TestDatevFrozenExportContract(TestCase):
 			)
 
 		self.assertEqual(len(grouped), 1)
-		self._assert_orientation(grouped[0], "5300", "70001", "8", "S")
+		self._assert_orientation(grouped[0], "70001", "5300", "8", "H")
 
 	def test_golden_payment_entry_receive_bank_to_personenkonto(self):
 		transactions = [
@@ -3060,3 +3775,364 @@ class TestDatevFrozenExportContract(TestCase):
 
 		self.assertEqual(len(grouped), 1)
 		self._assert_orientation(grouped[0], "5300", "70001", "8", "S")
+
+
+class TestDatevCsvUmsatzFormat(TestCase):
+	"""Umsatz must use a decimal comma whatever type the grouping step produced."""
+
+	def _render_umsatz_lines(self, amounts):
+		rows = [
+			{
+				"Umsatz (ohne Soll/Haben-Kz)": amount,
+				"Soll/Haben-Kennzeichen": "S",
+				"Konto": "5300",
+				"Gegenkonto (ohne BU-Schlüssel)": "70217",
+				"Belegdatum": "2026-08-01",
+				"Belegfeld 1": f"VOUCHER-{index}",
+			}
+			for index, amount in enumerate(amounts)
+		]
+		with patch("datev.utils.datev_csv.get_header", return_value=['"EXTF"']):
+			csv_data = get_datev_csv(
+				data=rows,
+				filters={"umsatz_decimal_separator": ","},
+				csv_class=Transactions,
+			)
+
+		# Skip the meta header and the column heading.
+		return [line.split(";")[0] for line in csv_data.decode("latin_1").split("\r\n")[2:] if line]
+
+	def test_umsatz_uses_comma_for_decimal_float_and_str(self):
+		self.assertEqual(
+			self._render_umsatz_lines([Decimal("100.00"), 100.0, "100.0", 100]),
+			["100,00", "100,00", "100,00", "100,00"],
+		)
+
+	def test_umsatz_has_two_decimals_and_no_thousands_separator(self):
+		self.assertEqual(
+			self._render_umsatz_lines([Decimal("1234.5"), 47104.0, "303.405", Decimal("0.1")]),
+			["1234,50", "47104,00", "303,41", "0,10"],
+		)
+
+	def test_missing_umsatz_stays_empty(self):
+		self.assertEqual(self._render_umsatz_lines([None, ""]), ['""', '""'])
+
+
+class TestDatevMappedUmsatz(TestCase):
+	"""GitLab #103: a mapped Umsatz must stay numeric, never a dot-decimal string."""
+
+	def test_normalize_mapped_umsatz_returns_two_decimal_number(self):
+		umsatz = "Umsatz (ohne Soll/Haben-Kz)"
+		self.assertEqual(normalize_mapped_value(303.41, map_to_column=umsatz), Decimal("303.41"))
+		self.assertEqual(normalize_mapped_value(30.0, map_to_column=umsatz), Decimal("30.00"))
+		self.assertEqual(normalize_mapped_value("1234.5", map_to_column=umsatz), Decimal("1234.50"))
+		self.assertEqual(normalize_mapped_value("1.234,56", map_to_column=umsatz), Decimal("1234.56"))
+
+	def test_other_mapped_columns_stay_strings(self):
+		self.assertEqual(normalize_mapped_value(70217, map_to_column="Konto"), "70217")
+		self.assertEqual(normalize_mapped_value("Zahlung", map_to_column="Buchungstext"), "Zahlung")
+
+	def test_mapped_payment_entry_umsatz_is_numeric(self):
+		transactions = [
+			{
+				"Umsatz (ohne Soll/Haben-Kz)": 303.41,
+				"Soll/Haben-Kennzeichen": "S",
+				"Konto": "70217",
+				"Gegenkonto (ohne BU-Schlüssel)": "1800",
+				"Belegdatum": today(),
+				"Belegfeld 1": "ACC-PAY-2026-00002",
+				"Beleginfo - Art 1": "Payment Entry",
+			}
+		]
+		mappings = {
+			"Payment Entry": [
+				{"map_to_column": "Umsatz (ohne Soll/Haben-Kz)", "map_to_field": "paid_amount"},
+			]
+		}
+
+		with (
+			patch(
+				"datev.datev.report.datev.datev.get_buchungsstapel_mappings",
+				return_value=mappings,
+			),
+			patch(
+				"datev.datev.report.datev.datev.get_account_maps",
+				return_value=({}, {}),
+			),
+			patch(
+				"datev.datev.report.datev.datev.load_voucher_doc",
+				return_value=frappe._dict(name="ACC-PAY-2026-00002", payment_type="Pay"),
+			),
+			patch(
+				"datev.datev.report.datev.datev.resolve_map_to_value",
+				return_value=303.41,
+			),
+		):
+			mapped = apply_buchungsstapel_mapping(transactions, {"company": "_Test GmbH"})
+
+		self.assertEqual(mapped[0]["Umsatz (ohne Soll/Haben-Kz)"], Decimal("303.41"))
+
+
+class TestDatevPaymentEntryMultiInvoice(TestCase):
+	"""One payment settling several invoices / credit notes (GitLab #104)."""
+
+	PAYMENT = "ACC-PAY-2026-00010"
+
+	def setUp(self):
+		self.party_type, self.invoice_doctype = "Customer", "Sales Invoice"
+
+	def gl_row(self, amount, indicator, konto, against=None, party=True):
+		row = {
+			"Umsatz (ohne Soll/Haben-Kz)": Decimal(str(amount)),
+			"Soll/Haben-Kennzeichen": indicator,
+			"Konto": konto,
+			"Gegenkonto (ohne BU-Schlüssel)": "9090",
+			"BU-Schlüssel": "",
+			"Belegdatum": today(),
+			"Belegfeld 1": self.PAYMENT,
+			"Buchungstext": "Payment Entry",
+			"Beleginfo - Art 1": "Payment Entry",
+			"Beleginfo - Inhalt 1": self.PAYMENT,
+		}
+		if party:
+			row["Beleginfo - Art 3"] = self.party_type
+			row["Beleginfo - Inhalt 3"] = "Wiemer Ivonne"
+		if against:
+			row["Beleginfo - Art 2"] = self.invoice_doctype
+			row["Beleginfo - Inhalt 2"] = against
+		return row
+
+	def payment_doc(self, payment_type):
+		return frappe._dict(
+			{
+				"name": self.PAYMENT,
+				"payment_type": payment_type,
+				"party_type": self.party_type,
+				"party": "Wiemer Ivonne",
+				"company": "My Company",
+				"paid_amount": 117.8,
+				"custom_datev_account_no": "1820" if payment_type == "Receive" else "70001",
+				"custom_datev_against_account_no": "10318" if payment_type == "Receive" else "1820",
+				"custom_bu_schlussel": "80" if payment_type == "Receive" else "90",
+			}
+		)
+
+	def receive_rows(self):
+		self.party_type, self.invoice_doctype = "Customer", "Sales Invoice"
+		return [
+			self.gl_row(117.80, "S", "1820", party=False),
+			self.gl_row(34.50, "S", "10318", against="ACC-SINV-2026-00018"),
+			self.gl_row(152.30, "H", "10318", against="ACC-SINV-2026-00017"),
+		]
+
+	def group(self, rows, payment_doc, **filters):
+		with patch(
+			"datev.datev.report.datev.datev.load_voucher_doc",
+			return_value=payment_doc,
+		):
+			return group_payment_entry_buchungsstapel(
+				rows, {"company": "My Company", "against_account": "9090", **filters}
+			)
+
+	def summary(self, rows):
+		return [
+			(
+				row["Umsatz (ohne Soll/Haben-Kz)"],
+				row["Soll/Haben-Kennzeichen"],
+				row["Konto"],
+				row["Gegenkonto (ohne BU-Schlüssel)"],
+				row.get("Beleginfo - Inhalt 2"),
+			)
+			for row in rows
+		]
+
+	def test_invoice_and_credit_note_export_one_line_each(self):
+		rows = self.receive_rows()
+		grouped = self.group(rows, self.payment_doc("Receive"), payment_line_mode="per_invoice")
+
+		self.assertEqual(
+			sorted(self.summary(grouped), key=lambda r: r[4]),
+			[
+				(Decimal("152.30"), "S", "1820", "10318", "ACC-SINV-2026-00017"),
+				(Decimal("34.50"), "H", "1820", "10318", "ACC-SINV-2026-00018"),
+			],
+		)
+
+	def test_per_invoice_is_the_default(self):
+		grouped = self.group(self.receive_rows(), self.payment_doc("Receive"))
+		self.assertEqual(len(grouped), 2)
+
+	def test_per_payment_exports_one_net_line(self):
+		grouped = self.group(
+			self.receive_rows(), self.payment_doc("Receive"), payment_line_mode="per_payment"
+		)
+
+		self.assertEqual(self.summary(grouped), [(Decimal("117.80"), "S", "1820", "10318", None)])
+		self.assertNotIn("_datev_payment_reference", grouped[0])
+
+	def test_two_invoices_and_unallocated_amount(self):
+		self.party_type, self.invoice_doctype = "Customer", "Sales Invoice"
+		rows = [
+			self.gl_row(250, "S", "1820", party=False),
+			self.gl_row(100, "H", "10318", against="ACC-SINV-1"),
+			self.gl_row(120, "H", "10318", against="ACC-SINV-2"),
+			self.gl_row(30, "H", "10318"),
+		]
+		grouped = self.group(rows, self.payment_doc("Receive"))
+
+		self.assertEqual(
+			[(r[0], r[1], r[4]) for r in self.summary(grouped)],
+			[
+				(Decimal("100.00"), "S", "ACC-SINV-1"),
+				(Decimal("120.00"), "S", "ACC-SINV-2"),
+				(Decimal("30.00"), "S", None),
+			],
+		)
+		self.assertNotIn("_datev_payment_reference", grouped[2])
+
+	def test_pay_with_debit_note_mirrors_receive(self):
+		self.party_type, self.invoice_doctype = "Supplier", "Purchase Invoice"
+		rows = [
+			self.gl_row(80, "H", "1820", party=False),
+			self.gl_row(100, "S", "70001", against="ACC-PINV-1"),
+			self.gl_row(20, "H", "70001", against="ACC-PINV-2"),
+		]
+		grouped = self.group(rows, self.payment_doc("Pay"))
+
+		self.assertEqual(
+			self.summary(grouped),
+			[
+				(Decimal("100.00"), "S", "70001", "1820", "ACC-PINV-1"),
+				(Decimal("20.00"), "H", "70001", "1820", "ACC-PINV-2"),
+			],
+		)
+
+	def test_party_rows_not_matching_bank_stay_raw(self):
+		rows = self.receive_rows()
+		rows[0]["Umsatz (ohne Soll/Haben-Kz)"] = Decimal("110.00")
+		grouped = self.group(rows, self.payment_doc("Receive"))
+		self.assertEqual(grouped, rows)
+
+	def test_mapping_keeps_allocated_amount_on_invoice_lines(self):
+		payment_doc = self.payment_doc("Receive")
+		grouped = self.group(self.receive_rows(), payment_doc)
+		mappings = {
+			"Payment Entry": {
+				"Receivable": [
+					frappe._dict(
+						{"map_to_field": "paid_amount", "map_to_column": "Umsatz (ohne Soll/Haben-Kz)"}
+					),
+					frappe._dict({"map_to_field": "custom_bu_schlussel", "map_to_column": "BU-Schlüssel"}),
+				]
+			}
+		}
+
+		with (
+			patch(
+				"datev.datev.report.datev.datev.get_buchungsstapel_mappings",
+				return_value=mappings,
+			),
+			patch(
+				"datev.datev.report.datev.datev.get_account_maps",
+				return_value=({}, {}),
+			),
+			patch(
+				"datev.datev.report.datev.datev.load_voucher_doc",
+				return_value=payment_doc,
+			),
+		):
+			mapped = apply_buchungsstapel_mapping(grouped, {"company": "My Company"})
+
+		self.assertEqual(
+			sorted((r["Umsatz (ohne Soll/Haben-Kz)"], r["BU-Schlüssel"]) for r in mapped),
+			[(Decimal("34.50"), "80"), (Decimal("152.30"), "80")],
+		)
+
+	def test_belegfeld_1_setting_uses_invoice_number(self):
+		grouped = self.group(self.receive_rows(), self.payment_doc("Receive"))
+
+		unchanged = apply_payment_entry_belegfeld_1(
+			[dict(row) for row in grouped], {"payment_belegfeld_1": "payment_entry"}
+		)
+		self.assertEqual({row["Belegfeld 1"] for row in unchanged}, {self.PAYMENT})
+
+		switched = apply_payment_entry_belegfeld_1(grouped, {"payment_belegfeld_1": "invoice"})
+		self.assertEqual(
+			sorted(row["Belegfeld 1"] for row in switched),
+			["ACC-SINV-2026-00017", "ACC-SINV-2026-00018"],
+		)
+		self.assertEqual({row["Beleginfo - Inhalt 1"] for row in switched}, {self.PAYMENT})
+
+	def test_single_invoice_payment_gets_invoice_number_too(self):
+		self.party_type, self.invoice_doctype = "Customer", "Sales Invoice"
+		rows = [
+			self.gl_row(119, "S", "1820", party=False),
+			self.gl_row(119, "H", "10318", against="ACC-SINV-1"),
+		]
+		grouped = self.group(rows, self.payment_doc("Receive"))
+		self.assertEqual(len(grouped), 1)
+		self.assertNotIn("_datev_payment_line", grouped[0])
+
+		switched = apply_payment_entry_belegfeld_1(grouped, {"payment_belegfeld_1": "invoice"})
+		self.assertEqual(switched[0]["Belegfeld 1"], "ACC-SINV-1")
+
+	def test_pipeline_maps_before_switching_belegfeld_1(self):
+		"""Mapping loads the Payment Entry by Belegfeld 1, so the switch must come last."""
+		payment_doc = self.payment_doc("Receive")
+		mappings = {
+			"Payment Entry": {
+				"Receivable": [
+					frappe._dict(
+						{"map_to_field": "paid_amount", "map_to_column": "Umsatz (ohne Soll/Haben-Kz)"}
+					),
+					frappe._dict({"map_to_field": "custom_bu_schlussel", "map_to_column": "BU-Schlüssel"}),
+				]
+			}
+		}
+
+		def load_payment_only(voucher_type, voucher_no):
+			# An invoice number in Belegfeld 1 finds no Payment Entry
+			return payment_doc if (voucher_type, voucher_no) == ("Payment Entry", self.PAYMENT) else None
+
+		with (
+			patch(
+				"datev.datev.report.datev.datev.get_transactions",
+				return_value=self.receive_rows(),
+			),
+			patch(
+				"datev.datev.report.datev.datev.load_voucher_doc",
+				side_effect=load_payment_only,
+			),
+			patch(
+				"datev.datev.report.datev.datev.get_buchungsstapel_mappings",
+				return_value=mappings,
+			),
+			patch(
+				"datev.datev.report.datev.datev.get_account_maps",
+				return_value=({}, {}),
+			),
+		):
+			rows = prepare_buchungsstapel_transactions(
+				{
+					"company": "My Company",
+					"against_account": "9090",
+					"payment_line_mode": "per_invoice",
+					"payment_belegfeld_1": "invoice",
+				}
+			)
+
+		self.assertEqual(
+			sorted(
+				(
+					r["Belegfeld 1"],
+					r["Umsatz (ohne Soll/Haben-Kz)"],
+					r["Soll/Haben-Kennzeichen"],
+					r["BU-Schlüssel"],
+				)
+				for r in rows
+			),
+			[
+				("ACC-SINV-2026-00017", Decimal("152.30"), "S", "80"),
+				("ACC-SINV-2026-00018", Decimal("34.50"), "H", "80"),
+			],
+		)

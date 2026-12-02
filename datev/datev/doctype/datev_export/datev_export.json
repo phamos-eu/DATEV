@@ -19,8 +19,11 @@
   "export_mode",
   "invoice_amount_basis",
   "voucher_type",
+  "include_cancelled",
+  "storno_mode",
   "section_break_details",
   "error_message",
+  "master_data_warnings",
   "remarks"
  ],
  "fields": [
@@ -31,7 +34,8 @@
    "in_standard_filter": 1,
    "label": "Company",
    "options": "Company",
-   "reqd": 1
+   "reqd": 1,
+   "read_only": 1
   },
   {
    "fieldname": "column_break_period",
@@ -42,14 +46,16 @@
    "fieldtype": "Date",
    "in_list_view": 1,
    "label": "From Date",
-   "reqd": 1
+   "reqd": 1,
+   "read_only": 1
   },
   {
    "fieldname": "to_date",
    "fieldtype": "Date",
    "in_list_view": 1,
    "label": "To Date",
-   "reqd": 1
+   "reqd": 1,
+   "read_only": 1
   },
   {
    "default": "Today",
@@ -126,21 +132,43 @@
    "read_only": 1
   },
   {
+   "depends_on": "master_data_warnings",
+   "description": "Used in the Buchungsstapel but left out of the Debitoren/Kreditoren files",
+   "fieldname": "master_data_warnings",
+   "fieldtype": "Small Text",
+   "label": "Master Data Warnings",
+   "read_only": 1
+  },
+  {
    "fieldname": "remarks",
    "fieldtype": "Small Text",
    "label": "Remarks"
   },
   {
+   "default": "DATEV-EXP-.YYYY.-",
    "fieldname": "naming_series",
    "fieldtype": "Select",
    "hidden": 1,
    "label": "Naming Series",
-   "options": "DATEV-EXP-.YYYY.-",
-   "default": "DATEV-EXP-.YYYY.-"
+   "options": "DATEV-EXP-.YYYY.-"
+  },
+  {
+   "default": "0",
+   "fieldname": "include_cancelled",
+   "fieldtype": "Check",
+   "label": "Include Cancelled Vouchers",
+   "read_only": 1
+  },
+  {
+   "depends_on": "include_cancelled",
+   "fieldname": "storno_mode",
+   "fieldtype": "Data",
+   "label": "Storno Rows",
+   "read_only": 1
   }
  ],
  "links": [],
- "modified": "2026-08-27 00:00:00.000000",
+ "modified": "2026-11-24 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "DATEV",
  "name": "DATEV Export",
@@ -185,5 +213,6 @@
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],
- "track_changes": 1
+ "track_changes": 1,
+ "in_create": 1
 }
