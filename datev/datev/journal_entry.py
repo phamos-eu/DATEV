@@ -101,12 +101,16 @@ def validate_grouped_journal_entry_bu(doc):
 		)
 
 
-def sync_journal_entry_header_datev_account_no(doc):
+def sync_journal_entry_header_datev_account_no(doc, party_account_fallback=True):
 	"""
 	Set header DATEV Account No from the party row (Debitor/Kreditor), like Sales Invoice.
 
 	Party-less two-row transfers (Bank an Kasse) follow Payment Entry instead:
 	Account No = Soll account, Against Account No = Haben account.
+
+	Without a Debitor/Kreditor number the party account's number is used, unless
+	`party_account_fallback` is False (the one-time backfill can leave those blank for
+	manual entry, GitLab #82).
 	"""
 	soll_row, haben_row = get_journal_entry_transfer_rows(doc)
 	if soll_row:
@@ -116,20 +120,7 @@ def sync_journal_entry_header_datev_account_no(doc):
 
 	doc.custom_datev_against_account_no = ""
 
-	direction = get_journal_entry_datev_direction(doc)
-	if not direction:
-		doc.custom_datev_account_no = ""
-		return
-
-	party_row = None
-	for row in doc.get("accounts") or []:
-		if direction == "sales" and is_sales_journal_entry_party_row(row):
-			party_row = row
-			break
-		if direction == "purchase" and is_purchase_journal_entry_party_row(row):
-			party_row = row
-			break
-
+	party_row = get_journal_entry_header_party_row(doc)
 	if not party_row:
 		doc.custom_datev_account_no = ""
 		return
@@ -150,13 +141,24 @@ def sync_journal_entry_header_datev_account_no(doc):
 			doc.custom_datev_account_no = debtor_or_creditor_number
 			return
 
-	if party_row.get("account"):
+	if party_account_fallback and party_row.get("account"):
 		doc.custom_datev_account_no = (
 			frappe.db.get_value("Account", party_row.get("account"), "account_number") or ""
 		)
 		return
 
 	doc.custom_datev_account_no = ""
+
+
+def get_journal_entry_header_party_row(doc):
+	"""Return the single Customer (sales) or Supplier (purchase) row the header Account No comes from."""
+	direction = get_journal_entry_datev_direction(doc)
+	for row in doc.get("accounts") or []:
+		if direction == "sales" and is_sales_journal_entry_party_row(row):
+			return row
+		if direction == "purchase" and is_purchase_journal_entry_party_row(row):
+			return row
+	return None
 
 
 def sync_datev_tax_lines(doc):
