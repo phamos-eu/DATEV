@@ -158,16 +158,16 @@ class TestAutomaticAccountFlag(AutomaticAccountTestCase):
 		# Fails when the fixture is dropped from hooks.py or not migrated
 		meta = frappe.get_meta("Account")
 		self.assertTrue(meta.has_field("custom_datev_automatic_account"))
-		# Own DATEV section: right after the section break, and no standard Account
-		# field may end up below it (insert_after a field mid-form would pull them in)
+		# Own DATEV tab: right after the tab break, and no standard Account field may
+		# end up below it (insert_after a field mid-form would pull them in)
 		fieldnames = [field.fieldname for field in meta.fields]
-		section_index = fieldnames.index("custom_datev_section")
-		self.assertEqual(meta.fields[section_index].fieldtype, "Section Break")
-		self.assertEqual(fieldnames[section_index + 1], "custom_datev_automatic_account")
-		for field in meta.fields[section_index + 2 :]:
-			if field.fieldtype == "Section Break":
+		tab_index = fieldnames.index("custom_datev_tab")
+		self.assertEqual(meta.fields[tab_index].fieldtype, "Tab Break")
+		self.assertEqual(fieldnames[tab_index + 1], "custom_datev_automatic_account")
+		for field in meta.fields[tab_index + 2 :]:
+			if field.fieldtype in ("Section Break", "Tab Break"):
 				break
-			self.fail(f"{field.fieldname} landed in the DATEV section")
+			self.fail(f"{field.fieldname} landed in the DATEV tab")
 
 	def test_flagged_account_number_is_returned(self):
 		self.flag(self.erloese_account)

@@ -36,7 +36,9 @@ More: [datev_workflow.md](datev/datev/docs/datev_workflow.md) (monthly handoff),
 
 ## Custom fields
 
-All custom fields belong to module **DATEV** and are shipped as fixtures:
+All custom fields belong to module **DATEV** and are shipped as fixtures. On documents and masters they sit in a **DATEV** tab, which is always the last tab of the form. In child-table rows they form a **DATEV** section right after the accounting fields of the row.
+
+The layout is meant to survive ERPNext updates: each tab is anchored on a field that ERPNext never puts fields after (the Connections tab, or the last field of the form), and each child-table section is closed by an unlabelled section break. If an anchor disappears in a later ERPNext version, Frappe appends the DATEV fields at the end of the form; nothing breaks.
 
 | DocType | Fields |
 |---|---|
