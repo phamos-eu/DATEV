@@ -336,7 +336,7 @@ msgstr ""
 #. Description of the 'Include Cancelled Vouchers' (Check) field in DocType
 #. 'DATEV Settings'
 #: datev/datev/doctype/datev_settings/datev_settings.json
-msgid "Export cancelled vouchers as their original rows plus a Storno on the same date. Meant for clean-up runs, e.g. an invoice that was cancelled and amended instead of credited. Drafts are never exported."
+msgid "Export cancelled vouchers as their original rows plus a Storno on the same date. Meant for clean-up runs, e.g. an invoice that was cancelled and amended instead of credited. Drafts are never exported. The DATEV page asks before it exports a period that overlaps an earlier export."
 msgstr ""
 
 #. Label of a Link field in DocType 'DATEV Export'
@@ -780,3 +780,10 @@ msgstr ""
 msgid "{0}: {1} must be a Data field on both Customer and Supplier."
 msgstr ""
 
+#: datev/datev/page/datev/datev.js
+msgid "Include Cancelled Vouchers is on, and this period overlaps exports that already exist:"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js
+msgid "Storno rows carry the date of the original voucher. Vouchers of these periods that DATEV already has are exported again, and a cancellation that happened after the earlier export is only in this file if its original date lies in this period. Agree with the Steuerberater before you hand this file over. Create the export anyway?"
+msgstr ""

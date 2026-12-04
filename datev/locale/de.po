@@ -338,8 +338,8 @@ msgstr "Exportmodus"
 #. Description of the 'Include Cancelled Vouchers' (Check) field in DocType
 #. 'DATEV Settings'
 #: datev/datev/doctype/datev_settings/datev_settings.json
-msgid "Export cancelled vouchers as their original rows plus a Storno on the same date. Meant for clean-up runs, e.g. an invoice that was cancelled and amended instead of credited. Drafts are never exported."
-msgstr "Stornierte Belege werden mit ihren ursprünglichen Zeilen und einer Storno-Buchung am selben Datum exportiert. Gedacht für Bereinigungsläufe, z. B. eine Rechnung, die storniert und berichtigt statt gutgeschrieben wurde. Entwürfe werden nie exportiert."
+msgid "Export cancelled vouchers as their original rows plus a Storno on the same date. Meant for clean-up runs, e.g. an invoice that was cancelled and amended instead of credited. Drafts are never exported. The DATEV page asks before it exports a period that overlaps an earlier export."
+msgstr "Stornierte Belege werden mit ihren ursprünglichen Zeilen und einer Storno-Buchung am selben Datum exportiert. Gedacht für Bereinigungsläufe, z. B. eine Rechnung, die storniert und berichtigt statt gutgeschrieben wurde. Entwürfe werden nie exportiert. Die DATEV-Seite fragt nach, bevor sie einen Zeitraum exportiert, der sich mit einem früheren Export überschneidet."
 
 #. Label of a Link field in DocType 'DATEV Export'
 #: datev/datev/doctype/datev_export/datev_export.json
@@ -782,3 +782,10 @@ msgstr "{0} {1} ist deaktiviert und nicht in den Stammdaten enthalten"
 msgid "{0}: {1} must be a Data field on both Customer and Supplier."
 msgstr "{0}: {1} muss bei Kunde und Lieferant ein Datenfeld sein."
 
+#: datev/datev/page/datev/datev.js
+msgid "Include Cancelled Vouchers is on, and this period overlaps exports that already exist:"
+msgstr "„Stornierte Belege einbeziehen“ ist aktiv, und dieser Zeitraum überschneidet sich mit bestehenden Exporten:"
+
+#: datev/datev/page/datev/datev.js
+msgid "Storno rows carry the date of the original voucher. Vouchers of these periods that DATEV already has are exported again, and a cancellation that happened after the earlier export is only in this file if its original date lies in this period. Agree with the Steuerberater before you hand this file over. Create the export anyway?"
+msgstr "Storno-Zeilen tragen das Datum des ursprünglichen Belegs. Belege dieser Zeiträume, die DATEV schon hat, werden erneut exportiert, und eine Stornierung nach dem früheren Export ist nur in dieser Datei, wenn ihr ursprüngliches Datum in diesem Zeitraum liegt. Stimmen Sie sich mit dem Steuerberater ab, bevor Sie die Datei übergeben. Export trotzdem erstellen?"

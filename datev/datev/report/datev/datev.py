@@ -613,6 +613,25 @@ def get_existing_datev_export(company, from_date, to_date):
 	)
 
 
+def get_overlapping_datev_exports(company, from_date, to_date):
+	"""Generated exports of the company whose period shares at least one day with this one."""
+	return frappe.get_all(
+		"DATEV Export",
+		filters={
+			"company": company,
+			"status": "Generated",
+			"from_date": ("<=", to_date),
+			"to_date": (">=", from_date),
+		},
+		fields=["name", "from_date", "to_date", "posting_date"],
+		order_by="from_date asc, name asc",
+	)
+
+
+def include_cancelled_vouchers(company):
+	return cint(frappe.db.get_value("DATEV Settings", company, "include_cancelled"))
+
+
 DATEV_EXPORT_ROLES = ["Accounts User", "Accounts Manager"]
 
 
@@ -720,6 +739,18 @@ def create_datev_export(company, from_date, to_date, voucher_type=None, remarks=
 	assert_datev_settings_complete(company)
 
 	if not cint(force):
+		# Storno rows carry the original posting date, so a cancelled voucher of an
+		# already exported period either repeats there or never reaches DATEV.
+		# Ask before the export runs (GitLab #76).
+		if include_cancelled_vouchers(company):
+			overlapping = get_overlapping_datev_exports(company, from_date, to_date)
+			if overlapping:
+				return {
+					"duplicate": False,
+					"overlap": True,
+					"overlapping": overlapping,
+				}
+
 		existing = get_existing_datev_export(company, from_date, to_date)
 		if existing:
 			return {

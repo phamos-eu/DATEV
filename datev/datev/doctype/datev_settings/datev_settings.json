@@ -173,7 +173,7 @@
   },
   {
    "default": "0",
-   "description": "Export cancelled vouchers as their original rows plus a Storno on the same date. Meant for clean-up runs, e.g. an invoice that was cancelled and amended instead of credited. Drafts are never exported.",
+   "description": "Export cancelled vouchers as their original rows plus a Storno on the same date. Meant for clean-up runs, e.g. an invoice that was cancelled and amended instead of credited. Drafts are never exported. The DATEV page asks before it exports a period that overlaps an earlier export.",
    "fieldname": "include_cancelled",
    "fieldtype": "Check",
    "label": "Include Cancelled Vouchers"
@@ -225,7 +225,7 @@
  ],
  "grid_page_length": 50,
  "links": [],
- "modified": "2026-11-26 15:00:00.000000",
+ "modified": "2026-12-04 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "DATEV",
  "name": "DATEV Settings",
