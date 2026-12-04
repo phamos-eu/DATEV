@@ -80,6 +80,10 @@ Default (and only) production mode.
 
 Accepted for v1 when a voucher cannot be grouped (e.g. PE with deductions or exchange differences, so more than one non-party GL row, a party-less JE with more than two rows, a tax row, or an Income/Expense account). Those rows keep temporary Gegenkonto and usually blank BU — document for Steuerberater review; export is not blocked. The Journal Entry form shows an orange DATEV headline for party-less entries that will fall through. An empty mapped header field never overwrites Konto or Gegenkonto, so fallthrough rows keep 9090.
 
+- A row with a Customer or Supplier books on the **Personenkonto** (Debtor/Creditor Number, else the party's own account number), never on the Debitoren/Kreditoren Sammelkonto: DATEV refuses postings there (GitLab #72).
+- Raw **Payment Entry** rows keep their own Konto, Umsatz, BU and the 9090 Gegenkonto; the Payment Entry Mapping only applies to grouped lines (GitLab #74). Example: Receive 118,00 against 118,99 with a 0,99 bank charge exports Debitor H 118,99, Bank S 118,00 and 6855 S 0,99, each against 9090.
+- Raw **Journal Entry** rows with one party take the Personenkonto as Gegenkonto from the Mapping; the party row itself is left out, as it would book the Debitor/Kreditor against itself.
+
 ### Amount Basis
 
 | Setting | Umsatz source | Use when |
