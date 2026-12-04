@@ -204,3 +204,8 @@ class TestFallthroughPartyRowKonto(EndToEndCase):
 
 		konto_by_party = {row.get("Beleginfo - Inhalt 3") or "": row[KONTO] for row in raw_rows}
 		self.assertEqual(konto_by_party, {customer_name: "10012", "": "4200"}, raw_rows)
+
+		# After the Mapping the income row carries the booking against the Debitor;
+		# the party row would book the Debitor against itself and is left out
+		rows = self.rows_of(journal_entry.name)
+		self.assertEqual([(row[KONTO], row[GEGENKONTO]) for row in rows], [("4200", "10012")], rows)

@@ -2338,12 +2338,25 @@ def drop_journal_entry_self_bookings(transactions):
 			row.get("Beleginfo - Art 1") == "Journal Entry"
 			and row.get("Beleginfo - Art 3") in {"Customer", "Supplier"}
 			and not row.get("_datev_party_no")
-			and row.get("Konto")
-			and cstr(row.get("Konto")) == cstr(row.get("Gegenkonto (ohne BU-Schlüssel)"))
+			and is_self_booking(row)
 		):
 			continue
 		kept.append(row)
 	return kept
+
+
+def is_self_booking(row):
+	"""
+	True when the row books the Personenkonto against itself.
+
+	Konto is the Personenkonto before the Mapping (GitLab #72); the Mapping may
+	have replaced it with the Sammelkonto number from the Journal Entry row.
+	"""
+	gegenkonto = cstr(row.get("Gegenkonto (ohne BU-Schlüssel)"))
+	if not gegenkonto:
+		return False
+
+	return gegenkonto in {cstr(row.get("Konto")), cstr(row.get("_datev_pre_map_konto"))}
 
 
 def get_voucher_party_account_type(voucher_type, voucher_doc):
