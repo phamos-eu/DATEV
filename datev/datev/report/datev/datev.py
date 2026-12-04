@@ -2143,8 +2143,15 @@ def run_query(filters, extra_fields, extra_joins, extra_filters, as_dict=1):
 			/* 'H' when credit, 'S' when debit */
 			case ROUND(gl.debit, 2) when 0 then 'H' else 'S' end as 'Soll/Haben-Kennzeichen',
 
-			/* account number or, if empty, party account number */
-			acc.account_number as 'Konto',
+			/* A party row on a receivable/payable account books on the Personenkonto:
+			   DATEV refuses postings on the Debitoren/Kreditoren Sammelkonto (GitLab #72).
+			   Debtor/Creditor Number first, as in get_party_account_number. */
+			CASE
+				WHEN gl.party_type IN ('Customer', 'Supplier')
+					AND acc.account_type IN ('Receivable', 'Payable')
+				THEN COALESCE(NULLIF(par.debtor_creditor_number, ''), acc.account_number)
+				ELSE acc.account_number
+			END as 'Konto',
 
 			/* against number or, if empty, party against number */
 			CASE gl.is_opening when 'Yes' then %(opening_account)s else %(against_account)s end as 'Gegenkonto (ohne BU-Schlüssel)',

@@ -9,7 +9,7 @@ from unittest import TestCase
 import frappe
 from frappe.utils import today
 
-from datev.datev.report.datev.datev import prepare_buchungsstapel_transactions
+from datev.datev.report.datev.datev import get_transactions, prepare_buchungsstapel_transactions
 from datev.datev.report.datev.test_datev import (
 	make_company,
 	make_customer_with_account,
@@ -150,3 +150,57 @@ class TestGrossInvoiceRounding(EndToEndCase):
 
 		self.assertEqual(len(rows), 1, rows)
 		self.assertEqual(Decimal(str(rows[0][UMSATZ])), Decimal("118.99"))
+
+
+class TestFallthroughPartyRowKonto(EndToEndCase):
+	"""A raw party row books on the Personenkonto, not on the Sammelkonto (GitLab #72)."""
+
+	def test_party_row_on_sammelkonto_uses_debitor_number(self):
+		sammelkonto = frappe.db.get_value(
+			"Account", {"account_number": "1200", "company": self.company.name}, "name"
+		)
+		customer_name = "_Test Kunde Sammelkonto"
+		if not frappe.db.exists("Customer", customer_name):
+			frappe.get_doc(
+				{
+					"doctype": "Customer",
+					"customer_name": customer_name,
+					"customer_type": "Company",
+					"customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}, "name"),
+					"accounts": [
+						{
+							"company": self.company.name,
+							"account": sammelkonto,
+							"debtor_creditor_number": "10012",
+						}
+					],
+				}
+			).insert()
+
+		journal_entry = frappe.get_doc(
+			{
+				"doctype": "Journal Entry",
+				"company": self.company.name,
+				"posting_date": today(),
+				"accounts": [
+					{
+						"account": sammelkonto,
+						"party_type": "Customer",
+						"party": customer_name,
+						"debit_in_account_currency": 50,
+					},
+					{"account": self.income_account, "credit_in_account_currency": 50},
+				],
+			}
+		).insert()
+		journal_entry.submit()
+
+		# The raw GL rows, before any grouping: what a voucher that cannot be grouped exports
+		raw_rows = [
+			row
+			for row in get_transactions(export_filters(self.company.name))
+			if row.get("Beleginfo - Inhalt 1") == journal_entry.name
+		]
+
+		konto_by_party = {row.get("Beleginfo - Inhalt 3") or "": row[KONTO] for row in raw_rows}
+		self.assertEqual(konto_by_party, {customer_name: "10012", "": "4200"}, raw_rows)
