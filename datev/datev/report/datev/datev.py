@@ -1355,6 +1355,8 @@ def make_payment_entry_row(party_row, konto, gegenkonto):
 	row["BU-Schlüssel"] = ""
 	# Konto is always the debited side for both Receive (Bank) and Pay (Kreditor)
 	row["Soll/Haben-Kennzeichen"] = "S"
+	# Only grouped lines take accounts, amount and BU from the DATEV Mapping (GitLab #74)
+	row["_datev_payment_grouped"] = True
 	return row
 
 
@@ -2417,7 +2419,19 @@ def get_mapping_target_column(row, map_to_column):
 	move S/H along, and DATEV would read the invoice as a Gutschrift (GitLab #97).
 
 	Settlement rows (Is Paid, write-off) keep their own accounts, BU and Umsatz.
+
+	Raw Payment Entry GL rows (deductions, exchange differences) keep theirs too:
+	the Mapping describes the one Bank/Debitor line of a grouped payment and
+	would book every raw row with the paid amount (GitLab #74).
 	"""
+	keeps_own_booking = {"BU-Schlüssel", "Umsatz (ohne Soll/Haben-Kz)"} | ACCOUNT_MAP_COLUMNS
+	if (
+		row.get("Beleginfo - Art 1") == "Payment Entry"
+		and not row.get("_datev_payment_grouped")
+		and map_to_column in keeps_own_booking
+	):
+		return None
+
 	if row.get("_datev_payment_line") and map_to_column == "Umsatz (ohne Soll/Haben-Kz)":
 		# Per-invoice payment line keeps its allocated amount, not paid_amount
 		return None

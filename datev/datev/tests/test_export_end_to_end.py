@@ -209,3 +209,68 @@ class TestFallthroughPartyRowKonto(EndToEndCase):
 		# the party row would book the Debitor against itself and is left out
 		rows = self.rows_of(journal_entry.name)
 		self.assertEqual([(row[KONTO], row[GEGENKONTO]) for row in rows], [("4200", "10012")], rows)
+
+
+class TestPaymentEntryWithDeduction(EndToEndCase):
+	"""A Payment Entry with a deduction keeps its raw GL rows, untouched by the Mapping (GitLab #74)."""
+
+	def test_deduction_rows_keep_their_own_amounts(self):
+		from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+
+		item = make_item("_Test Item 1", self.company)
+		invoice = frappe.get_doc(
+			{
+				"doctype": "Sales Invoice",
+				"company": self.company.name,
+				"customer": self.customer.name,
+				"posting_date": today(),
+				"due_date": today(),
+				"debit_to": self.receivable,
+				"currency": self.company.default_currency,
+				"items": [
+					{
+						"item_code": item.name,
+						"qty": 1,
+						"rate": 118.99,
+						"income_account": self.income_account,
+						"cost_center": self.company.cost_center,
+					}
+				],
+			}
+		).insert()
+		invoice.submit()
+
+		bank = frappe.db.get_value(
+			"Account", {"account_number": "1800", "company": self.company.name}, "name"
+		)
+		charges = frappe.db.get_value(
+			"Account", {"account_number": "6855", "company": self.company.name}, "name"
+		)
+		payment = get_payment_entry("Sales Invoice", invoice.name, bank_account=bank)
+		payment.posting_date = today()
+		payment.reference_no = "_Test #74"
+		payment.reference_date = today()
+		payment.paid_amount = 118
+		payment.received_amount = 118
+		payment.append(
+			"deductions", {"account": charges, "cost_center": self.company.cost_center, "amount": 0.99}
+		)
+		payment.insert()
+		payment.submit()
+
+		rows = self.rows_of(payment.name)
+
+		booked = sorted(
+			(row[KONTO], row["Soll/Haben-Kennzeichen"], Decimal(str(row[UMSATZ]))) for row in rows
+		)
+		self.assertEqual(
+			booked,
+			[
+				("10001", "H", Decimal("118.99")),
+				("1800", "S", Decimal("118")),
+				("6855", "S", Decimal("0.99")),
+			],
+			rows,
+		)
+		# Ungrouped rows book against the temporary account, which nets to zero
+		self.assertEqual({row[GEGENKONTO] for row in rows}, {"9999"}, rows)
