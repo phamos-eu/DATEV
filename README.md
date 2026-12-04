@@ -2,14 +2,17 @@
 
 DATEV Buchungsstapel export for ERPNext. It creates the EXTF CSV files (booking batch, account names, customers, suppliers) that a tax consultant (Steuerberater) imports into DATEV, packed as one ZIP per period.
 
-Requires Frappe and ERPNext **v16**.
+Requires Frappe and ERPNext **v16** (branch `develop`). The v15 version lives on `version-15`.
 
 ## What the app does
 
 - **Export page** (`/desk/datev`): pick company and period, click **Create DATEV Export**. The ZIP is attached to a **DATEV Export** record, so every handoff is logged (who, when, period, row count). A second export for the same period asks for confirmation first.
 - **Consultant Booking mode**: groups Sales Invoice, Purchase Invoice, Payment Entry and Journal Entry lines into the Konto / Gegenkonto / BU-Schlüssel rows the Steuerberater expects. The fixed rules are in [accepted_export_contract.md](datev/datev/docs/accepted_export_contract.md).
 - **Preview**: the **DATEV** query report shows the rows before exporting.
-- **Payment Entry / Journal Entry**: DATEV account numbers and BU-Schlüssel are filled in on save, so the form shows what will be exported. On Journal Entries, selecting an Item Tax Template on a row adds the matching tax row automatically.
+- **Payment Entry / Journal Entry**: DATEV account numbers and BU-Schlüssel are filled in on save, so the form shows what will be exported. On Journal Entries, selecting an Item Tax Template on a row adds the matching tax row automatically. Party-less two-row transfers (Bank an Kasse) export as one row.
+- **Master data**: the Debitoren/Kreditoren file holds only the parties that appear in the exported bookings, with the Steuernummer / USt-IdNr taken from the Customer or Supplier field chosen in DATEV Settings. The export stops until those fields are set.
+- **Cancelled vouchers** export with a Storno row. Accounts marked as **DATEV Automatikkonto** get no BU-Schlüssel.
+- **Tax Category Type** (Sales / Purchase) limits which Tax Categories the sales and purchase forms offer.
 
 ## Installation
 
@@ -22,7 +25,7 @@ Installing the app adds the custom fields (see [Custom fields](#custom-fields)) 
 
 ## Setup per company
 
-1. **DATEV Settings**: create one record per company (Beraternummer, Mandantennummer, account number length, 9090 against account, BU-Schlüssel for incoming and outgoing payments, net/gross amounts).
+1. **DATEV Settings**: create one record per company (Beraternummer, Mandantennummer, account number length, 9090 against account, BU-Schlüssel for incoming and outgoing payments, net/gross amounts, which Customer/Supplier field holds the Steuernummer and the USt-IdNr).
 2. **Item Tax Template**: set the **BU-Schlüssel** on every template that is used for sales or purchases. Ask your Steuerberater for the keys.
 3. **Customer / Supplier → Accounts**: enter the **Debtor/Creditor Number** (Personenkonto) per company. If it is empty, the account number of the receivable or payable account is used.
 4. Optional: review **DATEV Mapping** (which document field goes into which DATEV column, per voucher type and direction).
@@ -40,10 +43,14 @@ All custom fields belong to module **DATEV** and are shipped as fixtures:
 | Sales Invoice, Purchase Invoice | DATEV Account No (receivable / payable account) |
 | Sales Invoice Item, Purchase Invoice Item | DATEV Account No, BU-Schlüssel |
 | Payment Entry | DATEV Account No, DATEV Against Account No, BU-Schlüssel |
-| Journal Entry | DATEV Account No (party side) |
+| Journal Entry | DATEV Account No (party side), DATEV Against Account No (transfers) |
 | Journal Entry Account | DATEV Account No, Item Tax Template, BU-Schlüssel, DATEV Auto Tax |
 | Item Tax Template | BU-Schlüssel |
 | Party Account | Debtor/Creditor Number |
+| Account | DATEV Automatikkonto |
+| Tax Category | Tax Category Type |
+
+The field name `debtor_creditor_number` on Party Account has no `custom_` prefix for historical reasons; keep it, the export and existing sites rely on it.
 
 ## Permissions
 
@@ -61,6 +68,10 @@ Linting uses pre-commit (ruff, prettier, eslint):
 ```bash
 pre-commit install
 ```
+
+## Branches
+
+`develop` is the Frappe/ERPNext v16 line; it uses `datev/workspace_sidebar` and `datev/desktop_icon`. `version-15` is the v15 line, where a Workspace "DATEV Integration" takes their place.
 
 ## Not included (yet)
 

@@ -28,8 +28,7 @@ frappe.query_reports["DATEV"] = {
 			fieldname: "voucher_type",
 			label: __("Voucher Type"),
 			fieldtype: "Select",
-			options:
-				"\nSales Invoice\nPurchase Invoice\nPayment Entry\nExpense Claim\nPayroll Entry\nBank Reconciliation\nAsset\nStock Entry\nJournal Entry",
+			options: "\nSales Invoice\nPurchase Invoice\nPayment Entry\nJournal Entry",
 		},
 	],
 	onload: function (query_report) {
@@ -40,13 +39,16 @@ frappe.query_reports["DATEV"] = {
 					__(
 						"DATEV Settings for your Company are missing. Would you like to create them now?"
 					),
-					() => frappe.new_doc("DATEV Settings", { company: company })
+					() => frappe.new_doc("DATEV Settings", { client: company })
 				);
 			}
 		});
 
-		query_report.page.set_primary_action(__("Download DATEV File"), () => {
-			const filters = encodeURIComponent(JSON.stringify(query_report.get_values()));
+		query_report.page.set_primary_action(__("Download DATEV File"), async () => {
+			const values = query_report.get_values();
+			if (!values || !(await check_datev_settings(values.company))) return;
+
+			const filters = encodeURIComponent(JSON.stringify(values));
 			window.open(
 				`/api/method/datev.datev.report.datev.datev.download_datev_csv?filters=${filters}`
 			);
@@ -58,3 +60,39 @@ frappe.query_reports["DATEV"] = {
 		});
 	},
 };
+
+// Before an export: the DATEV Settings must name the Steuernummer and USt-IdNr fields (GitLab #114).
+// Resolves true when they are set; otherwise shows a dialog that leads to DATEV Settings.
+function check_datev_settings(company) {
+	return frappe
+		.xcall("datev.datev.report.datev.datev.check_datev_settings", { company })
+		.then((result) => {
+			if (!result.missing.length) return true;
+
+			const dialog = new frappe.ui.Dialog({
+				title: result.settings_exist
+					? __("DATEV Settings incomplete")
+					: __("DATEV Settings missing"),
+				fields: [
+					{
+						fieldtype: "HTML",
+						fieldname: "message",
+						options: `<p>${result.message}</p>`,
+					},
+				],
+				primary_action_label: result.settings_exist
+					? __("Open DATEV Settings")
+					: __("Create DATEV Settings"),
+				primary_action() {
+					dialog.hide();
+					if (result.settings_exist) {
+						frappe.set_route("Form", "DATEV Settings", company);
+					} else {
+						frappe.new_doc("DATEV Settings", { client: company });
+					}
+				},
+			});
+			dialog.show();
+			return false;
+		});
+}

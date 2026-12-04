@@ -10,11 +10,6 @@ VOUCHER_TYPE_OPTIONS = [
 	"Sales Invoice",
 	"Purchase Invoice",
 	"Payment Entry",
-	"Expense Claim",
-	"Payroll Entry",
-	"Bank Reconciliation",
-	"Asset",
-	"Stock Entry",
 	"Journal Entry",
 ]
 
@@ -76,6 +71,7 @@ class DATEVMapping(Document):
 @frappe.whitelist()
 def get_map_to_field_options(voucher_type: str) -> list[str]:
 	"""Return `voucher.field` and `child_table.child_field` options for a voucher type."""
+	frappe.has_permission("DATEV Mapping", "read", throw=True)
 	if voucher_type not in VOUCHER_TYPE_OPTIONS:
 		return []
 
