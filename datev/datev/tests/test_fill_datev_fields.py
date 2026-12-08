@@ -6,7 +6,12 @@
 import frappe
 from frappe.utils import today
 
-from datev.datev.fill_datev_fields import Lookups, fill_datev_fields, get_changes
+from datev.datev.fill_datev_fields import (
+	Lookups,
+	fill_datev_fields,
+	get_changes,
+	validate_entered_values,
+)
 from datev.datev.report.datev.test_datev import make_item
 from datev.datev.tests.test_export_end_to_end import EndToEndCase, make_item_tax_template
 
@@ -78,8 +83,8 @@ class FillCase(EndToEndCase):
 			for fieldname in child_fields:
 				frappe.db.set_value(row.doctype, row.name, fieldname, "", update_modified=False)
 
-	def fill(self, refresh=0, apply=1):
-		return fill_datev_fields(self.company.name, from_date=today(), refresh=refresh, apply=apply)
+	def fill(self, refresh=0, apply=1, **tables):
+		return fill_datev_fields(self.company.name, from_date=today(), refresh=refresh, apply=apply, **tables)
 
 
 class TestFillSalesInvoice(FillCase):
@@ -154,6 +159,162 @@ class TestFillJournalEntry(FillCase):
 		income_row.reload()
 		self.assertEqual(income_row.custom_bu_schlussel, "9")
 		self.assertEqual(len(journal_entry.accounts), 2)
+
+
+class TestFillJournalEntryGaps(FillCase):
+	"""Values without a source: BU-Schlüssel per account combination, Account No per party."""
+
+	def make_taxed_journal_entry(self):
+		"""An entry whose income row lost its Item Tax Template, like data from before the app."""
+		journal_entry = frappe.get_doc(
+			{
+				"doctype": "Journal Entry",
+				"company": self.company.name,
+				"posting_date": today(),
+				"accounts": [
+					{
+						"account": self.receivable,
+						"party_type": "Customer",
+						"party": self.customer.name,
+						"debit_in_account_currency": 119,
+					},
+					{
+						"account": self.income_account,
+						"credit_in_account_currency": 100,
+						"custom_item_tax_template": self.template,
+					},
+				],
+			}
+		).insert()
+		journal_entry.submit()
+		self.assertIn(self.tax_account, [row.account for row in journal_entry.accounts])
+		self.blank(journal_entry, [], "accounts", ["custom_bu_schlussel"])
+		for row in journal_entry.accounts:
+			if row.account == self.income_account:
+				frappe.db.set_value(
+					row.doctype, row.name, "custom_item_tax_template", "", update_modified=False
+				)
+		return journal_entry
+
+	def make_customer_without_number(self):
+		"""A Customer with its own receivable account (10050) and no Debitor number."""
+		name = "_Test Kunde ohne Nummer"
+		account = frappe.db.get_value(
+			"Account", {"account_number": "10050", "company": self.company.name}, "name"
+		)
+		if not account:
+			account = (
+				frappe.get_doc(
+					{
+						"doctype": "Account",
+						"parent_account": frappe.db.get_value("Account", self.receivable, "parent_account"),
+						"account_name": name,
+						"account_number": "10050",
+						"account_type": "Receivable",
+						"company": self.company.name,
+					}
+				)
+				.insert()
+				.name
+			)
+		if not frappe.db.exists("Customer", name):
+			frappe.get_doc(
+				{
+					"doctype": "Customer",
+					"customer_name": name,
+					"customer_type": "Company",
+					"customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}, "name"),
+					"accounts": [{"company": self.company.name, "account": account}],
+				}
+			).insert()
+		frappe.db.set_value(
+			"Party Account", {"parent": name, "parenttype": "Customer"}, "debtor_creditor_number", ""
+		)
+		return name, account
+
+	def income_row(self, journal_entry):
+		row = next(row for row in journal_entry.accounts if row.account == self.income_account)
+		return frappe.db.get_value(row.doctype, row.name, "custom_bu_schlussel")
+
+	def combination(self, result):
+		return next(
+			row
+			for row in result["bu_combinations"]
+			if row["business_account"] == self.income_account and row["tax_accounts"] == self.tax_account
+		)
+
+	def test_first_preview_suggests_the_template_bu_and_the_table_value_wins(self):
+		journal_entry = self.make_taxed_journal_entry()
+
+		preview = self.fill(apply=0)
+		combination = self.combination(preview)
+		self.assertEqual(combination["bu_schlussel"], "3")
+		self.assertGreaterEqual(combination["entries"], 1)
+		self.assertEqual(self.income_row(journal_entry), "")
+
+		combination["bu_schlussel"] = "5"
+		self.fill(bu_combinations=[combination], header_parties=[])
+		self.assertEqual(self.income_row(journal_entry), "5")
+		tax_row = next(row for row in journal_entry.accounts if row.account == self.tax_account)
+		self.assertEqual(frappe.db.get_value(tax_row.doctype, tax_row.name, "custom_bu_schlussel"), "")
+
+	def test_an_empty_table_value_leaves_the_rows_without_bu(self):
+		journal_entry = self.make_taxed_journal_entry()
+		combination = self.combination(self.fill(apply=0))
+
+		combination["bu_schlussel"] = ""
+		result = self.fill(bu_combinations=[combination], header_parties=[])
+		self.assertEqual(self.income_row(journal_entry), "")
+		self.assertEqual(self.combination(result)["bu_schlussel"], "")
+
+	def test_account_no_per_party_replaces_the_party_account_fallback(self):
+		customer, account = self.make_customer_without_number()
+		journal_entry = frappe.get_doc(
+			{
+				"doctype": "Journal Entry",
+				"company": self.company.name,
+				"posting_date": today(),
+				"accounts": [
+					{
+						"account": account,
+						"party_type": "Customer",
+						"party": customer,
+						"debit_in_account_currency": 50,
+					},
+					{
+						"account": self.income_account,
+						"credit_in_account_currency": 50,
+						"custom_bu_schlussel": "3",
+					},
+				],
+			}
+		).insert()
+		journal_entry.submit()
+		# The save falls back to the party account's number
+		self.assertEqual(journal_entry.custom_datev_account_no, "10050")
+
+		preview = self.fill(apply=0)
+		party = {"party_type": "Customer", "party": customer}
+		self.assertIn(
+			{**party, "account_no": ""},
+			[
+				{key: row[key] for key in ("party_type", "party", "account_no")}
+				for row in preview["header_parties"]
+			],
+		)
+		self.assertNotIn(self.customer.name, [row["party"] for row in preview["header_parties"]])
+
+		self.fill(header_parties=[{**party, "account_no": "12345"}])
+		self.assertEqual(
+			frappe.db.get_value("Journal Entry", journal_entry.name, "custom_datev_account_no"), "12345"
+		)
+
+	def test_entered_values_must_be_digits(self):
+		with self.assertRaises(frappe.ValidationError):
+			validate_entered_values([frappe._dict(bu_schlussel="3a", business_account="x")], None)
+		with self.assertRaises(frappe.ValidationError):
+			validate_entered_values(None, [frappe._dict(account_no="D-1", party="x")])
+		validate_entered_values([frappe._dict(bu_schlussel="9")], [frappe._dict(account_no="10001")])
 
 
 class TestFillPaymentEntry(FillCase):

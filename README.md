@@ -61,6 +61,10 @@ The DATEV fields are filled when a record is saved. Records submitted before the
 - First a preview per document type (records, field values, examples), then the run, both as background jobs.
 - Optional: only records from a posting date on, and *Refresh fields that already have a value* after a renumbering.
 - Never changes amounts, taxes, GL Entries, the automatic tax lines of Journal Entries or the modified date, and never blanks a value. A BU-Schlüssel typed on a Journal Entry row is kept.
+- Two Journal Entry values have no source, so the preview shows them as tables to fill in:
+  - **BU-Schlüssel per account combination**: income and expense rows with neither a BU-Schlüssel nor an Item Tax Template, grouped by their account and the tax accounts of their entry. The value entered is written to all of these rows; an empty value leaves them without one. The first preview suggests a BU-Schlüssel where the Item Tax Templates of those tax accounts agree on one.
+  - **Account No per party**: Customers and Suppliers without a Debitor/Kreditor number. Their Journal Entries get the party account's number in the header, as on save, unless a number is entered here.
+  - Run *Preview Again* after typing, so the counts include the typed values. The tables live in the dialog only; closing it discards them.
 - Accounts Manager and System Manager only.
 
 ## Permissions
