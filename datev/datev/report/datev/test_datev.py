@@ -25,6 +25,8 @@ from datev.datev.report.datev.datev import (
 	get_datev_csv_files,
 	get_debtors_creditors,
 	get_invoice_item_amount,
+	get_journal_entry_party_pair_rows,
+	get_mapping_target_column,
 	get_payment_entry_params,
 	get_purchase_invoice_params,
 	get_sales_invoice_params,
@@ -1505,6 +1507,9 @@ class TestDatevSalesInvoiceGrouping(TestCase):
 			"Sales - _TG": "4400",
 			"Fees - _TG": "4970",
 			"VAT 19 - _TG": "3806",
+			"Saldo Debitoren - _TG": "9008",
+			"Saldo Kreditoren - _TG": "9009",
+			"Employees - _TG": "1740",
 		}
 		account_types = account_types or {}
 		with (
@@ -1799,6 +1804,179 @@ class TestDatevSalesInvoiceGrouping(TestCase):
 
 		self.assertEqual(len(grouped), 2)
 		self.assertTrue(all(row["Gegenkonto (ohne BU-Schlüssel)"] == "9090" for row in grouped))
+
+	def make_party_pair_journal_entry(self, voucher_no, party_row, counter_row):
+		"""Two-row JE: one party row against one party-less row (GitLab #87)."""
+		return frappe._dict(
+			{
+				"name": voucher_no,
+				"company": "_Test GmbH",
+				"accounts": [frappe._dict(party_row), frappe._dict(counter_row)],
+			}
+		)
+
+	def group_party_pair_journal_entry(self, journal_entry, party_no, party_type, party):
+		transactions = self.make_transfer_journal_entry_transactions(journal_entry.name)
+		# The party's raw GL row carries Beleginfo 3, like the export query
+		transactions[0].update({"Beleginfo - Art 3": party_type, "Beleginfo - Inhalt 3": party})
+		with patch(
+			"datev.datev.report.datev.datev.get_party_account_number",
+			return_value=party_no,
+		):
+			return self.group_transfer_journal_entry(
+				transactions,
+				journal_entry,
+				root_types={
+					"Bank - _TG": "Asset",
+					"Debtors - _TG": "Asset",
+					"Creditors - _TG": "Liability",
+					"Employees - _TG": "Liability",
+					"Saldo Debitoren - _TG": "Equity",
+					"Saldo Kreditoren - _TG": "Equity",
+					"Sales - _TG": "Income",
+				},
+				account_types={
+					"Bank - _TG": "Bank",
+					"Debtors - _TG": "Receivable",
+					"Creditors - _TG": "Payable",
+					"Employees - _TG": "Payable",
+					"Sales - _TG": "Income Account",
+				},
+			)
+
+	def test_opening_entry_supplier_against_9009_exports_one_row(self):
+		# GitLab #87, ACC-JV-2026-00008: 9009 Saldenvorträge Kreditoren an Kreditor 70091
+		journal_entry = self.make_party_pair_journal_entry(
+			"ACC-JV-2026-00008",
+			{
+				"account": "Creditors - _TG",
+				"party_type": "Supplier",
+				"party": "Gartenbau",
+				"debit_in_account_currency": 0,
+				"credit_in_account_currency": 1871.56,
+			},
+			{
+				"account": "Saldo Kreditoren - _TG",
+				"debit_in_account_currency": 1871.56,
+				"credit_in_account_currency": 0,
+			},
+		)
+
+		grouped = self.group_party_pair_journal_entry(journal_entry, "70091", "Supplier", "Gartenbau")
+
+		self.assertEqual(len(grouped), 1)
+		row = grouped[0]
+		self.assertEqual(row["Konto"], "70091")
+		self.assertEqual(row["Gegenkonto (ohne BU-Schlüssel)"], "9009")
+		self.assertEqual(row["Soll/Haben-Kennzeichen"], "H")
+		self.assertEqual(str(row["Umsatz (ohne Soll/Haben-Kz)"]), "1871.56")
+		self.assertEqual(row["BU-Schlüssel"], "")
+		self.assertEqual(row["Beleginfo - Art 3"], "Supplier")
+		self.assertEqual(row["_datev_party_column"], "Konto")
+
+	def test_opening_entry_customer_against_9008_exports_one_row(self):
+		# ACC-JV-2026-00021: Debitor 10306 an 9008; leftover Party Type on the 9008 row
+		journal_entry = self.make_party_pair_journal_entry(
+			"ACC-JV-2026-00021",
+			{
+				"account": "Debtors - _TG",
+				"party_type": "Customer",
+				"party": "Scheller",
+				"debit_in_account_currency": 480.67,
+				"credit_in_account_currency": 0,
+			},
+			{
+				"account": "Saldo Debitoren - _TG",
+				"party_type": "Customer",
+				"party": "",
+				"debit_in_account_currency": 0,
+				"credit_in_account_currency": 480.67,
+			},
+		)
+
+		grouped = self.group_party_pair_journal_entry(journal_entry, "10306", "Customer", "Scheller")
+
+		self.assertEqual(len(grouped), 1)
+		self.assertEqual(grouped[0]["Konto"], "10306")
+		self.assertEqual(grouped[0]["Gegenkonto (ohne BU-Schlüssel)"], "9008")
+		self.assertEqual(grouped[0]["Soll/Haben-Kennzeichen"], "S")
+
+	def test_employee_paid_by_bank_exports_one_row(self):
+		# ACC-JV-2026-00046: Employee on 1740 an 1800 Bank; no Debitor/Kreditor number
+		journal_entry = self.make_party_pair_journal_entry(
+			"ACC-JV-2026-00046",
+			{
+				"account": "Employees - _TG",
+				"party_type": "Employee",
+				"party": "HR-EMP-0001",
+				"debit_in_account_currency": 581.29,
+				"credit_in_account_currency": 0,
+			},
+			{"account": "Bank - _TG", "debit_in_account_currency": 0, "credit_in_account_currency": 581.29},
+		)
+
+		grouped = self.group_party_pair_journal_entry(journal_entry, "1740", "Employee", "HR-EMP-0001")
+
+		self.assertEqual(len(grouped), 1)
+		self.assertEqual(grouped[0]["Konto"], "1740")
+		self.assertEqual(grouped[0]["Gegenkonto (ohne BU-Schlüssel)"], "1800")
+		self.assertEqual(grouped[0]["Soll/Haben-Kennzeichen"], "S")
+
+	def test_party_pair_on_same_number_stays_raw(self):
+		journal_entry = self.make_party_pair_journal_entry(
+			"ACC-JV-2026-00099",
+			{
+				"account": "Employees - _TG",
+				"party_type": "Employee",
+				"party": "HR-EMP-0001",
+				"debit_in_account_currency": 10,
+				"credit_in_account_currency": 0,
+			},
+			{"account": "Bank - _TG", "debit_in_account_currency": 0, "credit_in_account_currency": 10},
+		)
+
+		grouped = self.group_party_pair_journal_entry(journal_entry, "1800", "Employee", "HR-EMP-0001")
+
+		self.assertEqual(len(grouped), 2)
+
+	def test_party_against_income_is_no_party_pair(self):
+		# Erlös rows go through the party grouping with Item Tax Template instead
+		journal_entry = self.make_party_pair_journal_entry(
+			"ACC-JV-2026-00098",
+			{
+				"account": "Debtors - _TG",
+				"party_type": "Customer",
+				"party": "Scheller",
+				"debit_in_account_currency": 10,
+				"credit_in_account_currency": 0,
+			},
+			{"account": "Sales - _TG", "debit_in_account_currency": 0, "credit_in_account_currency": 10},
+		)
+
+		root_types = {"Debtors - _TG": "Asset", "Sales - _TG": "Income"}
+		account_types = {"Debtors - _TG": "Receivable", "Sales - _TG": "Income Account"}
+		with (
+			patch(
+				"datev.datev.report.datev.datev.get_journal_entry_account_root_type",
+				side_effect=root_types.get,
+			),
+			patch(
+				"datev.datev.report.datev.datev.get_journal_entry_account_type",
+				side_effect=account_types.get,
+			),
+			patch(
+				"datev.datev.report.datev.datev.is_journal_entry_tax_row",
+				return_value=False,
+			),
+		):
+			self.assertEqual(get_journal_entry_party_pair_rows(journal_entry), (None, None))
+
+	def test_mapping_keeps_party_pair_accounts(self):
+		# A Mapping writing the header Personenkonto into Gegenkonto would give 70091/70091
+		row = {"_datev_party_pair_row": 1}
+		self.assertIsNone(get_mapping_target_column(row, "Gegenkonto (ohne BU-Schlüssel)"))
+		self.assertIsNone(get_mapping_target_column(row, "Konto"))
+		self.assertEqual(get_mapping_target_column(row, "Buchungstext"), "Buchungstext")
 
 	def test_leaves_party_less_journal_entry_with_tax_row_untouched(self):
 		transactions = self.make_transfer_journal_entry_transactions(

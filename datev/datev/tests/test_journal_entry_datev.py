@@ -574,6 +574,78 @@ class TestJournalEntryDatev(FrappeTestCase):
 		self.assertTrue(preview["grouped"])
 		self.assertTrue(is_party_less_journal_entry(doc))
 
+	def sync_party_pair_header(self, counter_account, counter_root_type):
+		# GitLab #87: opening entry, Kreditor against 9009 Saldenvorträge Kreditoren
+		doc = frappe.get_doc(
+			{
+				"doctype": "Journal Entry",
+				"company": "My Company",
+				"custom_datev_account_no": "stale",
+				"custom_datev_against_account_no": "stale",
+				"accounts": [
+					{
+						"account": "Creditors - _C",
+						"party_type": "Supplier",
+						"party": "Gartenbau",
+						"debit_in_account_currency": 0,
+						"credit_in_account_currency": 100,
+					},
+					{
+						"account": counter_account,
+						"debit_in_account_currency": 100,
+						"credit_in_account_currency": 0,
+					},
+				],
+			}
+		)
+		account_numbers = {"Saldo Kreditoren - _C": "9009", "Sales - _C": "4400"}
+		root_types = {"Creditors - _C": "Liability", counter_account: counter_root_type}
+		with (
+			patch(
+				"datev.datev.report.datev.datev.get_journal_entry_account_root_type",
+				side_effect=lambda account: root_types.get(account, ""),
+			),
+			patch(
+				"datev.datev.report.datev.datev.is_journal_entry_tax_row",
+				return_value=False,
+			),
+			patch(
+				"datev.datev.report.datev.datev.get_journal_entry_account_type",
+				side_effect=lambda account: {"Creditors - _C": "Payable"}.get(account, ""),
+			),
+			patch(
+				"datev.datev.journal_entry.get_journal_entry_export_account_number",
+				side_effect=lambda row: account_numbers.get(row.account, ""),
+			),
+			patch(
+				"datev.datev.report.datev.datev.get_journal_entry_export_account_number",
+				side_effect=lambda row: account_numbers.get(row.account, ""),
+			),
+			patch(
+				"datev.datev.journal_entry.frappe.db.get_value",
+				return_value="70091",
+			),
+		):
+			sync_journal_entry_header_datev_account_no(doc)
+			return doc, get_journal_entry_datev_preview(doc)
+
+	def test_sync_header_sets_counter_account_for_party_pair(self):
+		doc, preview = self.sync_party_pair_header("Saldo Kreditoren - _C", "Equity")
+
+		self.assertEqual(doc.custom_datev_account_no, "70091")
+		self.assertEqual(doc.custom_datev_against_account_no, "9009")
+		self.assertTrue(preview["grouped"])
+		self.assertEqual(preview["rows"], 1)
+		self.assertEqual(preview["party_account_type"], "Payable")
+
+	def test_sync_header_party_against_income_keeps_against_empty(self):
+		# No party pair: the party grouping with Item Tax Template applies as before
+		doc, preview = self.sync_party_pair_header("Sales - _C", "Income")
+
+		self.assertEqual(doc.custom_datev_account_no, "70091")
+		self.assertEqual(doc.custom_datev_against_account_no, "")
+		self.assertEqual(preview["rows"], 0)
+
 	def test_sync_header_stays_empty_for_one_account_against_itself(self):
 		# Header 1200/1200 would let the Journal Entry - Both mapping overwrite 9090
 		doc = self.make_transfer_doc(haben_account="Bank - _C")
