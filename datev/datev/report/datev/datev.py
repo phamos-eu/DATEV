@@ -1000,6 +1000,7 @@ def get_grouped_invoice_rows(voucher_type, voucher_no, voucher_rows, filters):
 
 	base_row = get_invoice_base_row(voucher_rows)
 	party_konto = get_invoice_party_konto(voucher_type, voucher_doc, base_row, filters)
+	tax_accounts = get_invoice_tax_accounts(voucher_doc)
 	grouped_rows = {}
 	group_tax_rates = {}
 
@@ -1017,7 +1018,7 @@ def get_grouped_invoice_rows(voucher_type, voucher_no, voucher_rows, filters):
 		tax_grouping_key = get_invoice_item_tax_grouping_key(item)
 		group_key = (item_konto, tax_grouping_key)
 		# The grouping key holds the item tax rate, so one group has one rate
-		group_tax_rates.setdefault(group_key, get_invoice_item_tax_rate_total(item))
+		group_tax_rates.setdefault(group_key, get_invoice_item_tax_rate_total(item, tax_accounts))
 
 		if group_key not in grouped_rows:
 			grouped_rows[group_key] = make_grouped_invoice_row(
@@ -1127,10 +1128,15 @@ def get_invoice_item_konto(voucher_type, item, company):
 	return ""
 
 
-def get_invoice_item_amount(item, filters=None):
+def get_invoice_tax_accounts(voucher_doc):
+	"""Tax accounts the invoice actually posts to (its Taxes and Charges table)."""
+	return {row.get("account_head") for row in voucher_doc.get("taxes") or [] if row.get("account_head")}
+
+
+def get_invoice_item_amount(item, filters=None, tax_accounts=None):
 	net_amount = get_invoice_item_net_amount(item)
 	if (filters or {}).get("invoice_amount_basis") == AMOUNT_BASIS_GROSS:
-		return to_gross_amount(net_amount, get_invoice_item_tax_rate_total(item))
+		return to_gross_amount(net_amount, get_invoice_item_tax_rate_total(item, tax_accounts))
 
 	return net_amount
 
@@ -1152,7 +1158,14 @@ def get_invoice_item_net_amount(item):
 	return Decimal(str(amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-def get_invoice_item_tax_rate_total(item):
+def get_invoice_item_tax_rate_total(item, tax_accounts=None):
+	"""
+	Sum of the item's tax rates, counting only accounts in tax_accounts if given.
+
+	An Item Tax Template may list the Vorsteuer and the Umsatzsteuer account at
+	the same rate when Sales and Purchase share it. Only the account the invoice
+	posts to applies, else gross would carry the tax twice (GitLab #85).
+	"""
 	item_tax_rate = item.get("item_tax_rate")
 	if isinstance(item_tax_rate, str):
 		try:
@@ -1164,7 +1177,9 @@ def get_invoice_item_tax_rate_total(item):
 		return Decimal("0")
 
 	total_rate = Decimal("0")
-	for rate in item_tax_rate.values():
+	for account, rate in item_tax_rate.items():
+		if tax_accounts is not None and account not in tax_accounts:
+			continue
 		# ERPNext v16 marks tax accounts an Item Tax Template does not apply to with "N/A".
 		if rate in (None, "", NOT_APPLICABLE_TAX):
 			continue

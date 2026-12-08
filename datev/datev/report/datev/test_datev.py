@@ -1,4 +1,5 @@
 import csv
+import json
 import zipfile
 from decimal import Decimal
 from io import BytesIO
@@ -3087,6 +3088,74 @@ class TestDatevConsultantBooking(TestCase):
 		self.assertEqual(float(get_invoice_item_amount(item, net_filters)), 100.0)
 		self.assertEqual(float(get_invoice_item_amount(item, gross_filters)), 119.0)
 
+	def test_gross_counts_only_the_invoice_tax_account(self):
+		# GitLab #85: one template for Sales and Purchase lists Vorsteuer and USt at 7 %
+		item = {
+			"base_net_amount": 298.87,
+			"item_tax_rate": '{"1401 - Vorsteuer 7 % - MC": 7.0, "3801 - Umsatzsteuer 7 % - MC": 7.0}',
+		}
+		gross_filters = {"invoice_amount_basis": "gross"}
+
+		self.assertEqual(
+			float(get_invoice_item_amount(item, gross_filters, {"1401 - Vorsteuer 7 % - MC"})), 319.79
+		)
+		# Invoice without taxes (e.g. innergemeinschaftlicher Erwerb at 0 %) stays net
+		self.assertEqual(float(get_invoice_item_amount(item, gross_filters, set())), 298.87)
+
+	def test_grouped_purchase_invoice_gross_with_shared_template(self):
+		purchase_invoice = frappe._dict(
+			{
+				"name": "ACC-PINV-2026-00001-1",
+				"company": "_Test GmbH",
+				"supplier": "Elsner PAC",
+				"credit_to": "Creditors - _TG",
+				"taxes": [frappe._dict({"account_head": "1401 - Vorsteuer 7 % - _TG"})],
+				"items": [
+					frappe._dict(
+						{
+							"custom_datev_account_no": "3300",
+							"custom_bu_schlussel": "8",
+							"item_tax_template": "7 % Vst Inland - GB",
+							"item_tax_rate": json.dumps(
+								{"1401 - Vorsteuer 7 % - _TG": 7.0, "3801 - Umsatzsteuer 7 % - _TG": 7.0}
+							),
+							"base_net_amount": 298.87,
+						}
+					),
+				],
+			}
+		)
+		transactions = [
+			{
+				"Umsatz (ohne Soll/Haben-Kz)": 319.79,
+				"Soll/Haben-Kennzeichen": "H",
+				"Konto": "70065",
+				"Gegenkonto (ohne BU-Schlüssel)": "9090",
+				"BU-Schlüssel": "",
+				"Belegdatum": "2026-01-25",
+				"Belegfeld 1": "ACC-PINV-2026-00001-1",
+				"Beleginfo - Art 1": "Purchase Invoice",
+				"Beleginfo - Art 3": "Supplier",
+			}
+		]
+		with (
+			patch(
+				"datev.datev.report.datev.datev.load_voucher_doc",
+				return_value=purchase_invoice,
+			),
+			patch(
+				"datev.datev.report.datev.datev.get_party_account_number",
+				return_value="70065",
+			),
+		):
+			rows = group_sales_invoice_buchungsstapel(
+				transactions,
+				{"company": "_Test GmbH", "against_account": "9090", "invoice_amount_basis": "gross"},
+			)
+
+		self.assertEqual(len(rows), 1)
+		self.assertEqual(float(rows[0]["Umsatz (ohne Soll/Haben-Kz)"]), 319.79)
+
 	def test_consultant_mode_groups_si_gross_amounts(self):
 		transactions = [
 			{
@@ -3108,6 +3177,7 @@ class TestDatevConsultantBooking(TestCase):
 				"customer": "111 Customer",
 				"debit_to": "10111 - Customer - MC",
 				"custom_datev_account_no": "10111",
+				"taxes": [{"account_head": "3801 - Umsatzsteuer 7 % - MC"}],
 				"items": [
 					{
 						"custom_datev_account_no": "4300",
