@@ -8,6 +8,7 @@ from frappe.utils import flt
 from datev.datev.report.datev.datev import (
 	get_journal_entry_account_type,
 	get_journal_entry_export_account_number,
+	get_journal_entry_party_pair_rows,
 	get_journal_entry_row_amount,
 	get_journal_entry_transfer_rows,
 	get_qualifying_journal_entry_grouping,
@@ -109,6 +110,10 @@ def sync_journal_entry_header_datev_account_no(doc, party_account_fallback=True)
 	Party-less two-row transfers (Bank an Kasse) follow Payment Entry instead:
 	Account No = Soll account, Against Account No = Haben account.
 
+	A party pair (one party against one balance-sheet account, e.g. an opening
+	entry against 9008/9009) also fills Against Account No with that account,
+	the Gegenkonto of its export row (GitLab #87).
+
 	Without a Debitor/Kreditor number the party account's number is used, unless
 	`party_account_fallback` is False (the one-time backfill can leave those blank for
 	manual entry, GitLab #82).
@@ -121,10 +126,24 @@ def sync_journal_entry_header_datev_account_no(doc, party_account_fallback=True)
 
 	doc.custom_datev_against_account_no = ""
 
-	party_row = get_journal_entry_header_party_row(doc)
+	party_row, counter_row = get_journal_entry_party_pair_rows(doc)
 	if not party_row:
-		doc.custom_datev_account_no = ""
-		return
+		party_row = get_journal_entry_header_party_row(doc)
+
+	doc.custom_datev_account_no = get_journal_entry_header_party_number(
+		doc, party_row, party_account_fallback
+	)
+
+	if counter_row and doc.custom_datev_account_no:
+		counter_no = get_journal_entry_export_account_number(counter_row)
+		if counter_no != doc.custom_datev_account_no:
+			doc.custom_datev_against_account_no = counter_no
+
+
+def get_journal_entry_header_party_number(doc, party_row, party_account_fallback=True):
+	"""Debitor/Kreditor number of the party row, else its account number (or "")."""
+	if not party_row:
+		return ""
 
 	party_type = party_row.get("party_type")
 	party = party_row.get("party")
@@ -139,16 +158,12 @@ def sync_journal_entry_header_datev_account_no(doc, party_account_fallback=True)
 			"debtor_creditor_number",
 		)
 		if debtor_or_creditor_number:
-			doc.custom_datev_account_no = debtor_or_creditor_number
-			return
+			return debtor_or_creditor_number
 
 	if party_account_fallback and party_row.get("account"):
-		doc.custom_datev_account_no = (
-			frappe.db.get_value("Account", party_row.get("account"), "account_number") or ""
-		)
-		return
+		return frappe.db.get_value("Account", party_row.get("account"), "account_number") or ""
 
-	doc.custom_datev_account_no = ""
+	return ""
 
 
 def get_journal_entry_header_party_row(doc):
@@ -426,6 +441,25 @@ def get_journal_entry_datev_preview(doc):
 			"party_less": True,
 		}
 
+	direction = get_journal_entry_datev_direction(doc)
+	party_account_type = {
+		"sales": "Receivable",
+		"purchase": "Payable",
+	}.get(direction or "", "Both")
+
+	pair_party_row, _counter_row = get_journal_entry_party_pair_rows(doc)
+	if pair_party_row:
+		# One party against a balance-sheet account: one row, no BU needed (GitLab #87)
+		return {
+			"grouped": True,
+			"rows": 1,
+			"missing_bu": [],
+			"direction": direction,
+			"party_account_type": party_account_type,
+			"transfer": False,
+			"party_less": False,
+		}
+
 	party_row, grouped_row_inputs = get_qualifying_journal_entry_grouping(doc)
 	missing_bu = []
 	if grouped_row_inputs:
@@ -433,16 +467,12 @@ def get_journal_entry_datev_preview(doc):
 			if not (business_row.get("custom_bu_schlussel") or business_row.get("custom_item_tax_template")):
 				missing_bu.append(business_row.idx)
 
-	direction = get_journal_entry_datev_direction(doc)
 	return {
 		"grouped": bool(party_row and grouped_row_inputs),
 		"rows": len(grouped_row_inputs or []),
 		"missing_bu": missing_bu,
 		"direction": direction,
-		"party_account_type": {
-			"sales": "Receivable",
-			"purchase": "Payable",
-		}.get(direction or "", "Both"),
+		"party_account_type": party_account_type,
 		"transfer": False,
 		"party_less": is_party_less_journal_entry(doc),
 	}

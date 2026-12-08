@@ -34,6 +34,7 @@ For **Payment Entry** and **Journal Entry**, Mapping owns **Konto / Gegenkonto /
 | JE purchase | Aufwand | Kreditor | S |
 | JE transfer (no party) | Soll-Konto | Haben-Konto | S |
 | JE cash booking (no party): Kasse/Bank against Erlös/Aufwand | Soll-Konto | Haben-Konto | S |
+| JE party pair: one party against one balance-sheet account (opening entry, payment) | Personenkonto | balance-sheet account | party row's side |
 
 S/H always refers to Konto (DATEV field #2). Invoices put the Personenkonto on Konto and the Erlös/Aufwand account (with its BU) on Gegenkonto, as DATEV and the customer's earlier export do (GitLab #68, #97). Journal Entries keep Erlös/Aufwand on Konto; both layouts book the same. If a DATEV Mapping moves the Personenkonto of a grouped row to the other column, S/H flips with it.
 
@@ -75,7 +76,7 @@ Default (and only) production mode.
 - Groups Sales/Purchase Invoice lines by Erlös/Aufwand account + tax/BU key; the Debitor/Kreditor goes on Konto
 - Adds settlement rows for **Is Paid** payments and write-offs on Purchase Invoice (BU = Settings pay BU for the payment, blank for write-off)
 - Groups Payment Entry whose party rows (one per allocated invoice / credit note, plus unallocated) net exactly to one bank row, see [Payment Lines](#payment-lines)
-- Groups qualifying Journal Entry patterns, including party-less two-row transfers between balance-sheet accounts (Bank an Kasse) and party-less cash bookings of Kasse/Bank against one Erlös/Aufwand account (GitLab #86)
+- Groups qualifying Journal Entry patterns, including party-less two-row transfers between balance-sheet accounts (Bank an Kasse) and party-less cash bookings of Kasse/Bank against one Erlös/Aufwand account (GitLab #86), and two-row entries of one party against one balance-sheet account such as opening entries against 9008/9009 (GitLab #87)
 - **Konto / Gegenkonto** for PE/JE from DATEV Mapping; SI/PI from grouping (+ metadata Mapping)
 - Temporary against account (**9090**) is **not** used on successfully grouped rows
 
