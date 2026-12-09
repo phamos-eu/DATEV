@@ -2382,6 +2382,7 @@ class TestDatevSalesInvoiceGrouping(TestCase):
 				"BU-Schlüssel": "",
 				"Belegfeld 1": "ACC-PAY-0001",
 				"Beleginfo - Art 1": "Payment Entry",
+				"_datev_payment_grouped": True,
 			},
 		]
 
@@ -2447,6 +2448,7 @@ class TestDatevSalesInvoiceGrouping(TestCase):
 				"BU-Schlüssel": "",
 				"Belegfeld 1": "ACC-PAY-0001",
 				"Beleginfo - Art 1": "Payment Entry",
+				"_datev_payment_grouped": True,
 			},
 		]
 
@@ -2519,6 +2521,7 @@ class TestDatevSalesInvoiceGrouping(TestCase):
 				"BU-Schlüssel": "",
 				"Belegfeld 1": "ACC-PAY-0001",
 				"Beleginfo - Art 1": "Payment Entry",
+				"_datev_payment_grouped": True,
 			},
 		]
 
@@ -2586,6 +2589,7 @@ class TestDatevSalesInvoiceGrouping(TestCase):
 				"BU-Schlüssel": "",
 				"Belegfeld 1": "ACC-PAY-0001",
 				"Beleginfo - Art 1": "Payment Entry",
+				"_datev_payment_grouped": True,
 			},
 		]
 
@@ -3843,6 +3847,7 @@ class TestDatevMappedUmsatz(TestCase):
 				"Belegdatum": today(),
 				"Belegfeld 1": "ACC-PAY-2026-00002",
 				"Beleginfo - Art 1": "Payment Entry",
+				"_datev_payment_grouped": True,
 			}
 		]
 		mappings = {

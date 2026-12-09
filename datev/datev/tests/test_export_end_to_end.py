@@ -9,7 +9,7 @@ from unittest import TestCase
 import frappe
 from frappe.utils import today
 
-from datev.datev.report.datev.datev import prepare_buchungsstapel_transactions
+from datev.datev.report.datev.datev import get_transactions, prepare_buchungsstapel_transactions
 from datev.datev.report.datev.test_datev import (
 	make_company,
 	make_customer_with_account,
@@ -150,3 +150,127 @@ class TestGrossInvoiceRounding(EndToEndCase):
 
 		self.assertEqual(len(rows), 1, rows)
 		self.assertEqual(Decimal(str(rows[0][UMSATZ])), Decimal("118.99"))
+
+
+class TestFallthroughPartyRowKonto(EndToEndCase):
+	"""A raw party row books on the Personenkonto, not on the Sammelkonto (GitLab #72)."""
+
+	def test_party_row_on_sammelkonto_uses_debitor_number(self):
+		sammelkonto = frappe.db.get_value(
+			"Account", {"account_number": "1200", "company": self.company.name}, "name"
+		)
+		customer_name = "_Test Kunde Sammelkonto"
+		if not frappe.db.exists("Customer", customer_name):
+			frappe.get_doc(
+				{
+					"doctype": "Customer",
+					"customer_name": customer_name,
+					"customer_type": "Company",
+					"customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}, "name"),
+					"accounts": [
+						{
+							"company": self.company.name,
+							"account": sammelkonto,
+							"debtor_creditor_number": "10012",
+						}
+					],
+				}
+			).insert()
+
+		journal_entry = frappe.get_doc(
+			{
+				"doctype": "Journal Entry",
+				"company": self.company.name,
+				"posting_date": today(),
+				"accounts": [
+					{
+						"account": sammelkonto,
+						"party_type": "Customer",
+						"party": customer_name,
+						"debit_in_account_currency": 50,
+					},
+					{"account": self.income_account, "credit_in_account_currency": 50},
+				],
+			}
+		).insert()
+		journal_entry.submit()
+
+		# The raw GL rows, before any grouping: what a voucher that cannot be grouped exports
+		raw_rows = [
+			row
+			for row in get_transactions(export_filters(self.company.name))
+			if row.get("Beleginfo - Inhalt 1") == journal_entry.name
+		]
+
+		konto_by_party = {row.get("Beleginfo - Inhalt 3") or "": row[KONTO] for row in raw_rows}
+		self.assertEqual(konto_by_party, {customer_name: "10012", "": "4200"}, raw_rows)
+
+		# After the Mapping the income row carries the booking against the Debitor;
+		# the party row would book the Debitor against itself and is left out
+		rows = self.rows_of(journal_entry.name)
+		self.assertEqual([(row[KONTO], row[GEGENKONTO]) for row in rows], [("4200", "10012")], rows)
+
+
+class TestPaymentEntryWithDeduction(EndToEndCase):
+	"""A Payment Entry with a deduction keeps its raw GL rows, untouched by the Mapping (GitLab #74)."""
+
+	def test_deduction_rows_keep_their_own_amounts(self):
+		from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+
+		item = make_item("_Test Item 1", self.company)
+		invoice = frappe.get_doc(
+			{
+				"doctype": "Sales Invoice",
+				"company": self.company.name,
+				"customer": self.customer.name,
+				"posting_date": today(),
+				"due_date": today(),
+				"debit_to": self.receivable,
+				"currency": self.company.default_currency,
+				"items": [
+					{
+						"item_code": item.name,
+						"qty": 1,
+						"rate": 118.99,
+						"income_account": self.income_account,
+						"cost_center": self.company.cost_center,
+					}
+				],
+			}
+		).insert()
+		invoice.submit()
+
+		bank = frappe.db.get_value(
+			"Account", {"account_number": "1800", "company": self.company.name}, "name"
+		)
+		charges = frappe.db.get_value(
+			"Account", {"account_number": "6855", "company": self.company.name}, "name"
+		)
+		payment = get_payment_entry("Sales Invoice", invoice.name, bank_account=bank)
+		payment.posting_date = today()
+		payment.reference_no = "_Test #74"
+		payment.reference_date = today()
+		payment.paid_amount = 118
+		payment.received_amount = 118
+		payment.append(
+			"deductions", {"account": charges, "cost_center": self.company.cost_center, "amount": 0.99}
+		)
+		payment.insert()
+		payment.submit()
+
+		rows = self.rows_of(payment.name)
+
+		booked = sorted(
+			(row[KONTO], row["Soll/Haben-Kennzeichen"], Decimal(str(row[UMSATZ]))) for row in rows
+		)
+		self.assertEqual(
+			booked,
+			[
+				("10001", "H", Decimal("118.99")),
+				("1800", "S", Decimal("118")),
+				("6855", "S", Decimal("0.99")),
+			],
+			rows,
+		)
+		# Ungrouped rows book against the temporary account, which nets to zero
+		self.assertEqual({row[GEGENKONTO] for row in rows}, {"9999"}, rows)

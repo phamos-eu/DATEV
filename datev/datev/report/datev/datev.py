@@ -1355,6 +1355,8 @@ def make_payment_entry_row(party_row, konto, gegenkonto):
 	row["BU-Schlüssel"] = ""
 	# Konto is always the debited side for both Receive (Bank) and Pay (Kreditor)
 	row["Soll/Haben-Kennzeichen"] = "S"
+	# Only grouped lines take accounts, amount and BU from the DATEV Mapping (GitLab #74)
+	row["_datev_payment_grouped"] = True
 	return row
 
 
@@ -2143,8 +2145,15 @@ def run_query(filters, extra_fields, extra_joins, extra_filters, as_dict=1):
 			/* 'H' when credit, 'S' when debit */
 			case ROUND(gl.debit, 2) when 0 then 'H' else 'S' end as 'Soll/Haben-Kennzeichen',
 
-			/* account number or, if empty, party account number */
-			acc.account_number as 'Konto',
+			/* A party row on a receivable/payable account books on the Personenkonto:
+			   DATEV refuses postings on the Debitoren/Kreditoren Sammelkonto (GitLab #72).
+			   Debtor/Creditor Number first, as in get_party_account_number. */
+			CASE
+				WHEN gl.party_type IN ('Customer', 'Supplier')
+					AND acc.account_type IN ('Receivable', 'Payable')
+				THEN COALESCE(NULLIF(par.debtor_creditor_number, ''), acc.account_number)
+				ELSE acc.account_number
+			END as 'Konto',
 
 			/* against number or, if empty, party against number */
 			CASE gl.is_opening when 'Yes' then %(opening_account)s else %(against_account)s end as 'Gegenkonto (ohne BU-Schlüssel)',
@@ -2331,12 +2340,25 @@ def drop_journal_entry_self_bookings(transactions):
 			row.get("Beleginfo - Art 1") == "Journal Entry"
 			and row.get("Beleginfo - Art 3") in {"Customer", "Supplier"}
 			and not row.get("_datev_party_no")
-			and row.get("Konto")
-			and cstr(row.get("Konto")) == cstr(row.get("Gegenkonto (ohne BU-Schlüssel)"))
+			and is_self_booking(row)
 		):
 			continue
 		kept.append(row)
 	return kept
+
+
+def is_self_booking(row):
+	"""
+	True when the row books the Personenkonto against itself.
+
+	Konto is the Personenkonto before the Mapping (GitLab #72); the Mapping may
+	have replaced it with the Sammelkonto number from the Journal Entry row.
+	"""
+	gegenkonto = cstr(row.get("Gegenkonto (ohne BU-Schlüssel)"))
+	if not gegenkonto:
+		return False
+
+	return gegenkonto in {cstr(row.get("Konto")), cstr(row.get("_datev_pre_map_konto"))}
 
 
 def get_voucher_party_account_type(voucher_type, voucher_doc):
@@ -2397,7 +2419,19 @@ def get_mapping_target_column(row, map_to_column):
 	move S/H along, and DATEV would read the invoice as a Gutschrift (GitLab #97).
 
 	Settlement rows (Is Paid, write-off) keep their own accounts, BU and Umsatz.
+
+	Raw Payment Entry GL rows (deductions, exchange differences) keep theirs too:
+	the Mapping describes the one Bank/Debitor line of a grouped payment and
+	would book every raw row with the paid amount (GitLab #74).
 	"""
+	keeps_own_booking = {"BU-Schlüssel", "Umsatz (ohne Soll/Haben-Kz)"} | ACCOUNT_MAP_COLUMNS
+	if (
+		row.get("Beleginfo - Art 1") == "Payment Entry"
+		and not row.get("_datev_payment_grouped")
+		and map_to_column in keeps_own_booking
+	):
+		return None
+
 	if row.get("_datev_payment_line") and map_to_column == "Umsatz (ohne Soll/Haben-Kz)":
 		# Per-invoice payment line keeps its allocated amount, not paid_amount
 		return None

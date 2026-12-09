@@ -139,6 +139,7 @@ class TestPaymentEntryDatevMapping(IntegrationTestCase):
 				"BU-Schlüssel": "",
 				"Belegfeld 1": "ACC-PAY-2026-00002",
 				"Beleginfo - Art 1": "Payment Entry",
+				"_datev_payment_grouped": True,
 			}
 		]
 
