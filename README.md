@@ -27,12 +27,23 @@ Installing the app adds the custom fields (see [Custom fields](#custom-fields)) 
 
 1. **DATEV Settings**: create one record per company (Beraternummer, Mandantennummer, account number length, 9090 against account, BU-Schlüssel for incoming and outgoing payments, net/gross amounts, which Customer/Supplier field holds the Steuernummer and the USt-IdNr).
 2. **Item Tax Template**: set the **BU-Schlüssel** on every template that is used for sales or purchases. Ask your Steuerberater for the keys.
-3. **Customer / Supplier → Accounts**: enter the **Debtor/Creditor Number** (Personenkonto) per company. If it is empty, the account number of the receivable or payable account is used.
+3. **Personenkonten**: every Customer and Supplier needs a **Debtor/Creditor Number** per company (Customer / Supplier → Accounts). Type it by hand, or let the app assign it (see below). If it is empty, the account number of the receivable or payable account is used.
 4. Optional: review **DATEV Mapping** (which document field goes into which DATEV column, per voucher type and direction).
 
 The tax category conventions we recommend (e.g. `Inland Ust` / `Inland Vst`) are described in [tax_category_training.md](datev/datev/docs/tax_category_training.md). The app does not create Tax Categories itself.
 
 More: [datev_workflow.md](datev/datev/docs/datev_workflow.md) (monthly handoff), [export_modes.md](datev/datev/docs/export_modes.md).
+
+### Personenkonten
+
+**DATEV Settings → Personenkonten** switches the automatic Personenkonto on (GitLab #42):
+
+- **Personenkonto = account**: each party gets its own ledger account below the Debitoren/Kreditoren parent account, numbered from the range; ERPNext books on it.
+- **Personenkonto = number**: the party keeps the receivable/payable account and only gets a Debitor/Kreditor number for DATEV.
+- Number ranges for Debitoren and Kreditoren (default 10000–69999 and 70000–99999). Numbers have one digit more than the account number length; the ranges must not overlap. The next number is the highest one used in the range + 1, counting account numbers and Debtor/Creditor Numbers of the company, so no number is given twice.
+- **Create Automatically and Require** per side: a party without a Personenkonto gets one when it is saved; a used-up range stops the save. Without it, use **Actions → Create Debtor Account / Create Creditor Account** on the Customer or Supplier.
+
+Existing parties (GitLab #43): **DATEV Settings → Assign Personenkonten** gives every Customer and Supplier without a Personenkonto one, oldest first, by default only those with bookings in the company. Preview first, then the run, both as background jobs. Parties that have one stay as they are; in mode account, a party that already has its own account below the parent only gets that account's number.
 
 ## Custom fields
 
