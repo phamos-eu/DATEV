@@ -13,6 +13,11 @@ frappe.ui.form.on("DATEV Settings", {
 				open_fill_datev_fields_dialog(frm)
 			);
 		}
+		if (!frm.is_new() && frm.doc.personenkonto_mode) {
+			frm.add_custom_button(__("Assign Personenkonten"), () =>
+				open_assign_personenkonten_dialog(frm)
+			);
+		}
 		set_tax_id_field_options(frm);
 	},
 });
@@ -254,6 +259,182 @@ function render_result(result) {
 			</tr></thead>
 			<tbody>${rows}</tbody>
 		</table>`;
+}
+
+// Personenkonten for existing Customers and Suppliers (GitLab #43). Preview
+// and run are background jobs; the dialog asks for the result until done.
+const ASSIGN_METHOD = "datev.datev.party_account";
+const ASSIGN_POLL_MS = 2000;
+
+function open_assign_personenkonten_dialog(frm) {
+	const company = frm.doc.name;
+	if (frm.is_dirty()) {
+		frappe.msgprint(__("Save the DATEV Settings first."));
+		return;
+	}
+
+	const dialog = new frappe.ui.Dialog({
+		title: __("Assign Personenkonten"),
+		size: "large",
+		fields: [
+			{
+				fieldtype: "HTML",
+				fieldname: "intro",
+				options: `<p class="text-muted">${__(
+					"Gives every Customer and Supplier of {0} without a Personenkonto the next free number, as on save. Parties that have one stay as they are. Oldest parties first.",
+					[frappe.utils.escape_html(company)]
+				)}</p>`,
+			},
+			{
+				fieldtype: "Select",
+				fieldname: "party_type",
+				label: __("Parties"),
+				options: [
+					{ value: "", label: __("Customers and Suppliers") },
+					{ value: "Customer", label: __("Customers") },
+					{ value: "Supplier", label: __("Suppliers") },
+				],
+			},
+			{
+				fieldtype: "Check",
+				fieldname: "only_used",
+				label: __("Only parties with bookings in this company"),
+				default: 1,
+				description: __("Unticked: all enabled Customers and Suppliers."),
+			},
+			{ fieldtype: "HTML", fieldname: "result" },
+		],
+		primary_action_label: __("Preview"),
+		primary_action: () => start_assign(0),
+	});
+
+	function show(html) {
+		dialog.fields_dict.result.$wrapper.html(html);
+	}
+
+	function start_assign(apply) {
+		const values = dialog.get_values(true) || {};
+		dialog.disable_primary_action();
+		show(
+			`<p>${apply ? __("Assigning Personenkonten...") : __("Preparing the preview...")}</p>`
+		);
+		frappe.call({
+			method: `${ASSIGN_METHOD}.start_assign_personenkonten`,
+			args: {
+				company,
+				party_type: values.party_type || null,
+				only_used: values.only_used ? 1 : 0,
+				apply,
+			},
+			callback: () => poll(),
+			error: () => dialog.enable_primary_action(),
+		});
+	}
+
+	function poll() {
+		frappe.call({
+			method: `${ASSIGN_METHOD}.get_assign_personenkonten_result`,
+			args: { company },
+			callback: (response) => {
+				const result = response.message;
+				if (!result || result.status === "running") {
+					setTimeout(poll, ASSIGN_POLL_MS);
+					return;
+				}
+				dialog.enable_primary_action();
+				if (result.status === "failed") {
+					show(
+						`<p class="text-danger">${__(
+							"The job failed. Details are in the Error Log."
+						)}</p>`
+					);
+					return;
+				}
+				show(render_assign_result(result));
+				const pending = result.counts.create + result.counts.copy;
+				if (result.apply) {
+					dialog.set_primary_action(__("Preview"), () => start_assign(0));
+					frappe.show_alert({
+						message: __("{0} Personenkonten assigned.", [pending]),
+						indicator: "green",
+					});
+				} else if (pending) {
+					dialog.set_primary_action(__("Assign"), () =>
+						frappe.confirm(
+							__("Assign Personenkonten to {0} parties as shown in the preview?", [
+								pending,
+							]),
+							() => start_assign(1)
+						)
+					);
+				} else {
+					dialog.set_primary_action(__("Preview"), () => start_assign(0));
+				}
+			},
+		});
+	}
+
+	dialog.show();
+}
+
+function render_assign_result(result) {
+	const escape = frappe.utils.escape_html;
+	const action_labels = {
+		create: result.mode === "account" ? __("New account") : __("New number"),
+		copy: __("Number of its own account"),
+		failed: __("Failed"),
+	};
+	const counts = result.counts;
+	const heading = result.apply
+		? __("Assigned: {0} new, {1} copied, {2} failed.", [
+				counts.create,
+				counts.copy,
+				counts.failed,
+		  ])
+		: counts.create + counts.copy + counts.left
+		? __("Preview: nothing has been changed yet. {0} new, {1} copied.", [
+				counts.create,
+				counts.copy,
+		  ])
+		: __("All parties already have a Personenkonto.");
+
+	const stopped = (result.stopped || [])
+		.map(
+			(stop) => `<p class="text-danger">${__(stop.party_type)}: ${escape(stop.message)}<br>
+				${stop.parties.map(escape).join(", ")}</p>`
+		)
+		.join("");
+
+	const rows = (result.rows || [])
+		.map(
+			(row) => `<tr>
+				<td>${__(row.party_type)}</td>
+				<td>${escape(row.party)}${
+				row.party_name && row.party_name !== row.party
+					? ` <span class="text-muted">${escape(row.party_name)}</span>`
+					: ""
+			}</td>
+				<td>${escape(row.number || "")}</td>
+				<td>${action_labels[row.action] || ""}${
+				row.error ? `<br><span class="text-danger">${escape(row.error)}</span>` : ""
+			}</td>
+			</tr>`
+		)
+		.join("");
+
+	return `<p><b>${heading}</b></p>${stopped}${
+		rows
+			? `<table class="table table-bordered table-sm">
+				<thead><tr>
+					<th>${__("Party Type")}</th>
+					<th>${__("Party")}</th>
+					<th>${__("Personenkonto")}</th>
+					<th>${__("Action")}</th>
+				</tr></thead>
+				<tbody>${rows}</tbody>
+			</table>`
+			: ""
+	}`;
 }
 
 function set_tax_id_field_options(frm) {

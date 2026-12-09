@@ -23,11 +23,14 @@ that account's number copied.
 
 import frappe
 from frappe import _
-from frappe.utils import cint, get_link_to_form
+from frappe.utils import cint, get_link_to_form, now_datetime
 
 
 # Maximum length of a document name (varchar column of tabAccount.name)
 MAX_NAME_LENGTH = 140
+MANAGER_ROLES = ["Accounts Manager", "System Manager"]
+RESULT_TTL = 24 * 60 * 60
+RESULT_ROWS = 500
 
 PARTY_CONFIG = {
 	"Customer": {
@@ -339,3 +342,194 @@ def create_personenkonto(party_type, party, company):
 		)
 	party_doc.save()
 	return result
+
+
+# Existing parties (#43)
+
+
+@frappe.whitelist()
+def start_assign_personenkonten(company, party_type=None, only_used=1, apply=0):
+	"""Start a preview (apply=0) or a run (apply=1) as a background job."""
+	check_assign_access(company)
+	if party_type:
+		get_party_config(party_type)
+	get_configured_settings_any(company)
+
+	set_result(company, {"status": "running", "apply": cint(apply), "started_on": str(now_datetime())})
+	frappe.enqueue(
+		"datev.datev.party_account.run_assign_job",
+		queue="long",
+		timeout=3600,
+		company=company,
+		party_type=party_type or None,
+		only_used=cint(only_used),
+		apply=cint(apply),
+	)
+	return {"started": True}
+
+
+@frappe.whitelist()
+def get_assign_personenkonten_result(company):
+	check_assign_access(company)
+	return frappe.cache.get_value(result_key(company))
+
+
+def check_assign_access(company):
+	frappe.only_for(MANAGER_ROLES)
+	if not company or not frappe.db.exists("DATEV Settings", company):
+		frappe.throw(_("Save the DATEV Settings for this company first."))
+	frappe.has_permission("DATEV Settings", "write", doc=company, throw=True)
+
+
+def get_configured_settings_any(company):
+	settings = get_settings(company)
+	if not settings:
+		frappe.throw(_("Choose a Personenkonto mode in the DATEV Settings of {0} first.").format(company))
+	return settings
+
+
+def result_key(company):
+	return f"datev_assign_personenkonten::{company}"
+
+
+def set_result(company, result):
+	frappe.cache.set_value(result_key(company), result, expires_in_sec=RESULT_TTL)
+
+
+def run_assign_job(company, party_type=None, only_used=1, apply=0):
+	try:
+		result = assign_personenkonten(company, party_type=party_type, only_used=only_used, apply=apply)
+	except Exception:
+		frappe.db.rollback()
+		frappe.log_error(title="DATEV: assign Personenkonten failed")
+		set_result(company, {"status": "failed", "apply": cint(apply), "error": frappe.get_traceback()})
+		raise
+
+	set_result(company, result)
+	return result
+
+
+def assign_personenkonten(company, party_type=None, only_used=1, apply=0):
+	"""
+	Give every Customer and Supplier without a Personenkonto one, in order of
+	creation. Without apply nothing changes; the numbers are what a run would
+	give right now. Parties that have one are never changed.
+	"""
+	settings = get_configured_settings_any(company)
+	apply = cint(apply)
+	counts = {"create": 0, "copy": 0, "failed": 0, "left": 0}
+	rows = []
+	stopped = []
+
+	for current_type, config in PARTY_CONFIG.items():
+		kind = config["kind"]
+		if (party_type and current_type != party_type) or not is_side_configured(settings, kind):
+			continue
+
+		start, end = get_number_range(settings, kind)
+		preview_number = None
+		names = get_party_names(current_type, company, only_used)
+		for index, name in enumerate(names):
+			party_doc = frappe.get_doc(current_type, name)
+			action = get_missing_action(party_doc, settings)
+			if not action:
+				continue
+
+			row = {
+				"party_type": current_type,
+				"party": name,
+				"party_name": party_doc.get(config["name_field"]),
+				"action": action[0],
+				"number": action[1] or "",
+				"error": "",
+			}
+			try:
+				if apply:
+					row["number"] = assign_one(party_doc, settings)
+				elif action[0] == "create":
+					if preview_number is None:
+						preview_number = get_next_free_number(company, start, end, for_update=False)
+					elif preview_number + 1 > end:
+						throw_range_used_up(company, start, end)
+					else:
+						preview_number += 1
+					row["number"] = str(preview_number)
+			except NumberRangeUsedUpError:
+				frappe.clear_messages()
+				left = [
+					left_name
+					for left_name in names[index:]
+					if get_missing_action(frappe.get_doc(current_type, left_name), settings)
+				]
+				counts["left"] += len(left)
+				stopped.append(
+					{
+						"party_type": current_type,
+						"message": _("The number range {0} to {1} is used up; {2} parties are left.").format(
+							start, end, len(left)
+						),
+						"parties": left[:RESULT_ROWS],
+					}
+				)
+				break
+			except Exception as error:
+				frappe.db.rollback()
+				frappe.clear_messages()
+				row["action"] = "failed"
+				row["error"] = str(error) or error.__class__.__name__
+				counts["failed"] += 1
+				if len(rows) < RESULT_ROWS:
+					rows.append(row)
+				continue
+
+			counts[action[0]] += 1
+			if len(rows) < RESULT_ROWS:
+				rows.append(row)
+
+	return {
+		"status": "done",
+		"apply": apply,
+		"only_used": cint(only_used),
+		"party_type": party_type,
+		"mode": settings.personenkonto_mode,
+		"counts": counts,
+		"rows": rows,
+		"stopped": stopped,
+		"finished_on": str(now_datetime()),
+	}
+
+
+def assign_one(party_doc, settings):
+	result = add_personenkonto(party_doc, settings, ignore_permissions=True)
+	# Access was checked for the whole run (Accounts Manager or System Manager
+	# with write access on DATEV Settings)
+	party_doc.flags.ignore_permissions = True
+	party_doc.save()
+	# One commit per party releases the number lock for parallel saves
+	frappe.db.commit()
+	return result["number"]
+
+
+def get_party_names(party_type, company, only_used=1):
+	"""Parties with bookings in the company (only_used), else all enabled ones; oldest first."""
+	get_party_config(party_type)
+	if cint(only_used):
+		# The table name comes from PARTY_CONFIG, never from input
+		return frappe.db.sql_list(
+			f"""
+			SELECT party.name
+			FROM `tab{party_type}` party
+			WHERE EXISTS (
+				SELECT 1 FROM `tabGL Entry` gle
+				WHERE gle.party_type = %(party_type)s
+					AND gle.party = party.name
+					AND gle.company = %(company)s
+					AND gle.is_cancelled = 0
+			)
+			ORDER BY party.creation, party.name
+			""",
+			{"party_type": party_type, "company": company},
+		)
+	return frappe.get_all(
+		party_type, filters={"disabled": 0}, pluck="name", order_by="creation asc, name asc"
+	)

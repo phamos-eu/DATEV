@@ -6,10 +6,11 @@
 from unittest import TestCase
 
 import frappe
-from frappe.utils import random_string
+from frappe.utils import random_string, today
 
 from datev.datev.party_account import (
 	NumberRangeUsedUpError,
+	assign_personenkonten,
 	create_personenkonto,
 	get_account_name,
 	get_companies_without_personenkonto,
@@ -183,3 +184,68 @@ class TestAccountMode(PersonenkontoCase):
 		self.assertNotIn("<", name)
 		self.assertLessEqual(len(f"10001 - {name} - {ABBR}"), 140)
 		self.assertEqual(get_account_name("<>", 10001, COMPANY, "CUST-1"), "CUST-1")
+
+
+class TestAssignExisting(PersonenkontoCase):
+	def make_booking(self, customer):
+		receivable = frappe.get_cached_value("Company", COMPANY, "default_receivable_account")
+		income = self.account("4200")
+		journal_entry = frappe.get_doc(
+			{
+				"doctype": "Journal Entry",
+				"company": COMPANY,
+				"posting_date": today(),
+				"accounts": [
+					{
+						"account": receivable,
+						"party_type": "Customer",
+						"party": customer,
+						"debit_in_account_currency": 10,
+						"cost_center": self.company.cost_center,
+					},
+					{
+						"account": income,
+						"credit_in_account_currency": 10,
+						"cost_center": self.company.cost_center,
+						"custom_bu_schlussel": "3",
+					},
+				],
+			}
+		).insert()
+		journal_entry.submit()
+
+	def test_preview_changes_nothing_and_run_assigns_only_booked_parties(self):
+		self.configure(mode="number", auto=0)
+		booked = self.make_party("Customer")
+		unbooked = self.make_party("Customer")
+		self.make_booking(booked.name)
+		frappe.db.commit()
+
+		preview = assign_personenkonten(COMPANY, party_type="Customer", only_used=1, apply=0)
+		parties = [row["party"] for row in preview["rows"]]
+		self.assertIn(booked.name, parties)
+		self.assertNotIn(unbooked.name, parties)
+		self.assertIsNone(self.party_row(booked))
+
+		all_parties = assign_personenkonten(COMPANY, party_type="Customer", only_used=0, apply=0)
+		self.assertIn(unbooked.name, [row["party"] for row in all_parties["rows"]])
+
+		expected = next(row["number"] for row in preview["rows"] if row["party"] == booked.name)
+		assign_personenkonten(COMPANY, party_type="Customer", only_used=1, apply=1)
+		self.assertEqual(self.party_row(booked).debtor_creditor_number, expected)
+		self.assertIsNone(self.party_row(unbooked))
+
+		again = assign_personenkonten(COMPANY, party_type="Customer", only_used=1, apply=0)
+		self.assertNotIn(booked.name, [row["party"] for row in again["rows"]])
+
+	def test_used_up_range_lists_the_parties_left(self):
+		used = self.next_free(10000, 69999) - 1
+		self.configure(mode="number", auto=0, debtor_number_start=used, debtor_number_end=used)
+		customer = self.make_party("Customer")
+		frappe.db.commit()
+
+		result = assign_personenkonten(COMPANY, party_type="Customer", only_used=0, apply=1)
+
+		self.assertTrue(result["stopped"])
+		self.assertIn(customer.name, result["stopped"][0]["parties"])
+		self.assertIsNone(self.party_row(customer))
