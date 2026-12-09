@@ -46,6 +46,7 @@ fixtures = [{"dt": "Custom Field", "filters": [["module", "=", "DATEV"]]}]
 # page_js = {"page" : "public/js/file.js"}
 
 TAX_CATEGORY_FILTER_JS = "public/js/tax_category_filter.js"
+PARTY_ACCOUNT_JS = "public/js/party_account.js"
 
 # include js in doctype views
 doctype_js = {
@@ -70,6 +71,8 @@ doctype_js = {
 			"Tax Rule",
 		)
 	},
+	"Customer": [TAX_CATEGORY_FILTER_JS, PARTY_ACCOUNT_JS],
+	"Supplier": [TAX_CATEGORY_FILTER_JS, PARTY_ACCOUNT_JS],
 }
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
@@ -180,6 +183,13 @@ doc_events = {
 	},
 	"Account": {
 		"validate": "datev.datev.account.validate_automatic_account",
+	},
+	# Personenkonto on save (GitLab #42)
+	"Customer": {
+		"before_validate": "datev.datev.party_account.ensure_personenkonten",
+	},
+	"Supplier": {
+		"before_validate": "datev.datev.party_account.ensure_personenkonten",
 	},
 }
 

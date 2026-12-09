@@ -34,7 +34,22 @@
   "steuernummer_field",
   "disabled_party_mode",
   "column_break_master_data",
-  "ust_idnr_field"
+  "ust_idnr_field",
+  "section_break_personenkonten",
+  "personenkonto_mode",
+  "column_break_personenkonten",
+  "section_break_debtors",
+  "auto_create_debtor_account",
+  "debtor_parent_account",
+  "column_break_debtors",
+  "debtor_number_start",
+  "debtor_number_end",
+  "section_break_creditors",
+  "auto_create_creditor_account",
+  "creditor_parent_account",
+  "column_break_creditors",
+  "creditor_number_start",
+  "creditor_number_end"
  ],
  "fields": [
   {
@@ -221,11 +236,105 @@
    "fieldname": "ust_idnr_field",
    "fieldtype": "Autocomplete",
    "label": "USt-IdNr from Field"
+  },
+  {
+   "fieldname": "section_break_personenkonten",
+   "fieldtype": "Section Break",
+   "label": "Personenkonten (Debitoren/Kreditoren)",
+   "description": "Every Customer and Supplier needs a Personenkonto (Debitor/Kreditor number) in DATEV. Without one, the export falls back to the receivable/payable account and DATEV cannot match open items. The number is the next free one in the range below and is stored as Debtor/Creditor Number in the party's Accounts table."
+  },
+  {
+   "fieldname": "personenkonto_mode",
+   "fieldtype": "Select",
+   "label": "Personenkonto",
+   "options": "\naccount\nnumber",
+   "description": "account: each party gets its own ledger account below the parent account, numbered from the range; ERPNext books on it. number: the party keeps the receivable/payable account (e.g. 1200) and only gets a Debitor/Kreditor number for DATEV. Empty: off, numbers are typed by hand."
+  },
+  {
+   "fieldname": "column_break_personenkonten",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_debtors",
+   "fieldtype": "Section Break",
+   "label": "Debitoren",
+   "depends_on": "personenkonto_mode"
+  },
+  {
+   "default": "0",
+   "fieldname": "auto_create_debtor_account",
+   "fieldtype": "Check",
+   "label": "Create Automatically and Require",
+   "description": "A Customer without a Personenkonto for this company gets one when it is saved. Without this, use Actions → Create Debtor Account on the Customer."
+  },
+  {
+   "depends_on": "eval:doc.personenkonto_mode=='account'",
+   "mandatory_depends_on": "eval:doc.personenkonto_mode=='account' && doc.auto_create_debtor_account",
+   "fieldname": "debtor_parent_account",
+   "fieldtype": "Link",
+   "options": "Account",
+   "label": "Debitoren Parent Account",
+   "description": "Group account of this company (root type Asset) that holds the Customers' own accounts."
+  },
+  {
+   "fieldname": "column_break_debtors",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "10000",
+   "fieldname": "debtor_number_start",
+   "fieldtype": "Int",
+   "label": "Debitoren Number From",
+   "description": "Numbers have one digit more than the Account Number Length (DATEV Personenkonto length)."
+  },
+  {
+   "default": "69999",
+   "fieldname": "debtor_number_end",
+   "fieldtype": "Int",
+   "label": "Debitoren Number To"
+  },
+  {
+   "fieldname": "section_break_creditors",
+   "fieldtype": "Section Break",
+   "label": "Kreditoren",
+   "depends_on": "personenkonto_mode"
+  },
+  {
+   "default": "0",
+   "fieldname": "auto_create_creditor_account",
+   "fieldtype": "Check",
+   "label": "Create Automatically and Require",
+   "description": "A Supplier without a Personenkonto for this company gets one when it is saved. Without this, use Actions → Create Creditor Account on the Supplier."
+  },
+  {
+   "depends_on": "eval:doc.personenkonto_mode=='account'",
+   "mandatory_depends_on": "eval:doc.personenkonto_mode=='account' && doc.auto_create_creditor_account",
+   "fieldname": "creditor_parent_account",
+   "fieldtype": "Link",
+   "options": "Account",
+   "label": "Kreditoren Parent Account",
+   "description": "Group account of this company (root type Liability) that holds the Suppliers' own accounts."
+  },
+  {
+   "fieldname": "column_break_creditors",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "70000",
+   "fieldname": "creditor_number_start",
+   "fieldtype": "Int",
+   "label": "Kreditoren Number From"
+  },
+  {
+   "default": "99999",
+   "fieldname": "creditor_number_end",
+   "fieldtype": "Int",
+   "label": "Kreditoren Number To"
   }
  ],
  "grid_page_length": 50,
  "links": [],
- "modified": "2026-12-04 12:00:00.000000",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "DATEV",
  "name": "DATEV Settings",
