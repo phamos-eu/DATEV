@@ -1,0 +1,1480 @@
+# Translations template for DATEV.
+# Copyright (C) 2026 phamos GmbH
+# This file is distributed under the same license as the DATEV project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: DATEV VERSION\n"
+"Report-Msgid-Bugs-To: info@phamos.eu\n"
+"POT-Creation-Date: 2026-12-09 14:34+0053\n"
+"PO-Revision-Date: 2026-12-09 14:34+0053\n"
+"Last-Translator: info@phamos.eu\n"
+"Language-Team: info@phamos.eu\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+#: datev/datev/report/datev/datev.py:826
+msgid "<b>Company</b> is a mandatory filter."
+msgstr ""
+
+#: datev/datev/report/datev/datev.py:830
+msgid "<b>From Date</b> is a mandatory filter."
+msgstr ""
+
+#: datev/datev/report/datev/datev.py:834
+msgid "<b>To Date</b> is a mandatory filter."
+msgstr ""
+
+#. Description of the 'Create Automatically and Require' (Check) field in
+#. DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "A Customer without a Personenkonto for this company gets one when it is saved. Without this, use Actions → Create Debtor Account on the Customer."
+msgstr ""
+
+#. Description of the 'Create Automatically and Require' (Check) field in
+#. DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "A Supplier without a Personenkonto for this company gets one when it is saved. Without this, use Actions → Create Creditor Account on the Supplier."
+msgstr ""
+
+#: datev/datev/account.py:19
+#, python-brace-format
+msgid "A {0} account cannot be a DATEV Automatikkonto."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:73
+msgid "Account"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:101
+msgid "Account No"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:87
+msgid "Account No per Party"
+msgstr ""
+
+#: datev/datev/fill_datev_fields.py:112
+#, python-brace-format
+msgid "Account No {0} for {1}: use digits only."
+msgstr ""
+
+#. Label of the account_number_length (Int) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:116
+msgid "Account Number Length"
+msgstr ""
+
+#. Description of the 'DATEV Account No' (Data) field in DocType 'Journal Entry
+#. Account'
+#: datev/fixtures/custom_field.json:131
+msgid "Account number of the account in this row. Filled automatically and used as DATEV Konto."
+msgstr ""
+
+#. Description of the 'DATEV Account No' (Data) field in DocType 'Purchase
+#. Invoice Item'
+#: datev/fixtures/custom_field.json:692
+msgid "Account number of the expense account of this item. Filled automatically and used as DATEV Konto."
+msgstr ""
+
+#. Description of the 'DATEV Account No' (Data) field in DocType 'Sales Invoice
+#. Item'
+#: datev/fixtures/custom_field.json
+msgid "Account number of the income account of this item. Filled automatically and used as DATEV Konto (Erlöskonto)."
+msgstr ""
+
+#. Description of the 'DATEV Account No' (Data) field in DocType 'Purchase
+#. Invoice'
+#: datev/fixtures/custom_field.json:810
+msgid "Account number of the payable account (Credit To). Filled automatically and used as DATEV Gegenkonto."
+msgstr ""
+
+#. Description of the 'DATEV Account No' (Data) field in DocType 'Sales
+#. Invoice'
+#: datev/fixtures/custom_field.json:1046
+msgid "Account number of the receivable account (Debit To). Filled automatically and used as DATEV Gegenkonto."
+msgstr ""
+
+#. Name of a role
+#: datev/datev/doctype/datev_export/datev_export.json:198
+#: datev/datev/doctype/datev_mapping/datev_mapping.json:68
+#: datev/datev/doctype/datev_settings/datev_settings.json:364
+msgid "Accounts Manager"
+msgstr ""
+
+#. Name of a role
+#: datev/datev/doctype/datev_export/datev_export.json:209
+msgid "Accounts User"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:432
+msgid "Action"
+msgstr ""
+
+#: datev/public/js/party_account.js:33
+msgid "Actions"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:251
+msgid "All DATEV fields are already filled."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:399
+msgid "All parties already have a Personenkonto."
+msgstr ""
+
+#: datev/public/js/party_account.js:59
+msgid "All set-up companies already have a Personenkonto."
+msgstr ""
+
+#. Label of the invoice_amount_basis (Data) field in DocType 'DATEV Export'
+#. Label of the invoice_amount_basis (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_export/datev_export.json:114
+#: datev/datev/doctype/datev_settings/datev_settings.json:101
+msgid "Amount Basis"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.py:38
+msgid "Amount Basis must be Net or Gross."
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:275
+#, python-brace-format
+msgid "An export for this period already exists ({0} on {1}). Create another export anyway?"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:362
+msgid "Assign"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:17
+#: datev/datev/doctype/datev_settings/datev_settings.js:277
+msgid "Assign Personenkonten"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:364
+#, python-brace-format
+msgid "Assign Personenkonten to {0} parties as shown in the preview?"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:389
+#, python-brace-format
+msgid "Assigned: {0} new, {1} copied, {2} failed."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:319
+msgid "Assigning Personenkonten..."
+msgstr ""
+
+#. Label of the custom_bu_schlussel (Data) field in DocType 'Item Tax Template'
+#. Label of the custom_bu_schlussel (Data) field in DocType 'Journal Entry
+#. Account'
+#. Label of the custom_bu_schlussel (Data) field in DocType 'Payment Entry'
+#. Label of the custom_bu_schlussel (Data) field in DocType 'Purchase Invoice
+#. Item'
+#. Label of the custom_bu_schlussel (Data) field in DocType 'Sales Invoice
+#. Item'
+#: datev/datev/doctype/datev_settings/datev_settings.js:79
+#: datev/fixtures/custom_field.json
+msgid "BU-Schlüssel"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:62
+msgid "BU-Schlüssel per Account Combination"
+msgstr ""
+
+#: datev/datev/fill_datev_fields.py:104
+#, python-brace-format
+msgid "BU-Schlüssel {0} for {1}: use up to 4 digits."
+msgstr ""
+
+#: datev/datev/report/datev/datev.py:727
+#, python-brace-format
+msgid "Before a DATEV export, set in DATEV Settings for {0} which Customer/Supplier field holds the Steuernummer and which the USt-IdNr. Both may name the same field. Missing:"
+msgstr ""
+
+#. Label of the payment_belegfeld_1 (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:181
+msgid "Belegfeld 1 on Payment Lines"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.py:44
+msgid "Belegfeld 1 on Payment Lines must be payment_entry or invoice."
+msgstr ""
+
+#. Option for the 'Party Account Type' (Select) field in DocType 'DATEV
+#. Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json:30
+msgid "Both"
+msgstr ""
+
+#. Label of the section_break_export_mode (Section Break) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:94
+msgid "Buchungsstapel Export"
+msgstr ""
+
+#. Label of the section_break_cancelled (Section Break) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:187
+msgid "Cancelled Vouchers"
+msgstr ""
+
+#: datev/datev/report/datev/datev.js:57
+msgid "Change DATEV Settings"
+msgstr ""
+
+#: datev/datev/party_account.py:387
+#, python-brace-format
+msgid "Choose a Personenkonto mode in the DATEV Settings of {0} first."
+msgstr ""
+
+#. Label of the client (Link) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:59
+msgid "Client"
+msgstr ""
+
+#. Label of the client_number (Data) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:68
+msgid "Client ID"
+msgstr ""
+
+#. Label of the company (Link) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json:35
+#: datev/datev/page/datev/datev.js:28 datev/datev/report/datev/datev.js:5
+#: datev/public/js/party_account.js:76
+msgid "Company"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:219
+msgid "Company, From Date and To Date are required."
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:111
+msgid "Configuration"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:97
+msgid "Connections"
+msgstr ""
+
+#. Label of the consultant (Link) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:76
+msgid "Consultant"
+msgstr ""
+
+#. Label of the consultant_number (Data) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:83
+msgid "Consultant ID"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:166
+msgid "Count of linked documents"
+msgstr ""
+
+#: datev/public/js/party_account.js:83
+msgid "Create"
+msgstr ""
+
+#. Label of the auto_create_debtor_account (Check) field in DocType 'DATEV
+#. Settings'
+#. Label of the auto_create_creditor_account (Check) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:267
+msgid "Create Automatically and Require"
+msgstr ""
+
+#: datev/public/js/party_account.js:16
+msgid "Create Creditor Account"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:196
+msgid "Create DATEV Export"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:384 datev/datev/report/datev/datev.js:85
+msgid "Create DATEV Settings"
+msgstr ""
+
+#: datev/public/js/party_account.js:15
+msgid "Create Debtor Account"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:242
+msgid "Creating DATEV Export..."
+msgstr ""
+
+#: datev/public/js/party_account.js:92
+msgid "Creating Personenkonto..."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:294
+msgid "Customers"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:293
+msgid "Customers and Suppliers"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:93
+msgid "Customers and Suppliers without a Debitor/Kreditor number. Their Journal Entries get the party account's number in the header Account No, as on save, unless you enter a number here."
+msgstr ""
+
+#. Name of a report
+#. Label of the custom_datev_section (Section Break) field in DocType 'Journal
+#. Entry Account'
+#. Label of the custom_datev_section (Section Break) field in DocType 'Purchase
+#. Invoice Item'
+#. Label of the custom_datev_section (Section Break) field in DocType 'Sales
+#. Invoice Item'
+#. Label of the custom_datev_tab (Tab Break) field in DocType 'Account'
+#. Label of the custom_datev_tab (Tab Break) field in DocType 'Item Tax
+#. Template'
+#. Label of the custom_datev_tab (Tab Break) field in DocType 'Journal Entry'
+#. Label of the custom_datev_section (Section Break) field in DocType 'Party
+#. Account'
+#. Label of the custom_datev_tab (Tab Break) field in DocType 'Payment Entry'
+#. Label of the custom_datev_tab (Tab Break) field in DocType 'Purchase
+#. Invoice'
+#. Label of the custom_datev_tab (Tab Break) field in DocType 'Sales Invoice'
+#: datev/datev/page/datev/datev.js:5 datev/datev/report/datev/datev.json:19
+#: datev/fixtures/custom_field.json:270
+msgid "DATEV"
+msgstr ""
+
+#: datev/public/js/journal_entry.js:240
+#, python-brace-format
+msgid "DATEV ({0}): set Item Tax Template on revenue/expense lines to group export"
+msgstr ""
+
+#. Label of the custom_datev_account_no (Data) field in DocType 'Journal Entry
+#. Account'
+#. Label of the custom_datev_account_no (Data) field in DocType 'Journal Entry'
+#. Label of the custom_datev_account_no (Data) field in DocType 'Payment Entry'
+#. Label of the custom_datev_account_no (Data) field in DocType 'Purchase
+#. Invoice Item'
+#. Label of the custom_datev_account_no (Data) field in DocType 'Purchase
+#. Invoice'
+#. Label of the custom_datev_account_no (Data) field in DocType 'Sales Invoice
+#. Item'
+#. Label of the custom_datev_account_no (Data) field in DocType 'Sales Invoice'
+#: datev/fixtures/custom_field.json:152
+msgid "DATEV Account No"
+msgstr ""
+
+#. Label of the custom_datev_against_account_no (Data) field in DocType
+#. 'Journal Entry'
+#. Label of the custom_datev_against_account_no (Data) field in DocType
+#. 'Payment Entry'
+#: datev/fixtures/custom_field.json:377
+msgid "DATEV Against Account No"
+msgstr ""
+
+#. Label of the custom_datev_auto_tax (Check) field in DocType 'Journal Entry
+#. Account'
+#: datev/fixtures/custom_field.json:211
+msgid "DATEV Auto Tax"
+msgstr ""
+
+#. Label of the custom_datev_automatic_account (Check) field in DocType
+#. 'Account'
+#: datev/datev/account.py:20 datev/datev/account.py:50
+#: datev/fixtures/custom_field.json:1126
+msgid "DATEV Automatikkonto"
+msgstr ""
+
+#. Description of the 'BU-Schlüssel' (Data) field in DocType 'Item Tax
+#. Template'
+#: datev/fixtures/custom_field.json
+#, python-format
+msgid "DATEV BU-Schlüssel (tax key) for this tax template, for example 3 for 19 % output tax. Ask your tax consultant for the correct key. Invoice items and journal entry rows copy it from here."
+msgstr ""
+
+#. Description of the 'Receive BU-Schlüssel' (Data) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "DATEV BU-Schlüssel for incoming payments (Payment Entry type Receive)"
+msgstr ""
+
+#. Description of the 'Pay BU-Schlüssel' (Data) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "DATEV BU-Schlüssel for outgoing payments (Payment Entry type Pay)"
+msgstr ""
+
+#. Description of the 'BU-Schlüssel' (Data) field in DocType 'Payment Entry'
+#: datev/fixtures/custom_field.json
+msgid "DATEV BU-Schlüssel for this payment, taken from DATEV Settings of the company (Receive or Pay). Filled automatically on save."
+msgstr ""
+
+#. Description of the 'BU-Schlüssel' (Data) field in DocType 'Purchase Invoice
+#. Item'
+#. Description of the 'BU-Schlüssel' (Data) field in DocType 'Sales Invoice
+#. Item'
+#: datev/fixtures/custom_field.json
+msgid "DATEV BU-Schlüssel from the Item Tax Template of this item. Filled automatically."
+msgstr ""
+
+#. Description of the 'BU-Schlüssel' (Data) field in DocType 'Journal Entry
+#. Account'
+#: datev/fixtures/custom_field.json
+msgid "DATEV BU-Schlüssel, copied from the selected Item Tax Template."
+msgstr ""
+
+#. Name of a DocType
+#: datev/datev/doctype/datev_export/datev_export.json:174
+msgid "DATEV Export"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:285
+#, python-brace-format
+msgid "DATEV Export {0} created. Download the ZIP from the export record."
+msgstr ""
+
+#. Description of the 'DATEV Account No' (Data) field in DocType 'Journal
+#. Entry'
+#: datev/fixtures/custom_field.json:357
+msgid "DATEV Gegenkonto, filled automatically on save from the customer or supplier row (debtor/creditor number)."
+msgstr ""
+
+#. Description of the 'DATEV Against Account No' (Data) field in DocType
+#. 'Payment Entry'
+#: datev/fixtures/custom_field.json:574
+msgid "DATEV Gegenkonto, filled automatically on save. Receive: customer debtor/creditor number (Personenkonto). Pay: bank account number."
+msgstr ""
+
+#. Label of a Desktop Icon
+#. Title of a Workspace Sidebar
+#: datev/desktop_icon/datev_integration.json:10
+#: datev/workspace_sidebar/datev_integration.json:76
+msgid "DATEV Integration"
+msgstr ""
+
+#. Description of the 'DATEV Account No' (Data) field in DocType 'Payment
+#. Entry'
+#: datev/fixtures/custom_field.json:515
+msgid "DATEV Konto, filled automatically on save. Receive: bank account number. Pay: supplier debtor/creditor number (Personenkonto)."
+msgstr ""
+
+#. Name of a DocType
+#: datev/datev/doctype/datev_mapping/datev_mapping.json:44
+msgid "DATEV Mapping"
+msgstr ""
+
+#. Label of the mapping_fields (Table) field in DocType 'DATEV Mapping'
+#. Name of a DocType
+#: datev/datev/doctype/datev_mapping/datev_mapping.json:36
+#: datev/datev/doctype/datev_mapping_field/datev_mapping_field.json:41
+msgid "DATEV Mapping Field"
+msgstr ""
+
+#: datev/datev/doctype/datev_mapping/datev_mapping.py:65
+#, python-brace-format
+msgid "DATEV Mapping for {0} with Party Account Type {1} already exists ({2})."
+msgstr ""
+
+#. Name of a DocType
+#: datev/datev/doctype/datev_settings/datev_settings.json:340
+#: datev/datev/party_account.py:147
+msgid "DATEV Settings"
+msgstr ""
+
+#: datev/datev/report/datev/datev.js:39
+msgid "DATEV Settings for your Company are missing. Would you like to create them now?"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:373 datev/datev/report/datev/datev.js:74
+#: datev/datev/report/datev/datev.py:738
+msgid "DATEV Settings incomplete"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:374 datev/datev/report/datev/datev.js:75
+msgid "DATEV Settings missing"
+msgstr ""
+
+#: datev/datev/account.py:48
+msgid "DATEV calculates the tax on an Automatikkonto from the gross amount, but the Amount Basis in DATEV Settings is Net. Please check the Amount Basis with your Steuerberater."
+msgstr ""
+
+#. Description of the 'Debtor/Creditor Number' (Data) field in DocType 'Party
+#. Account'
+#: datev/fixtures/custom_field.json:397
+msgid "DATEV debtor or creditor number (Personenkonto) of this customer or supplier for the selected company. Used as Konto or Gegenkonto in the DATEV export. Leave blank to use the account number of the receivable or payable account."
+msgstr ""
+
+#: datev/datev/report/datev/datev.py:812
+#, python-brace-format
+msgid "DATEV export failed: {0}"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:185
+msgid "DATEV fields filled."
+msgstr ""
+
+#: datev/public/js/journal_entry.js:225
+#, python-brace-format
+msgid "DATEV: set Item Tax Template on business rows {0}"
+msgstr ""
+
+#: datev/public/js/journal_entry.js:248
+msgid "DATEV: this entry is not grouped and will export against the temporary account 9090"
+msgstr ""
+
+#: datev/public/js/journal_entry.js:232
+#, python-brace-format
+msgid "DATEV: will export {0} grouped row(s) ({1} mapping)"
+msgstr ""
+
+#: datev/datev/report/datev/datev.py:850
+#, python-brace-format
+msgid "Dates {} and {} are not in the same fiscal year."
+msgstr ""
+
+#. Label of the section_break_debtors (Section Break) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:260
+#: datev/datev/party_account.py:107
+msgid "Debitoren"
+msgstr ""
+
+#. Label of the debtor_number_start (Int) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:287
+msgid "Debitoren Number From"
+msgstr ""
+
+#. Label of the debtor_number_end (Int) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:294
+msgid "Debitoren Number To"
+msgstr ""
+
+#. Label of the debtor_parent_account (Link) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:276
+msgid "Debitoren Parent Account"
+msgstr ""
+
+#. Label of the debtor_creditor_number (Data) field in DocType 'Party Account'
+#: datev/fixtures/custom_field.json:418
+msgid "Debtor/Creditor Number"
+msgstr ""
+
+#. Label of the section_break_details (Section Break) field in DocType 'DATEV
+#. Export'
+#: datev/datev/doctype/datev_export/datev_export.json:126
+msgid "Details"
+msgstr ""
+
+#. Label of the disabled_party_mode (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:227
+msgid "Disabled Customers/Suppliers"
+msgstr ""
+
+#. Description of the 'Disabled Customers/Suppliers' (Select) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:224
+msgid "Disabled Customers/Suppliers that have bookings in the exported period. export: as any other party. export_inactive: DATEV Status = 1 (inaktiv); active parties keep their status in DATEV. leave_out: not in the Debitoren/Kreditoren file, listed under Master Data Warnings of the export."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:255
+msgid "Document Type"
+msgstr ""
+
+#. Description of the 'Belegfeld 1 on Payment Lines' (Select) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:178
+msgid "Document number in Belegfeld 1 of a payment line that belongs to one invoice. payment_entry: the Payment Entry number. invoice: the invoice / credit note number, so DATEV can match the payment to its open item (OPOS). The Payment Entry number stays in Beleginfo - Inhalt 1 either way. Lines without a single invoice (per_payment with several invoices, unallocated amounts) keep the Payment Entry number."
+msgstr ""
+
+#: datev/datev/report/datev/datev.js:47
+msgid "Download DATEV File"
+msgstr ""
+
+#: datev/datev/doctype/datev_export/datev_export.js:13
+msgid "Download ZIP"
+msgstr ""
+
+#. Option for the 'Report Type' (Select) field in DocType 'DATEV Mapping Field'
+#: datev/datev/doctype/datev_mapping_field/datev_mapping_field.json:18
+msgid "EXTF_Buchungsstapel.csv"
+msgstr ""
+
+#. Option for the 'Report Type' (Select) field in DocType 'DATEV Mapping Field'
+#: datev/datev/doctype/datev_mapping_field/datev_mapping_field.json:18
+msgid "EXTF_Kontenbeschriftungen.csv"
+msgstr ""
+
+#. Option for the 'Report Type' (Select) field in DocType 'DATEV Mapping Field'
+#: datev/datev/doctype/datev_mapping_field/datev_mapping_field.json:18
+msgid "EXTF_Kunden.csv"
+msgstr ""
+
+#. Option for the 'Report Type' (Select) field in DocType 'DATEV Mapping Field'
+#: datev/datev/doctype/datev_mapping_field/datev_mapping_field.json:18
+msgid "EXTF_Lieferanten.csv"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:48
+msgid "Empty: all records."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:75
+#: datev/datev/doctype/datev_settings/datev_settings.js:100
+msgid "Entries"
+msgstr ""
+
+#. Label of the error_message (Small Text) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json:131
+msgid "Error Message"
+msgstr ""
+
+#. Description of the 'Personenkonten (Debitoren/Kreditoren)' (Section Break)
+#. field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:244
+msgid "Every Customer and Supplier needs a Personenkonto (Debitor/Kreditor number) in DATEV. Without one, the export falls back to the receivable/payable account and DATEV cannot match open items. The number is the next free one in the range below and is stored as Debtor/Creditor Number in the party's Accounts table."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:258
+msgid "Examples"
+msgstr ""
+
+#. Label of the section_break_export (Section Break) field in DocType 'DATEV
+#. Export'
+#. Label of a Workspace Sidebar Item
+#: datev/datev/doctype/datev_export/datev_export.json:70
+#: datev/datev/page/datev/datev.js:330
+#: datev/workspace_sidebar/datev_integration.json:15
+msgid "Export"
+msgstr ""
+
+#. Label of the export_file (Attach) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json:98
+msgid "Export File"
+msgstr ""
+
+#. Label of a Workspace Sidebar Item
+#: datev/workspace_sidebar/datev_integration.json:27
+msgid "Export Log"
+msgstr ""
+
+#. Label of the export_mode (Data) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json:108
+msgid "Export Mode"
+msgstr ""
+
+#. Description of the 'Include Cancelled Vouchers' (Check) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:191
+msgid "Export cancelled vouchers as their original rows plus a Storno on the same date. Meant for clean-up runs, e.g. an invoice that was cancelled and amended instead of credited. Drafts are never exported. The DATEV page asks before it exports a period that overlaps an earlier export."
+msgstr ""
+
+#. Label of the exported_by (Link) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json:75
+#: datev/datev/page/datev/datev.js:333
+msgid "Exported By"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:115
+msgid "Exports"
+msgstr ""
+
+#. Option for the 'Status' (Select) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json:86
+#: datev/datev/doctype/datev_settings/datev_settings.js:385
+msgid "Failed"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:257
+msgid "Field Values"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:12
+#: datev/datev/doctype/datev_settings/datev_settings.js:33
+msgid "Fill DATEV Fields"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:188
+msgid "Fill Fields"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:192
+#, python-brace-format
+msgid "Fill the DATEV fields on {0} records as shown in the preview, with the values in the tables?"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:246
+msgid "Filled"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:147
+msgid "Filling DATEV fields..."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:41
+#, python-brace-format
+msgid "Fills the DATEV fields on submitted and cancelled Sales Invoices, Purchase Invoices, Payment Entries and Journal Entries of {0}, from the same sources as a save. Amounts, taxes, GL Entries and the modified date stay as they are."
+msgstr ""
+
+#. Description of the 'Lines per Payment' (Select) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:166
+msgid "For a payment that settles several invoices or credit notes. per_invoice: one line per invoice / credit note with its allocated amount; credit notes get the opposite S/H, and the lines add up to the bank amount. per_payment: one line with the net bank amount. Payments settling a single invoice always export as one line."
+msgstr ""
+
+#. Label of the from_date (Date) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json:48
+#: datev/datev/page/datev/datev.js:40 datev/datev/report/datev/datev.js:15
+msgid "From Date"
+msgstr ""
+
+#: datev/datev/doctype/datev_export/datev_export.py:18
+msgid "From Date cannot be after To Date"
+msgstr ""
+
+#. Option for the 'Status' (Select) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json:86
+msgid "Generated"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:285
+#, python-brace-format
+msgid "Gives every Customer and Supplier of {0} without a Personenkonto the next free number, as on save. Parties that have one stay as they are. Oldest parties first."
+msgstr ""
+
+#. Description of the 'Debitoren Parent Account' (Link) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:277
+msgid "Group account of this company (root type Asset) that holds the Customers' own accounts."
+msgstr ""
+
+#. Description of the 'Kreditoren Parent Account' (Link) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:316
+msgid "Group account of this company (root type Liability) that holds the Suppliers' own accounts."
+msgstr ""
+
+#. Description of the 'DATEV Against Account No' (Data) field in DocType
+#. 'Journal Entry'
+#: datev/fixtures/custom_field.json:378
+msgid "Haben account of a party-less two-row transfer (Bank an Kasse). Mapped via DATEV Mapping 'Journal Entry - Both'. Values refresh on save."
+msgstr ""
+
+#. Description of the 'Payment Lines' (Section Break) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:159
+msgid "How Payment Entries appear in the Buchungsstapel. Agree both options with your Steuerberater before the first export."
+msgstr ""
+
+#. Description of the 'Storno Rows' (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:203
+msgid "How Storno rows are written. generalumkehr: same Soll/Haben as the original, Generalumkehr (GU) = 1. swap_soll_haben: Soll/Haben swapped, GU empty. Agree with the Steuerberater."
+msgstr ""
+
+#. Label of the include_cancelled (Check) field in DocType 'DATEV Export'
+#. Label of the include_cancelled (Check) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_export/datev_export.json:159
+#: datev/datev/doctype/datev_settings/datev_settings.json:194
+msgid "Include Cancelled Vouchers"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:258
+msgid "Include Cancelled Vouchers is on, and this period overlaps exports that already exist:"
+msgstr ""
+
+#: datev/public/js/journal_entry.js:127
+msgid "Invalid Item Tax Template for this company."
+msgstr ""
+
+#. Label of the custom_item_tax_template (Link) field in DocType 'Journal Entry
+#. Account'
+#: datev/fixtures/custom_field.json:329
+msgid "Item Tax Template"
+msgstr ""
+
+#: datev/public/js/journal_entry.js:99
+msgid "Item Tax Template can only be set on revenue/expense lines."
+msgstr ""
+
+#. Description of the 'Item Tax Template' (Link) field in DocType 'Journal
+#. Entry Account'
+#: datev/fixtures/custom_field.json
+msgid "Item Tax Template for this row. When set, the tax row and the BU-Schlüssel are added automatically on save. Leave blank for rows without tax."
+msgstr ""
+
+#: datev/public/js/journal_entry.js:132
+#, python-brace-format
+msgid "Item Tax Template has {0} tax rows; DATEV export is best-effort and may be wrong. Prefer a single-rate template."
+msgstr ""
+
+#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json:19
+msgid "Journal Entry"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:68
+msgid "Journal Entry income and expense rows with neither a BU-Schlüssel nor an Item Tax Template, grouped by their account and the tax accounts of their entry. A BU-Schlüssel entered here is written to all of these rows; leave it empty to keep them without one. Suggestions come from the Item Tax Templates of the tax accounts."
+msgstr ""
+
+#. Label of the section_break_creditors (Section Break) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:299
+#: datev/datev/party_account.py:107
+msgid "Kreditoren"
+msgstr ""
+
+#. Label of the creditor_number_start (Int) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:326
+msgid "Kreditoren Number From"
+msgstr ""
+
+#. Label of the creditor_number_end (Int) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:332
+msgid "Kreditoren Number To"
+msgstr ""
+
+#. Label of the creditor_parent_account (Link) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:315
+msgid "Kreditoren Parent Account"
+msgstr ""
+
+#. Label of the payment_line_mode (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:169
+msgid "Lines per Payment"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.py:41
+msgid "Lines per Payment must be per_invoice or per_payment."
+msgstr ""
+
+#. Label of the map_to_column (Data) field in DocType 'DATEV Mapping Field'
+#: datev/datev/doctype/datev_mapping_field/datev_mapping_field.json:32
+msgid "Map to Column"
+msgstr ""
+
+#. Label of the map_to_field (Select) field in DocType 'DATEV Mapping Field'
+#: datev/datev/doctype/datev_mapping_field/datev_mapping_field.json:25
+msgid "Map to Field"
+msgstr ""
+
+#. Label of a Workspace Sidebar Item
+#: datev/workspace_sidebar/datev_integration.json:63
+msgid "Mapping"
+msgstr ""
+
+#. Label of the section_break_master_data (Section Break) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:213
+msgid "Master Data (Debitoren/Kreditoren)"
+msgstr ""
+
+#. Label of the master_data_warnings (Small Text) field in DocType 'DATEV
+#. Export'
+#: datev/datev/doctype/datev_export/datev_export.json:139
+msgid "Master Data Warnings"
+msgstr ""
+
+#: datev/datev/party_account.py:149
+msgid "Missing Configuration"
+msgstr ""
+
+#. Label of the naming_series (Select) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json:152
+msgid "Naming Series"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:54
+msgid "Needed after accounts were renumbered. A BU-Schlüssel typed on a Journal Entry row is kept."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:383
+msgid "New account"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:383
+msgid "New number"
+msgstr ""
+
+#: datev/datev/party_account.py:277
+msgid "No Free Personenkonto"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:322
+msgid "No exports yet."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:250
+msgid "Nothing to fill yet. Enter values in the tables below, then preview again."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:384
+msgid "Number of its own account"
+msgstr ""
+
+#. Description of the 'Debitoren Number From' (Int) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:288
+msgid "Numbers have one digit more than the Account Number Length (DATEV Personenkonto length)."
+msgstr ""
+
+#: datev/datev/journal_entry.py:401
+msgid "Only a Journal Entry can be previewed."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:301
+msgid "Only parties with bookings in this company"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:10
+msgid "Open DATEV"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:383 datev/datev/report/datev/datev.js:84
+msgid "Open DATEV Settings"
+msgstr ""
+
+#. Label of the opening_against_account_number (Data) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:133
+msgid "Opening Against Account Number"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.py:29
+#, python-brace-format
+msgid "Opening Against Account Number must be {0} digits long"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:291
+msgid "Parties"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:99
+#: datev/datev/doctype/datev_settings/datev_settings.js:430
+msgid "Party"
+msgstr ""
+
+#. Label of the party_account_type (Select) field in DocType 'DATEV Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json:29
+msgid "Party Account Type"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:98
+#: datev/datev/doctype/datev_settings/datev_settings.js:429
+msgid "Party Type"
+msgstr ""
+
+#: datev/datev/party_account.py:116
+msgid "Party Type must be Customer or Supplier."
+msgstr ""
+
+#. Label of the pay_bu_schluessel (Data) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Pay BU-Schlüssel"
+msgstr ""
+
+#. Option for the 'Party Account Type' (Select) field in DocType 'DATEV
+#. Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json:30
+msgid "Payable"
+msgstr ""
+
+#. Label of the section_break_bu_schluessel (Section Break) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Payment BU-Schlüssel"
+msgstr ""
+
+#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json:19
+msgid "Payment Entry"
+msgstr ""
+
+#. Label of the section_break_payment_lines (Section Break) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:162
+msgid "Payment Lines"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:331
+msgid "Period"
+msgstr ""
+
+#. Label of the section_break_personenkonten (Section Break) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:243
+msgid "Personenkonten (Debitoren/Kreditoren)"
+msgstr ""
+
+#: datev/datev/party_account.py:144
+#, python-brace-format
+msgid "Personenkonten for {0} are not set up for company {1}. Please set them in {2}."
+msgstr ""
+
+#. Label of the personenkonto_mode (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.js:431
+#: datev/datev/doctype/datev_settings/datev_settings.json:249
+msgid "Personenkonto"
+msgstr ""
+
+#: datev/datev/party_account.py:64
+msgid "Personenkonto must be account or number."
+msgstr ""
+
+#: datev/public/js/party_account.js:101
+#, python-brace-format
+msgid "Personenkonto {0} for {1}"
+msgstr ""
+
+#: datev/datev/report/datev/datev.py:535
+#, python-brace-format
+msgid "Personenkonto {0} is used in the Buchungsstapel but belongs to no Customer or Supplier"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:135
+msgid "Please select a Company first."
+msgstr ""
+
+#. Label of the posting_date (Date) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json:64
+#: datev/datev/page/datev/datev.js:332
+msgid "Posting Date"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:47
+msgid "Posting Date From"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:147
+#: datev/datev/doctype/datev_settings/datev_settings.js:319
+msgid "Preparing the preview..."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:104
+#: datev/datev/doctype/datev_settings/datev_settings.js:184
+#: datev/datev/doctype/datev_settings/datev_settings.js:198
+#: datev/datev/doctype/datev_settings/datev_settings.js:307
+#: datev/datev/doctype/datev_settings/datev_settings.js:356
+#: datev/datev/doctype/datev_settings/datev_settings.js:371
+msgid "Preview"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:179
+msgid "Preview Again"
+msgstr ""
+
+#. Label of a Workspace Sidebar Item
+#: datev/datev/page/datev/datev.js:198
+#: datev/workspace_sidebar/datev_integration.json:39
+msgid "Preview Transactions"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:248
+msgid "Preview: nothing has been changed yet"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:395
+#, python-brace-format
+msgid "Preview: nothing has been changed yet. {0} new, {1} copied."
+msgstr ""
+
+#. Option for the 'Tax Category Type' (Select) field in DocType 'Tax Category'
+#: datev/fixtures/custom_field.json:1194
+msgid "Purchase"
+msgstr ""
+
+#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json:19
+msgid "Purchase Invoice"
+msgstr ""
+
+#. Option for the 'Party Account Type' (Select) field in DocType 'DATEV
+#. Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json:30
+msgid "Receivable"
+msgstr ""
+
+#. Description of the 'Party Account Type' (Select) field in DocType 'DATEV
+#. Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json:24
+msgid "Receivable = Customer / Receive side. Payable = Supplier / Pay side. Both = direction-agnostic (typical for Sales/Purchase Invoice)."
+msgstr ""
+
+#. Label of the receive_bu_schluessel (Data) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Receive BU-Schlüssel"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:189
+msgid "Recent Exports"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:256
+msgid "Records"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:53
+msgid "Refresh fields that already have a value"
+msgstr ""
+
+#. Label of the remarks (Small Text) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json:145
+#: datev/datev/page/datev/datev.js:64
+msgid "Remarks"
+msgstr ""
+
+#. Label of the report_type (Select) field in DocType 'DATEV Mapping Field'
+#: datev/datev/doctype/datev_mapping_field/datev_mapping_field.json:17
+msgid "Report Type"
+msgstr ""
+
+#. Label of the row_count (Int) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json:92
+msgid "Row Count"
+msgstr ""
+
+#: datev/datev/journal_entry.py:66
+#, python-brace-format
+msgid "Row {0}: Item Tax Template cannot be set on Tax accounts."
+msgstr ""
+
+#: datev/datev/journal_entry.py:79
+#, python-brace-format
+msgid "Row {0}: Item Tax Template {1} has {2} tax rows; DATEV export is best-effort and may be wrong. Prefer a single-rate template."
+msgstr ""
+
+#: datev/datev/journal_entry.py:71
+#, python-brace-format
+msgid "Row {0}: Item Tax Template {1} is invalid for company {2}."
+msgstr ""
+
+#: datev/datev/journal_entry.py:100
+#, python-brace-format
+msgid "Row {0}: set Item Tax Template so BU-Schlüssel can be determined for DATEV export."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:76
+#: datev/datev/page/datev/datev.js:334
+msgid "Rows"
+msgstr ""
+
+#. Option for the 'Tax Category Type' (Select) field in DocType 'Tax Category'
+#: datev/fixtures/custom_field.json:1194
+msgid "Sales"
+msgstr ""
+
+#. Option for the 'Voucher Type' (Select) field in DocType 'DATEV Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json:19
+msgid "Sales Invoice"
+msgstr ""
+
+#. Description of the 'Tax Category Type' (Select) field in DocType 'Tax
+#. Category'
+#: datev/fixtures/custom_field.json:1164
+msgid "Sales: only offered on sales forms. Purchase: only on purchase forms. Empty: offered on both."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:272
+msgid "Save the DATEV Settings first."
+msgstr ""
+
+#: datev/datev/fill_datev_fields.py:127 datev/datev/party_account.py:380
+msgid "Save the DATEV Settings for this company first."
+msgstr ""
+
+#. Description of the 'USt-IdNr from Field' (Autocomplete) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:235
+msgid "Sent as DATEV EU-Land + EU-USt-IdNr. (country prefix split off). Empty: no USt-IdNr."
+msgstr ""
+
+#. Description of the 'Steuernummer from Field' (Autocomplete) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:217
+msgid "Sent as DATEV Steuernummer. Empty: no Steuernummer."
+msgstr ""
+
+#: datev/public/js/journal_entry.js:105
+msgid "Set a Customer or Supplier party row first so DATEV can determine sales vs purchase."
+msgstr ""
+
+#. Description of the 'DATEV Auto Tax' (Check) field in DocType 'Journal Entry
+#. Account'
+#: datev/fixtures/custom_field.json:190
+msgid "Set by the system on tax rows that were created automatically from an Item Tax Template. Do not edit."
+msgstr ""
+
+#. Label of a Workspace Sidebar Item
+#: datev/workspace_sidebar/datev_integration.json:51
+msgid "Settings"
+msgstr ""
+
+#: datev/datev/doctype/datev_export/datev_export.js:5
+msgid "Some Customers or Suppliers have no Debitor/Kreditor number and are missing from the master data files. See Master Data Warnings."
+msgstr ""
+
+#. Label of the status (Select) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json:85
+#: datev/datev/page/datev/datev.js:335
+msgid "Status"
+msgstr ""
+
+#. Label of the steuernummer_field (Autocomplete) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:220
+msgid "Steuernummer from Field"
+msgstr ""
+
+#. Label of the storno_mode (Data) field in DocType 'DATEV Export'
+#. Label of the storno_mode (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_export/datev_export.json:166
+#: datev/datev/doctype/datev_settings/datev_settings.json:206
+msgid "Storno Rows"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:262
+msgid "Storno rows carry the date of the original voucher. Vouchers of these periods that DATEV already has are exported again, and a cancellation that happened after the earlier export is only in this file if its original date lies in this period. Agree with the Steuerberater before you hand this file over. Create the export anyway?"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:295
+msgid "Suppliers"
+msgstr ""
+
+#. Name of a role
+#: datev/datev/doctype/datev_export/datev_export.json:186
+#: datev/datev/doctype/datev_mapping/datev_mapping.json:56
+#: datev/datev/doctype/datev_settings/datev_settings.json:352
+msgid "System Manager"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:74
+msgid "Tax Accounts in the Entry"
+msgstr ""
+
+#. Label of the custom_tax_category_type (Select) field in DocType 'Tax
+#. Category'
+#: datev/fixtures/custom_field.json:1185
+msgid "Tax Category Type"
+msgstr ""
+
+#. Label of the temporary_against_account_number (Data) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:125
+msgid "Temporary Against Account Number"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.py:19
+#, python-brace-format
+msgid "Temporary Against Account Number must be {0} digits long"
+msgstr ""
+
+#: datev/datev/party_account.py:93
+msgid "The Debitoren and Kreditoren number ranges overlap."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:169
+#: datev/datev/doctype/datev_settings/datev_settings.js:347
+msgid "The job failed. Details are in the Error Log."
+msgstr ""
+
+#: datev/datev/party_account.py:468
+#, python-brace-format
+msgid "The number range {0} to {1} is used up; {2} parties are left."
+msgstr ""
+
+#: datev/datev/party_account.py:275
+#, python-brace-format
+msgid "The number range {0} to {1} of company {2} is used up."
+msgstr ""
+
+#: datev/datev/report/datev/datev.py:715
+#, python-brace-format
+msgid "There are no DATEV Settings for {0} yet. Create them (Beraternummer, Mandantennummer, account numbers, Steuernummer / USt-IdNr fields) before the first export."
+msgstr ""
+
+#. Description of the 'DATEV Automatikkonto' (Check) field in DocType 'Account'
+#: datev/fixtures/custom_field.json
+msgid "Tick when the Steuerberater's DATEV chart marks this account as Automatikkonto (AM/AV). DATEV then takes the tax from the account, so the export leaves the BU-Schlüssel empty on rows that use it."
+msgstr ""
+
+#. Label of the to_date (Date) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json:56
+#: datev/datev/page/datev/datev.js:49 datev/datev/report/datev/datev.js:22
+msgid "To Date"
+msgstr ""
+
+#. Label of the ust_idnr_field (Autocomplete) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:238
+msgid "USt-IdNr from Field"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:303
+msgid "Unticked: all enabled Customers and Suppliers."
+msgstr ""
+
+#. Description of the 'Master Data Warnings' (Small Text) field in DocType
+#. 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json:136
+msgid "Used in the Buchungsstapel but left out of the Debitoren/Kreditoren files"
+msgstr ""
+
+#: datev/datev/page/datev/datev.js:205
+msgid "View"
+msgstr ""
+
+#. Label of the voucher_type (Select) field in DocType 'DATEV Mapping'
+#: datev/datev/doctype/datev_mapping/datev_mapping.json:18
+#: datev/datev/page/datev/datev.js:57 datev/datev/report/datev/datev.js:29
+msgid "Voucher Type"
+msgstr ""
+
+#. Label of the voucher_type (Data) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json:120
+msgid "Voucher Type Filter"
+msgstr ""
+
+#. Description of the 'Amount Basis' (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Whether grouped Sales/Purchase Invoice and Journal Entry (with Item Tax Template) Umsatz uses net or gross amounts. Match your Steuerberater BU-Schlüssel configuration. Per-company setting."
+msgstr ""
+
+#. Description of the 'Master Data (Debitoren/Kreditoren)' (Section Break)
+#. field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Which Customer/Supplier field holds the Steuernummer and which the USt-IdNr. Custom fields work too; the field must exist on both Customer and Supplier. Same field for both: a value starting with two letters (DE123…) is sent as USt-IdNr, any other as Steuernummer."
+msgstr ""
+
+#. Description of the 'Temporary Against Account Number' (Data) field in
+#. DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:122
+msgid "Will be used as against account for all normal ledger entries"
+msgstr ""
+
+#. Description of the 'Opening Against Account Number' (Data) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:130
+msgid "Will be used as against account for opening ledger entries"
+msgstr ""
+
+#. Option for the 'Personenkonto' (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:250
+msgid "account"
+msgstr ""
+
+#. Description of the 'Personenkonto' (Select) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:251
+msgid "account: each party gets its own ledger account below the parent account, numbered from the range; ERPNext books on it. number: the party keeps the receivable/payable account (e.g. 1200) and only gets a Debitor/Kreditor number for DATEV. Empty: off, numbers are typed by hand."
+msgstr ""
+
+#. Option for the 'Disabled Customers/Suppliers' (Select) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:228
+msgid "export"
+msgstr ""
+
+#. Option for the 'Disabled Customers/Suppliers' (Select) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:228
+msgid "export_inactive"
+msgstr ""
+
+#. Option for the 'Storno Rows' (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:207
+msgid "generalumkehr"
+msgstr ""
+
+#. Option for the 'Amount Basis' (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:102
+msgid "gross"
+msgstr ""
+
+#. Option for the 'Belegfeld 1 on Payment Lines' (Select) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:182
+msgid "invoice"
+msgstr ""
+
+#. Option for the 'Disabled Customers/Suppliers' (Select) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:228
+msgid "leave_out"
+msgstr ""
+
+#. Option for the 'Amount Basis' (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:102
+msgid "net"
+msgstr ""
+
+#. Option for the 'Personenkonto' (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:250
+msgid "number"
+msgstr ""
+
+#. Option for the 'Belegfeld 1 on Payment Lines' (Select) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:182
+msgid "payment_entry"
+msgstr ""
+
+#. Option for the 'Lines per Payment' (Select) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:170
+msgid "per_invoice"
+msgstr ""
+
+#. Option for the 'Lines per Payment' (Select) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:170
+msgid "per_payment"
+msgstr ""
+
+#. Option for the 'Storno Rows' (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:207
+msgid "swap_soll_haben"
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.js:358
+#, python-brace-format
+msgid "{0} Personenkonten assigned."
+msgstr ""
+
+#: datev/datev/party_account.py:339
+#, python-brace-format
+msgid "{0} {1} already has a Personenkonto for company {2}."
+msgstr ""
+
+#: datev/datev/report/datev/datev.py:519
+#, python-brace-format
+msgid "{0} {1} has no Debitor/Kreditor number"
+msgstr ""
+
+#: datev/datev/report/datev/datev.py:524
+#, python-brace-format
+msgid "{0} {1} is disabled and left out of the master data"
+msgstr ""
+
+#: datev/datev/party_account.py:77
+#, python-brace-format
+msgid "{0}: Personenkonten have {1} digits (Account Number Length + 1), but the range is {2} to {3}."
+msgstr ""
+
+#: datev/datev/party_account.py:88
+#, python-brace-format
+msgid "{0}: set the parent account or untick Create Automatically and Require."
+msgstr ""
+
+#: datev/datev/party_account.py:73
+#, python-brace-format
+msgid "{0}: the number range {1} to {2} is not valid."
+msgstr ""
+
+#: datev/datev/party_account.py:101
+#, python-brace-format
+msgid "{0}: the parent account {1} must be a group account of company {2} with root type {3}."
+msgstr ""
+
+#: datev/datev/doctype/datev_settings/datev_settings.py:50
+#, python-brace-format
+msgid "{0}: {1} must be a Data field on both Customer and Supplier."
+msgstr ""
+

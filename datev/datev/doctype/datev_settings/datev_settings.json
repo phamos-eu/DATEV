@@ -1,0 +1,375 @@
+{
+ "actions": [],
+ "autoname": "field:client",
+ "creation": "2022-02-17 23:29:46.086115",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "client",
+  "client_number",
+  "column_break_2",
+  "consultant_number",
+  "consultant",
+  "section_break_export_mode",
+  "invoice_amount_basis",
+  "section_break_4",
+  "account_number_length",
+  "column_break_6",
+  "temporary_against_account_number",
+  "opening_against_account_number",
+  "section_break_bu_schluessel",
+  "receive_bu_schluessel",
+  "column_break_bu_schluessel",
+  "pay_bu_schluessel",
+  "section_break_payment_lines",
+  "payment_line_mode",
+  "column_break_payment_lines",
+  "payment_belegfeld_1",
+  "section_break_cancelled",
+  "include_cancelled",
+  "column_break_cancelled",
+  "storno_mode",
+  "section_break_master_data",
+  "steuernummer_field",
+  "disabled_party_mode",
+  "column_break_master_data",
+  "ust_idnr_field",
+  "section_break_personenkonten",
+  "personenkonto_mode",
+  "column_break_personenkonten",
+  "section_break_debtors",
+  "auto_create_debtor_account",
+  "debtor_parent_account",
+  "column_break_debtors",
+  "debtor_number_start",
+  "debtor_number_end",
+  "section_break_creditors",
+  "auto_create_creditor_account",
+  "creditor_parent_account",
+  "column_break_creditors",
+  "creditor_number_start",
+  "creditor_number_end"
+ ],
+ "fields": [
+  {
+   "fieldname": "client",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Client",
+   "options": "Company",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "client_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Client ID",
+   "length": 5,
+   "reqd": 1
+  },
+  {
+   "fieldname": "consultant",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Consultant",
+   "options": "Supplier"
+  },
+  {
+   "fieldname": "consultant_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Consultant ID",
+   "length": 7,
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_export_mode",
+   "fieldtype": "Section Break",
+   "label": "Buchungsstapel Export"
+  },
+  {
+   "default": "net",
+   "description": "Whether grouped Sales/Purchase Invoice and Journal Entry (with Item Tax Template) Umsatz uses net or gross amounts. Match your Steuerberater BU-Schlüssel configuration. Per-company setting.",
+   "fieldname": "invoice_amount_basis",
+   "fieldtype": "Select",
+   "label": "Amount Basis",
+   "options": "net\ngross"
+  },
+  {
+   "fieldname": "section_break_4",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "column_break_6",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "4",
+   "fieldname": "account_number_length",
+   "fieldtype": "Int",
+   "label": "Account Number Length",
+   "reqd": 1
+  },
+  {
+   "allow_in_quick_entry": 1,
+   "default": "9090",
+   "description": "Will be used as against account for all normal ledger entries",
+   "fieldname": "temporary_against_account_number",
+   "fieldtype": "Data",
+   "label": "Temporary Against Account Number",
+   "reqd": 1
+  },
+  {
+   "default": "9000",
+   "description": "Will be used as against account for opening ledger entries",
+   "fieldname": "opening_against_account_number",
+   "fieldtype": "Data",
+   "label": "Opening Against Account Number"
+  },
+  {
+   "fieldname": "section_break_bu_schluessel",
+   "fieldtype": "Section Break",
+   "label": "Payment BU-Schlüssel"
+  },
+  {
+   "default": "80",
+   "description": "DATEV BU-Schlüssel for incoming payments (Payment Entry type Receive)",
+   "fieldname": "receive_bu_schluessel",
+   "fieldtype": "Data",
+   "label": "Receive BU-Schlüssel"
+  },
+  {
+   "fieldname": "column_break_bu_schluessel",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "90",
+   "description": "DATEV BU-Schlüssel for outgoing payments (Payment Entry type Pay)",
+   "fieldname": "pay_bu_schluessel",
+   "fieldtype": "Data",
+   "label": "Pay BU-Schlüssel"
+  },
+  {
+   "description": "How Payment Entries appear in the Buchungsstapel. Agree both options with your Steuerberater before the first export.",
+   "fieldname": "section_break_payment_lines",
+   "fieldtype": "Section Break",
+   "label": "Payment Lines"
+  },
+  {
+   "default": "per_invoice",
+   "description": "For a payment that settles several invoices or credit notes. per_invoice: one line per invoice / credit note with its allocated amount; credit notes get the opposite S/H, and the lines add up to the bank amount. per_payment: one line with the net bank amount. Payments settling a single invoice always export as one line.",
+   "fieldname": "payment_line_mode",
+   "fieldtype": "Select",
+   "label": "Lines per Payment",
+   "options": "per_invoice\nper_payment"
+  },
+  {
+   "fieldname": "column_break_payment_lines",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "payment_entry",
+   "description": "Document number in Belegfeld 1 of a payment line that belongs to one invoice. payment_entry: the Payment Entry number. invoice: the invoice / credit note number, so DATEV can match the payment to its open item (OPOS). The Payment Entry number stays in Beleginfo - Inhalt 1 either way. Lines without a single invoice (per_payment with several invoices, unallocated amounts) keep the Payment Entry number.",
+   "fieldname": "payment_belegfeld_1",
+   "fieldtype": "Select",
+   "label": "Belegfeld 1 on Payment Lines",
+   "options": "payment_entry\ninvoice"
+  },
+  {
+   "fieldname": "section_break_cancelled",
+   "fieldtype": "Section Break",
+   "label": "Cancelled Vouchers"
+  },
+  {
+   "default": "0",
+   "description": "Export cancelled vouchers as their original rows plus a Storno on the same date. Meant for clean-up runs, e.g. an invoice that was cancelled and amended instead of credited. Drafts are never exported. The DATEV page asks before it exports a period that overlaps an earlier export.",
+   "fieldname": "include_cancelled",
+   "fieldtype": "Check",
+   "label": "Include Cancelled Vouchers"
+  },
+  {
+   "fieldname": "column_break_cancelled",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "generalumkehr",
+   "depends_on": "include_cancelled",
+   "description": "How Storno rows are written. generalumkehr: same Soll/Haben as the original, Generalumkehr (GU) = 1. swap_soll_haben: Soll/Haben swapped, GU empty. Agree with the Steuerberater.",
+   "fieldname": "storno_mode",
+   "fieldtype": "Select",
+   "label": "Storno Rows",
+   "options": "generalumkehr\nswap_soll_haben"
+  },
+  {
+   "description": "Which Customer/Supplier field holds the Steuernummer and which the USt-IdNr. Custom fields work too; the field must exist on both Customer and Supplier. Same field for both: a value starting with two letters (DE123…) is sent as USt-IdNr, any other as Steuernummer.",
+   "fieldname": "section_break_master_data",
+   "fieldtype": "Section Break",
+   "label": "Master Data (Debitoren/Kreditoren)"
+  },
+  {
+   "default": "tax_id",
+   "description": "Sent as DATEV Steuernummer. Empty: no Steuernummer.",
+   "fieldname": "steuernummer_field",
+   "fieldtype": "Autocomplete",
+   "label": "Steuernummer from Field"
+  },
+  {
+   "default": "export",
+   "description": "Disabled Customers/Suppliers that have bookings in the exported period. export: as any other party. export_inactive: DATEV Status = 1 (inaktiv); active parties keep their status in DATEV. leave_out: not in the Debitoren/Kreditoren file, listed under Master Data Warnings of the export.",
+   "fieldname": "disabled_party_mode",
+   "fieldtype": "Select",
+   "label": "Disabled Customers/Suppliers",
+   "options": "export\nexport_inactive\nleave_out"
+  },
+  {
+   "fieldname": "column_break_master_data",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Sent as DATEV EU-Land + EU-USt-IdNr. (country prefix split off). Empty: no USt-IdNr.",
+   "fieldname": "ust_idnr_field",
+   "fieldtype": "Autocomplete",
+   "label": "USt-IdNr from Field"
+  },
+  {
+   "fieldname": "section_break_personenkonten",
+   "fieldtype": "Section Break",
+   "label": "Personenkonten (Debitoren/Kreditoren)",
+   "description": "Every Customer and Supplier needs a Personenkonto (Debitor/Kreditor number) in DATEV. Without one, the export falls back to the receivable/payable account and DATEV cannot match open items. The number is the next free one in the range below and is stored as Debtor/Creditor Number in the party's Accounts table."
+  },
+  {
+   "fieldname": "personenkonto_mode",
+   "fieldtype": "Select",
+   "label": "Personenkonto",
+   "options": "\naccount\nnumber",
+   "description": "account: each party gets its own ledger account below the parent account, numbered from the range; ERPNext books on it. number: the party keeps the receivable/payable account (e.g. 1200) and only gets a Debitor/Kreditor number for DATEV. Empty: off, numbers are typed by hand."
+  },
+  {
+   "fieldname": "column_break_personenkonten",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_debtors",
+   "fieldtype": "Section Break",
+   "label": "Debitoren",
+   "depends_on": "personenkonto_mode"
+  },
+  {
+   "default": "0",
+   "fieldname": "auto_create_debtor_account",
+   "fieldtype": "Check",
+   "label": "Create Automatically and Require",
+   "description": "A Customer without a Personenkonto for this company gets one when it is saved. Without this, use Actions → Create Debtor Account on the Customer."
+  },
+  {
+   "depends_on": "eval:doc.personenkonto_mode=='account'",
+   "mandatory_depends_on": "eval:doc.personenkonto_mode=='account' && doc.auto_create_debtor_account",
+   "fieldname": "debtor_parent_account",
+   "fieldtype": "Link",
+   "options": "Account",
+   "label": "Debitoren Parent Account",
+   "description": "Group account of this company (root type Asset) that holds the Customers' own accounts."
+  },
+  {
+   "fieldname": "column_break_debtors",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "10000",
+   "fieldname": "debtor_number_start",
+   "fieldtype": "Int",
+   "label": "Debitoren Number From",
+   "description": "Numbers have one digit more than the Account Number Length (DATEV Personenkonto length)."
+  },
+  {
+   "default": "69999",
+   "fieldname": "debtor_number_end",
+   "fieldtype": "Int",
+   "label": "Debitoren Number To"
+  },
+  {
+   "fieldname": "section_break_creditors",
+   "fieldtype": "Section Break",
+   "label": "Kreditoren",
+   "depends_on": "personenkonto_mode"
+  },
+  {
+   "default": "0",
+   "fieldname": "auto_create_creditor_account",
+   "fieldtype": "Check",
+   "label": "Create Automatically and Require",
+   "description": "A Supplier without a Personenkonto for this company gets one when it is saved. Without this, use Actions → Create Creditor Account on the Supplier."
+  },
+  {
+   "depends_on": "eval:doc.personenkonto_mode=='account'",
+   "mandatory_depends_on": "eval:doc.personenkonto_mode=='account' && doc.auto_create_creditor_account",
+   "fieldname": "creditor_parent_account",
+   "fieldtype": "Link",
+   "options": "Account",
+   "label": "Kreditoren Parent Account",
+   "description": "Group account of this company (root type Liability) that holds the Suppliers' own accounts."
+  },
+  {
+   "fieldname": "column_break_creditors",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "70000",
+   "fieldname": "creditor_number_start",
+   "fieldtype": "Int",
+   "label": "Kreditoren Number From"
+  },
+  {
+   "default": "99999",
+   "fieldname": "creditor_number_end",
+   "fieldtype": "Int",
+   "label": "Kreditoren Number To"
+  }
+ ],
+ "grid_page_length": 50,
+ "links": [],
+ "modified": "2026-12-09 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DATEV",
+ "name": "DATEV Settings",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "quick_entry": 0,
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
