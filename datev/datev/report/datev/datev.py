@@ -42,6 +42,11 @@ ACCOUNT_MAP_COLUMNS = frozenset({"Konto", "Gegenkonto (ohne BU-Schlüssel)"})
 
 # Party-less two-row Journal Entries on these root types export as one transfer row
 TRANSFER_ROOT_TYPES = frozenset({"Asset", "Liability", "Equity"})
+# Party-less cash booking: Kasse/Bank against one Erlös/Aufwand account (GitLab #86)
+CASH_ACCOUNT_TYPES = frozenset({"Cash", "Bank"})
+PROFIT_AND_LOSS_ROOT_TYPES = frozenset({"Income", "Expense"})
+# Two-row Journal Entry of one party against a balance-sheet account (GitLab #87)
+PARTY_ACCOUNT_TYPES = frozenset({"Receivable", "Payable"})
 
 EXPORT_MODE_CONSULTANT = "consultant_booking"
 
@@ -1000,6 +1005,7 @@ def get_grouped_invoice_rows(voucher_type, voucher_no, voucher_rows, filters):
 
 	base_row = get_invoice_base_row(voucher_rows)
 	party_konto = get_invoice_party_konto(voucher_type, voucher_doc, base_row, filters)
+	tax_accounts = get_invoice_tax_accounts(voucher_doc)
 	grouped_rows = {}
 	group_tax_rates = {}
 
@@ -1017,7 +1023,7 @@ def get_grouped_invoice_rows(voucher_type, voucher_no, voucher_rows, filters):
 		tax_grouping_key = get_invoice_item_tax_grouping_key(item)
 		group_key = (item_konto, tax_grouping_key)
 		# The grouping key holds the item tax rate, so one group has one rate
-		group_tax_rates.setdefault(group_key, get_invoice_item_tax_rate_total(item))
+		group_tax_rates.setdefault(group_key, get_invoice_item_tax_rate_total(item, tax_accounts))
 
 		if group_key not in grouped_rows:
 			grouped_rows[group_key] = make_grouped_invoice_row(
@@ -1127,10 +1133,15 @@ def get_invoice_item_konto(voucher_type, item, company):
 	return ""
 
 
-def get_invoice_item_amount(item, filters=None):
+def get_invoice_tax_accounts(voucher_doc):
+	"""Tax accounts the invoice actually posts to (its Taxes and Charges table)."""
+	return {row.get("account_head") for row in voucher_doc.get("taxes") or [] if row.get("account_head")}
+
+
+def get_invoice_item_amount(item, filters=None, tax_accounts=None):
 	net_amount = get_invoice_item_net_amount(item)
 	if (filters or {}).get("invoice_amount_basis") == AMOUNT_BASIS_GROSS:
-		return to_gross_amount(net_amount, get_invoice_item_tax_rate_total(item))
+		return to_gross_amount(net_amount, get_invoice_item_tax_rate_total(item, tax_accounts))
 
 	return net_amount
 
@@ -1152,7 +1163,14 @@ def get_invoice_item_net_amount(item):
 	return Decimal(str(amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-def get_invoice_item_tax_rate_total(item):
+def get_invoice_item_tax_rate_total(item, tax_accounts=None):
+	"""
+	Sum of the item's tax rates, counting only accounts in tax_accounts if given.
+
+	An Item Tax Template may list the Vorsteuer and the Umsatzsteuer account at
+	the same rate when Sales and Purchase share it. Only the account the invoice
+	posts to applies, else gross would carry the tax twice (GitLab #85).
+	"""
 	item_tax_rate = item.get("item_tax_rate")
 	if isinstance(item_tax_rate, str):
 		try:
@@ -1164,7 +1182,9 @@ def get_invoice_item_tax_rate_total(item):
 		return Decimal("0")
 
 	total_rate = Decimal("0")
-	for rate in item_tax_rate.values():
+	for account, rate in item_tax_rate.items():
+		if tax_accounts is not None and account not in tax_accounts:
+			continue
 		# ERPNext v16 marks tax accounts an Item Tax Template does not apply to with "N/A".
 		if rate in (None, "", NOT_APPLICABLE_TAX):
 			continue
@@ -1531,6 +1551,12 @@ def get_grouped_journal_entry_rows(voucher_no, voucher_rows, filters):
 	if soll_row:
 		return get_grouped_journal_entry_transfer_rows(voucher_rows, soll_row, haben_row)
 
+	party_row, counter_row = get_journal_entry_party_pair_rows(voucher_doc)
+	if party_row:
+		return get_grouped_journal_entry_party_pair_rows(
+			voucher_rows, voucher_doc, party_row, counter_row, filters
+		)
+
 	party_row, grouped_row_inputs = get_qualifying_journal_entry_grouping(voucher_doc)
 	if not party_row or not grouped_row_inputs:
 		return voucher_rows
@@ -1606,29 +1632,131 @@ def get_grouped_journal_entry_transfer_rows(voucher_rows, soll_row, haben_row):
 	grouped_row["Soll/Haben-Kennzeichen"] = "S"
 	grouped_row["Konto"] = konto
 	grouped_row["Gegenkonto (ohne BU-Schlüssel)"] = gegenkonto
-	grouped_row["BU-Schlüssel"] = ""
+	grouped_row["BU-Schlüssel"] = get_journal_entry_transfer_bu_schluessel(soll_row, haben_row)
 	return [grouped_row]
+
+
+def get_journal_entry_party_pair_rows(voucher_doc):
+	"""
+	Return (party_row, counter_row) for a two-row Journal Entry of one party
+	against one balance-sheet account, else (None, None).
+
+	Covers opening entries (Debitor an 9008, 9009 an Kreditor) and payments booked
+	as Journal Entry (Kreditor or Employee an Bank). Without an Erlös/Aufwand row
+	the party grouping does not apply, and the raw GL rows would export against
+	9090, or against the header Personenkonto once a DATEV Mapping writes it into
+	Gegenkonto (Konto = Gegenkonto, GitLab #87).
+
+	Qualifies only when the JE has exactly two amount rows, each on one side;
+	one names a party on a Receivable/Payable account; the other has no party,
+	is no tax row and books an Asset/Liability/Equity account.
+	"""
+	account_rows = [row for row in (voucher_doc.get("accounts") or []) if has_journal_entry_amount(row)]
+	if len(account_rows) != 2:
+		return None, None
+
+	party_rows = [row for row in account_rows if has_journal_entry_party(row)]
+	if len(party_rows) != 1:
+		return None, None
+
+	party_row = party_rows[0]
+	counter_row = account_rows[1] if party_row is account_rows[0] else account_rows[0]
+
+	if get_journal_entry_account_type(party_row.get("account")) not in PARTY_ACCOUNT_TYPES:
+		return None, None
+	if get_journal_entry_account_root_type(counter_row.get("account")) not in TRANSFER_ROOT_TYPES:
+		return None, None
+	if is_journal_entry_tax_row(counter_row):
+		return None, None
+
+	for row in account_rows:
+		if (get_journal_entry_debit_amount(row) > 0) == (get_journal_entry_credit_amount(row) > 0):
+			return None, None
+
+	return party_row, counter_row
+
+
+def get_grouped_journal_entry_party_pair_rows(voucher_rows, voucher_doc, party_row, counter_row, filters):
+	"""
+	Collapse a party pair (see get_journal_entry_party_pair_rows) into one row.
+
+	Personenkonto on Konto, the other account on Gegenkonto, S/H from the party
+	row's side, no BU (a balance-sheet booking carries no tax). The row keeps its
+	accounts against DATEV Mapping (get_mapping_target_column).
+	"""
+	if len(voucher_rows) != 2:
+		return voucher_rows
+
+	base_row = get_journal_entry_base_row(voucher_rows, party_row)
+	party_no = get_party_account_number(
+		party_type=party_row.get("party_type"),
+		party=party_row.get("party"),
+		company=voucher_doc.company,
+		primary_account=party_row.get("account"),
+		base_row={},
+		filters={},
+	)
+	counter_no = get_journal_entry_export_account_number(counter_row)
+	if not party_no or not counter_no or party_no == counter_no:
+		# DATEV rejects Konto = Gegenkonto; such a booking stays visible as raw rows
+		return voucher_rows
+
+	party_debit = get_journal_entry_debit_amount(party_row)
+	amount = party_debit or get_journal_entry_credit_amount(party_row)
+
+	grouped_row = dict(base_row)
+	grouped_row["Umsatz (ohne Soll/Haben-Kz)"] = abs(
+		Decimal(str(amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+	)
+	grouped_row["Soll/Haben-Kennzeichen"] = "S" if party_debit > 0 else "H"
+	grouped_row["Konto"] = party_no
+	grouped_row["Gegenkonto (ohne BU-Schlüssel)"] = counter_no
+	grouped_row["BU-Schlüssel"] = ""
+	grouped_row["_datev_party_no"] = party_no
+	grouped_row["_datev_party_column"] = "Konto"
+	grouped_row["_datev_party_pair_row"] = 1
+	return [grouped_row]
+
+
+def get_journal_entry_transfer_bu_schluessel(soll_row, haben_row):
+	"""
+	BU of a party-less two-row Journal Entry.
+
+	A transfer between balance-sheet accounts (Bank an Kasse) carries no tax, so
+	no BU. A cash booking (Kasse/Bank against Erlös/Aufwand) takes the BU of its
+	Erlös/Aufwand row, like a grouped sales Journal Entry. On an Automatikkonto
+	clear_automatic_account_bu_schluessel removes it again (GitLab #86).
+	"""
+	for row in (soll_row, haben_row):
+		if get_journal_entry_account_root_type(row.get("account")) in PROFIT_AND_LOSS_ROOT_TYPES:
+			return get_business_row_bu_schluessel(row)
+
+	return ""
 
 
 def get_journal_entry_transfer_rows(voucher_doc):
 	"""
-	Return (soll_row, haben_row) for a party-less two-row balance-sheet transfer.
+	Return (soll_row, haben_row) for a party-less two-row Journal Entry.
 
 	Qualifies only when the JE has exactly two amount rows, neither row has a
-	party or is a tax row, and both accounts are Asset/Liability/Equity. Any
-	other shape returns (None, None) and keeps the raw GL rows (9090).
+	party or is a tax row, and the accounts are either
+	- both Asset/Liability/Equity (Bank an Kasse), or
+	- one Kasse/Bank account (account type Cash/Bank) and one Income/Expense
+	  account, e.g. a Kassenbericht 1000 Kasse an 8400 Erlöse (GitLab #86).
+	Any other shape returns (None, None) and keeps the raw GL rows (9090).
 	"""
 	account_rows = [row for row in (voucher_doc.get("accounts") or []) if has_journal_entry_amount(row)]
 	if len(account_rows) != 2:
 		return None, None
 
 	for row in account_rows:
-		if row.get("party_type") or row.get("party"):
+		if has_journal_entry_party(row):
 			return None, None
 		if is_journal_entry_tax_row(row):
 			return None, None
-		if get_journal_entry_account_root_type(row.get("account")) not in TRANSFER_ROOT_TYPES:
-			return None, None
+
+	if not is_journal_entry_transfer_pair(account_rows) and not is_journal_entry_cash_pair(account_rows):
+		return None, None
 
 	soll_rows = [
 		row
@@ -1643,7 +1771,42 @@ def get_journal_entry_transfer_rows(voucher_doc):
 	if len(soll_rows) != 1 or len(haben_rows) != 1:
 		return None, None
 
+	soll_number = get_journal_entry_export_account_number(soll_rows[0])
+	if soll_number and soll_number == get_journal_entry_export_account_number(haben_rows[0]):
+		# DATEV rejects Konto = Gegenkonto; a booking on one account against itself
+		# is most likely an error and stays visible as raw rows. Checked here so the
+		# header fields stay empty too and Mapping cannot write it back (GitLab #86)
+		return None, None
+
 	return soll_rows[0], haben_rows[0]
+
+
+def is_journal_entry_transfer_pair(account_rows):
+	"""Both accounts are balance-sheet accounts (Bank an Kasse)."""
+	return all(
+		get_journal_entry_account_root_type(row.get("account")) in TRANSFER_ROOT_TYPES for row in account_rows
+	)
+
+
+def is_journal_entry_cash_pair(account_rows):
+	"""One Kasse/Bank account against one Erlös/Aufwand account."""
+	first, second = account_rows
+	return any(
+		get_journal_entry_account_type(cash.get("account")) in CASH_ACCOUNT_TYPES
+		and get_journal_entry_account_root_type(other.get("account")) in PROFIT_AND_LOSS_ROOT_TYPES
+		for cash, other in ((first, second), (second, first))
+	)
+
+
+def has_journal_entry_party(row):
+	"""
+	True when the row names a party.
+
+	A Party Type without a Party (left over in the form, e.g. "Customer" on a
+	Geldtransit row) is no party: ERPNext books no party ledger for it, and the
+	row exports like one without Party Type (GitLab #86).
+	"""
+	return bool(row.get("party"))
 
 
 def get_journal_entry_account_root_type(account_name):
@@ -2468,6 +2631,11 @@ def get_mapping_target_column(row, map_to_column):
 		return None
 
 	if row.get("_datev_invoice_row") and map_to_column in ACCOUNT_MAP_COLUMNS:
+		return None
+
+	if row.get("_datev_party_pair_row") and map_to_column in ACCOUNT_MAP_COLUMNS:
+		# A Mapping writing the header Personenkonto into Gegenkonto would leave
+		# Konto = Gegenkonto (GitLab #87)
 		return None
 
 	if row.get("_datev_settlement_row") and map_to_column in (

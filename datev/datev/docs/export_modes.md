@@ -33,6 +33,8 @@ For **Payment Entry** and **Journal Entry**, Mapping owns **Konto / Gegenkonto /
 | JE sales | Erlöskonto | Debitor | H |
 | JE purchase | Aufwand | Kreditor | S |
 | JE transfer (no party) | Soll-Konto | Haben-Konto | S |
+| JE cash booking (no party): Kasse/Bank against Erlös/Aufwand | Soll-Konto | Haben-Konto | S |
+| JE party pair: one party against one balance-sheet account (opening entry, payment) | Personenkonto | balance-sheet account | party row's side |
 
 S/H always refers to Konto (DATEV field #2). Invoices put the Personenkonto on Konto and the Erlös/Aufwand account (with its BU) on Gegenkonto, as DATEV and the customer's earlier export do (GitLab #68, #97). Journal Entries keep Erlös/Aufwand on Konto; both layouts book the same. If a DATEV Mapping moves the Personenkonto of a grouped row to the other column, S/H flips with it.
 
@@ -74,13 +76,13 @@ Default (and only) production mode.
 - Groups Sales/Purchase Invoice lines by Erlös/Aufwand account + tax/BU key; the Debitor/Kreditor goes on Konto
 - Adds settlement rows for **Is Paid** payments and write-offs on Purchase Invoice (BU = Settings pay BU for the payment, blank for write-off)
 - Groups Payment Entry whose party rows (one per allocated invoice / credit note, plus unallocated) net exactly to one bank row, see [Payment Lines](#payment-lines)
-- Groups qualifying Journal Entry patterns, including party-less two-row transfers between balance-sheet accounts (Bank an Kasse)
+- Groups qualifying Journal Entry patterns, including party-less two-row transfers between balance-sheet accounts (Bank an Kasse) and party-less cash bookings of Kasse/Bank against one Erlös/Aufwand account (GitLab #86), and two-row entries of one party against one balance-sheet account such as opening entries against 9008/9009 (GitLab #87)
 - **Konto / Gegenkonto** for PE/JE from DATEV Mapping; SI/PI from grouping (+ metadata Mapping)
 - Temporary against account (**9090**) is **not** used on successfully grouped rows
 
 ### Fallthrough (raw GL + 9090)
 
-Accepted for v1 when a voucher cannot be grouped (e.g. PE with deductions or exchange differences, so more than one non-party GL row, a party-less JE with more than two rows, a tax row, or an Income/Expense account). Those rows keep temporary Gegenkonto and usually blank BU — document for Steuerberater review; export is not blocked. The Journal Entry form shows an orange DATEV headline for party-less entries that will fall through. An empty mapped header field never overwrites Konto or Gegenkonto, so fallthrough rows keep 9090.
+Accepted for v1 when a voucher cannot be grouped (e.g. PE with deductions or exchange differences, so more than one non-party GL row, a party-less JE with more than two rows, a tax row, or an Income/Expense account that is not booked against a Kasse/Bank account). Those rows keep temporary Gegenkonto and usually blank BU — document for Steuerberater review; export is not blocked. The Journal Entry form shows an orange DATEV headline for party-less entries that will fall through. An empty mapped header field never overwrites Konto or Gegenkonto, so fallthrough rows keep 9090.
 
 - A row with a Customer or Supplier books on the **Personenkonto** (Debtor/Creditor Number, else the party's own account number), never on the Debitoren/Kreditoren Sammelkonto: DATEV refuses postings there (GitLab #72).
 - Raw **Payment Entry** rows keep their own Konto, Umsatz, BU and the 9090 Gegenkonto; the Payment Entry Mapping only applies to grouped lines (GitLab #74). Example: Receive 118,00 against 118,99 with a 0,99 bank charge exports Debitor H 118,99, Bank S 118,00 and 6855 S 0,99, each against 9090.
