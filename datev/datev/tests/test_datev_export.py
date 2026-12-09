@@ -10,6 +10,7 @@ from datev.datev.report.datev.datev import (
 	create_datev_export,
 	get_datev_connection_counts,
 	get_existing_datev_export,
+	get_overlapping_datev_exports,
 	get_recent_datev_exports,
 )
 
@@ -184,3 +185,75 @@ class TestDATEVExportAccess(TestCase):
 				get_recent_datev_exports("Other Company")
 
 		get_all.assert_not_called()
+
+
+class TestOverlapWithCancelledVouchers(TestCase):
+	"""Include Cancelled Vouchers asks before a period overlaps an earlier export (GitLab #76)."""
+
+	def create(self, include_cancelled, overlapping, force=0):
+		with (
+			patch("datev.datev.report.datev.datev.frappe.only_for"),
+			patch("datev.datev.report.datev.datev.assert_datev_settings_complete"),
+			patch(
+				"datev.datev.report.datev.datev.include_cancelled_vouchers", return_value=include_cancelled
+			),
+			patch("datev.datev.report.datev.datev.get_overlapping_datev_exports", return_value=overlapping),
+			patch("datev.datev.report.datev.datev.get_existing_datev_export", return_value=None),
+			patch("datev.datev.report.datev.datev.get_datev_export_filter_values", side_effect=StopIteration),
+		):
+			try:
+				return create_datev_export(
+					company="My Company", from_date="2026-02-01", to_date="2026-02-28", force=force
+				)
+			except StopIteration:
+				return "export started"
+
+	def test_overlap_is_returned_when_setting_is_on(self):
+		earlier = [{"name": "DATEV-EXP-1", "from_date": "2026-01-01", "to_date": "2026-02-15"}]
+		result = self.create(include_cancelled=1, overlapping=earlier)
+		self.assertTrue(result["overlap"])
+		self.assertEqual(result["overlapping"], earlier)
+
+	def test_no_question_without_the_setting(self):
+		earlier = [{"name": "DATEV-EXP-1", "from_date": "2026-01-01", "to_date": "2026-02-15"}]
+		self.assertEqual(self.create(include_cancelled=0, overlapping=earlier), "export started")
+
+	def test_force_skips_the_question(self):
+		earlier = [{"name": "DATEV-EXP-1", "from_date": "2026-01-01", "to_date": "2026-02-15"}]
+		self.assertEqual(self.create(include_cancelled=1, overlapping=earlier, force=1), "export started")
+
+
+class TestOverlappingExportLookup(TestCase):
+	"""Which earlier exports share a day with the period."""
+
+	def setUp(self):
+		self.company = frappe.db.get_value("Company", {}, "name")
+		self.names = []
+		for from_date, to_date, status in (
+			("2026-01-01", "2026-01-31", "Generated"),
+			("2026-02-01", "2026-02-28", "Generated"),
+			("2026-01-15", "2026-02-15", "Failed"),
+			("2026-03-01", "2026-03-31", "Generated"),
+		):
+			doc = frappe.get_doc(
+				{
+					"doctype": "DATEV Export",
+					"company": self.company,
+					"from_date": from_date,
+					"to_date": to_date,
+					"status": status,
+				}
+			).insert(ignore_permissions=True)
+			self.names.append(doc.name)
+
+	def tearDown(self):
+		for name in self.names:
+			frappe.delete_doc("DATEV Export", name, force=True, ignore_permissions=True)
+
+	def test_finds_generated_exports_sharing_a_day(self):
+		found = [
+			row.name
+			for row in get_overlapping_datev_exports(self.company, "2026-01-31", "2026-02-01")
+			if row.name in self.names
+		]
+		self.assertEqual(found, self.names[:2])

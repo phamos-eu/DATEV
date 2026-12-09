@@ -242,6 +242,31 @@ datev.DatevPage = class DatevPage {
 			freeze_message: __("Creating DATEV Export..."),
 			callback: (response) => {
 				const message = response.message || {};
+				if (message.overlap) {
+					// Include Cancelled Vouchers: Storno rows keep the original date (GitLab #76)
+					const periods = (message.overlapping || [])
+						.map(
+							(row) =>
+								`<li>${frappe.utils.escape_html(
+									row.name
+								)}: ${frappe.datetime.str_to_user(
+									row.from_date
+								)} – ${frappe.datetime.str_to_user(row.to_date)}</li>`
+						)
+						.join("");
+					frappe.confirm(
+						__(
+							"Include Cancelled Vouchers is on, and this period overlaps exports that already exist:"
+						) +
+							`<ul>${periods}</ul>` +
+							__(
+								"Storno rows carry the date of the original voucher. Vouchers of these periods that DATEV already has are exported again, and a cancellation that happened after the earlier export is only in this file if its original date lies in this period. Agree with the Steuerberater before you hand this file over. Create the export anyway?"
+							),
+						() => this.create_export(true)
+					);
+					return;
+				}
+
 				if (message.duplicate) {
 					const existing = message.existing || {};
 					frappe.confirm(

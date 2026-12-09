@@ -65,6 +65,8 @@ How the export builds it:
 
 Agree the Storno mark with the Steuerberater before the first run.
 
+The Storno keeps the original posting date, so it lands in the period of the original voucher. An invoice of January cancelled in February is not in the February export, and exporting January again repeats everything DATEV already has. With the setting on, the DATEV page therefore asks before it creates an export whose period shares a day with an earlier generated export, and lists those exports (GitLab #76). Without the setting the usual question for the exact same period stays.
+
 ## Consultant Booking
 
 Default (and only) production mode.
