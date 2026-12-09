@@ -54,6 +54,19 @@ The layout is meant to survive ERPNext updates: each tab is anchored on a field 
 
 The field name `debtor_creditor_number` on Party Account has no `custom_` prefix for historical reasons; keep it, the export and existing sites rely on it.
 
+### Existing records
+
+The DATEV fields are filled when a record is saved. Records submitted before the app was installed (or before an account was renumbered) have them empty or out of date. **DATEV Settings → Fill DATEV Fields** fills them on submitted and cancelled Sales Invoices, Purchase Invoices, Payment Entries and Journal Entries of that company, from the same sources as a save:
+
+- First a preview per document type (records, field values, examples), then the run, both as background jobs.
+- Optional: only records from a posting date on, and *Refresh fields that already have a value* after a renumbering.
+- Never changes amounts, taxes, GL Entries, the automatic tax lines of Journal Entries or the modified date, and never blanks a value. A BU-Schlüssel typed on a Journal Entry row is kept.
+- Two Journal Entry values have no source, so the preview shows them as tables to fill in:
+  - **BU-Schlüssel per account combination**: income and expense rows with neither a BU-Schlüssel nor an Item Tax Template, grouped by their account and the tax accounts of their entry. The value entered is written to all of these rows; an empty value leaves them without one. The first preview suggests a BU-Schlüssel where the Item Tax Templates of those tax accounts agree on one.
+  - **Account No per party**: Customers and Suppliers without a Debitor/Kreditor number. Their Journal Entries get the party account's number in the header, as on save, unless a number is entered here.
+  - Run *Preview Again* after typing, so the counts include the typed values. The tables live in the dialog only; closing it discards them.
+- Accounts Manager and System Manager only.
+
 ## Permissions
 
 Exports can be created by **Accounts User** and **Accounts Manager**, and only for companies the user is allowed to read (User Permissions on Company are respected). DATEV Settings and DATEV Mapping can be changed by Accounts Manager and System Manager.
