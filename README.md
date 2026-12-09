@@ -14,6 +14,10 @@ Requires Frappe and ERPNext **v16** (branch `develop`). The v15 version lives on
 - **Cancelled vouchers** export with a Storno row. Accounts marked as **DATEV Automatikkonto** get no BU-Schlüssel.
 - **Tax Category Type** (Sales / Purchase) limits which Tax Categories the sales and purchase forms offer.
 
+## Chart of accounts SKR42
+
+For non-profits (Vereine, Stiftungen, gGmbH) the app adds the DATEV **SKR42** chart to the setup wizard and the Company form, next to ERPNext's SKR03 and SKR04. Pick **SKR42 mit Kontonummern** when creating the company. Structure, account types and what to check afterwards: [skr42_chart_of_accounts.md](datev/datev/docs/skr42_chart_of_accounts.md).
+
 ## Installation
 
 ```bash
