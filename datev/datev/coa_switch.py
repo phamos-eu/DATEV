@@ -46,7 +46,7 @@ SWITCH_MAX_WRITES = 20_000_000
 EDITABLE_STATUSES = ("Draft", "Failed")
 OPEN_STATUSES = ("Draft", "Queued", "Running", "Failed")
 
-ACTION_MAP = "Map"
+ACTION_MAP = "Map to Target"
 ACTION_KEEP = "Keep"
 ACTION_REMOVE = "Remove"
 
@@ -257,9 +257,11 @@ def name_similarity(a, b):
 class Proposer:
 	"""Proposes a target account per source account; see `propose`."""
 
-	def __init__(self, targets, shipped=None):
+	def __init__(self, targets, shipped=None, source_numbers=None):
 		self.targets = targets
 		self.shipped = shipped or {}
+		# numbers of the source chart template; only used together with a shipped mapping
+		self.source_numbers = set(source_numbers or ())
 		self.by_root_type = {}
 		self.by_name = {}
 		for target in targets.values():
@@ -283,6 +285,11 @@ class Proposer:
 		target = self.targets.get(self.shipped.get(number, ""))
 		if target and target["root_type"] == account.root_type:
 			return ACTION_MAP, target["number"], PROPOSAL_SHIPPED
+		if self.shipped and number in self.source_numbers:
+			# The shipped mapping was reviewed for this pair of charts; an account of the source chart
+			# it leaves out is left out on purpose (for example a tax account whose number means
+			# something else in the target chart). No guessing by number or name then.
+			return ("", "", "") if account.gl_entries else (ACTION_REMOVE, "", PROPOSAL_UNUSED)
 
 		target = self.targets.get(number)
 		if (
@@ -318,7 +325,9 @@ def build_rows(doc):
 	accounts that no longer exist are dropped.
 	"""
 	targets = get_target_accounts(doc.target_chart)
-	proposer = Proposer(targets, load_shipped_mapping(doc.source_chart, doc.target_chart))
+	shipped = load_shipped_mapping(doc.source_chart, doc.target_chart)
+	source_numbers = get_target_accounts(doc.source_chart).keys() if shipped else ()
+	proposer = Proposer(targets, shipped, source_numbers)
 	existing = {row.account: row for row in doc.get("accounts", [])}
 
 	rows = []
@@ -1259,3 +1268,110 @@ def _check_balances(company, plan, before, log):
 			+ "<br>".join(differences[:20])
 		)
 	log(_("Balances checked: {0} accounts, all as expected.").format(len(plan["totals"]["by_account"])))
+
+
+# ---------------------------------------------------------------------------
+# After the switch, GitLab #91
+# ---------------------------------------------------------------------------
+
+# Company default account fields and the account type ERPNext uses to fill them on a new company
+# (`Company.set_default_accounts`); fields without a type are only checked, not suggested.
+DEFAULT_ACCOUNT_TYPES = {
+	"default_receivable_account": "Receivable",
+	"default_payable_account": "Payable",
+	"default_cash_account": "Cash",
+	"default_bank_account": "Bank",
+	"default_income_account": "Income Account",
+	"default_expense_account": "Cost of Goods Sold",
+	"round_off_account": "Round Off",
+	"accumulated_depreciation_account": "Accumulated Depreciation",
+	"depreciation_expense_account": "Depreciation",
+	"capital_work_in_progress_account": "Capital Work in Progress",
+	"stock_received_but_not_billed": "Stock Received But Not Billed",
+	"default_inventory_account": "Stock",
+	"stock_adjustment_account": "Stock Adjustment",
+}
+
+
+@frappe.whitelist()
+def get_default_accounts_check(name):
+	"""Check the Company's default accounts after a completed switch.
+
+	Renaming and merging carried every default along, so nothing points to a missing account. What
+	can be left is a default on an account that was kept as it is (not part of the new chart), or an
+	empty default. For those, the account of the new chart with the matching account type is
+	suggested, the way ERPNext fills defaults on a new company.
+	"""
+	from erpnext.accounts.doctype.account.account import get_company_default_account_fields
+
+	doc = _get_switch(name, "read")
+	company = frappe.get_doc("Company", doc.company)
+	targets = get_target_accounts(doc.target_chart)
+	in_new_chart = set(
+		frappe.get_all(
+			"Account",
+			filters={"company": doc.company, "is_group": 0, "account_number": ["in", list(targets)]},
+			pluck="name",
+		)
+	)
+	rows = []
+	for fieldname, label in get_company_default_account_fields().items():
+		current = company.get(fieldname)
+		expected_type = DEFAULT_ACCOUNT_TYPES.get(fieldname)
+		if (
+			current
+			and current in in_new_chart
+			and expected_type
+			and frappe.db.get_value("Account", current, "account_type") != expected_type
+		):
+			# for example ERPNext's SKR04 template makes 3250 the default receivable account
+			status = "wrong_type"
+		elif current and current in in_new_chart:
+			status = "ok"
+		elif current and frappe.db.exists("Account", current):
+			status = "kept"
+		elif current:
+			status = "missing"
+		else:
+			status = "empty"
+		suggestion = None
+		if status != "ok" and DEFAULT_ACCOUNT_TYPES.get(fieldname):
+			suggestion = frappe.db.get_value(
+				"Account",
+				{
+					"company": doc.company,
+					"is_group": 0,
+					"account_type": DEFAULT_ACCOUNT_TYPES[fieldname],
+					"name": ["in", list(in_new_chart) or [""]],
+				},
+				"name",
+				order_by="account_number",
+			)
+		rows.append(
+			{
+				"fieldname": fieldname,
+				"label": _(label),
+				"current": current,
+				"status": status,
+				"suggestion": suggestion,
+			}
+		)
+	return rows
+
+
+@frappe.whitelist()
+def apply_default_suggestions(name, fieldnames):
+	"""Set the suggested default accounts for the given Company fields."""
+	doc = _get_switch(name)
+	frappe.get_doc("Company", doc.company).check_permission("write")
+	fieldnames = set(frappe.parse_json(fieldnames) or [])
+	changed = {
+		row["fieldname"]: row["suggestion"]
+		for row in get_default_accounts_check(name)
+		if row["fieldname"] in fieldnames and row["suggestion"]
+	}
+	if changed:
+		company = frappe.get_doc("Company", doc.company)
+		company.update(changed)
+		company.save()
+	return len(changed)

@@ -322,7 +322,7 @@ ACCOUNT_TYPES = {
 	"9008": "Temporary",
 	"9009": "Temporary",
 }
-TAX_RATES = {"1401": 7.0, "1406": 19.0, "3801": 7.0, "3806": 19.0}
+TAX_RATES = {"1401": 7.0, "1406": 19.0, "1426": 19.0, "3801": 7.0, "3806": 19.0, "3856": 19.0}
 GROUP_TYPES = {
 	"A - Anlagevermögen": "Fixed Asset",
 	"Forderungen aus Lieferungen und Leistungen": "Receivable",
@@ -345,6 +345,13 @@ RENAMES = {  # same name twice in one Bilanzposten: say which building the accou
 	"0395": "Hof- und Wegebefestigungen (auf fremden Grundstücken)",
 }
 DELETED_NEXT_YEAR = {"11", "12"}
+# Names the PDF parser gets wrong; applied before "- Restlaufzeit ..." rows take over the name of
+# the account above them (GitLab #91). In the PDF the first line of 3420's name sits above its
+# number, so the parser gave it to 3403.
+NAME_FIXES = {
+	"3403": "- Restlaufzeit größer 5 Jahre",
+	"3420": "Verbindlichkeiten aus Lieferungen und Leistungen gegenüber verbundenen Unternehmen",
+}
 OVERRIDES = {  # names that stay too long after the generic abbreviations, shortened by hand in the SKR04 style
 	"0100": "Entgeltlich erworbene Konzessionen, gewerbl. Schutzrechte u. ähnl. Rechte u. Werte sowie Lizenzen an solchen",
 	"4335": "Erlöse aus Lief. von Mobilfunkgeräten etc., f. die der Leistungsempf. die USt nach § 13b UStG schuldet",
@@ -418,6 +425,8 @@ def prepare(rows, log):
 		if k == "9" and n not in VORTRAGSKONTEN:
 			continue  # statistical accounts
 		name = fix_text(r["name"])
+		if n in NAME_FIXES:
+			name = NAME_FIXES[n]
 		if name.startswith("- "):
 			name = (
 				f"{main_name} {name}"  # "- Restlaufzeit bis 1 Jahr" belongs to the account listed before it

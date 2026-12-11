@@ -18,6 +18,10 @@ Requires Frappe and ERPNext **v16** (branch `develop`). The v15 version lives on
 
 For non-profits (Vereine, Stiftungen, gGmbH) the app adds the DATEV **SKR42** chart to the setup wizard and the Company form, next to ERPNext's SKR03 and SKR04. Pick **SKR42 mit Kontonummern** when creating the company. Structure, account types and what to check afterwards: [skr42_chart_of_accounts.md](datev/datev/docs/skr42_chart_of_accounts.md).
 
+## Switching the chart of accounts
+
+A company that already has transactions can switch its chart of accounts, for example from SKR04 to SKR42: DATEV Settings → **Switch Chart of Accounts**. Decide per account (map, keep, remove), check the dry run, run it after a backup. See [chart_of_accounts_switch.md](datev/datev/docs/chart_of_accounts_switch.md).
+
 ## Installation
 
 ```bash

@@ -130,7 +130,9 @@ class TestMappingOverview(CoASwitchCase):
 	def test_proposals(self):
 		doc = make_switch()
 		same = self.row(doc, "4400")
-		self.assertEqual((same.action, same.proposal, same.confirmed), ("Map", "Same number", 0))
+		self.assertEqual(
+			(same.action, same.proposal, same.confirmed), ("Map to Target", "Shipped mapping", 0)
+		)
 		self.assertEqual(same.target_account, "4400 - Erlöse 19 % USt")
 		self.assertEqual(same.target_number, "4400")
 
@@ -170,7 +172,9 @@ class TestMappingOverview(CoASwitchCase):
 	def test_reload_keeps_decisions(self):
 		doc = make_switch()
 		row = self.row(doc, ODD_ACCOUNT[0])
-		row.update({"action": "Map", "target_account": "4200", "confirmed": 1, "proposal": "Manual"})
+		row.update(
+			{"action": "Map to Target", "target_account": "4200", "confirmed": 1, "proposal": "Manual"}
+		)
 		doc.save()
 		coa_switch.reload_accounts(doc.name)
 		doc.reload()
@@ -205,7 +209,7 @@ class TestRowChecks(CoASwitchCase):
 	def test_account_type_change_is_a_warning(self):
 		doc = make_switch()
 		row = self.row(doc, ODD_ACCOUNT[0])
-		row.update({"action": "Map", "target_account": "4200"})
+		row.update({"action": "Map to Target", "target_account": "4200"})
 		doc.save()
 		self.assertEqual(self.row(doc, ODD_ACCOUNT[0]).target_account_type, "Income Account")
 		self.assertIn("Income Account", self.row(doc, ODD_ACCOUNT[0]).warning)
@@ -213,7 +217,7 @@ class TestRowChecks(CoASwitchCase):
 	def test_protected_type_is_kept(self):
 		doc = make_switch()
 		receivable = next(r for r in doc.accounts if r.account_type == "Receivable")
-		receivable.update({"action": "Map", "target_account": "1300", "gl_entries": 3})
+		receivable.update({"action": "Map to Target", "target_account": "1300", "gl_entries": 3})
 		coa_switch.validate_rows(doc)
 		self.assertIn("Receivable", receivable.warning)
 
@@ -252,7 +256,7 @@ class TestExcel(CoASwitchCase):
 		for values in rows[1:]:
 			values = list(values)
 			if values[header.index("Number")] == ODD_ACCOUNT[0]:
-				values[header.index("Action")] = "Map"
+				values[header.index("Action")] = "Map to Target"
 				values[header.index("Target Account")] = "4200"
 				values[header.index("Confirmed")] = 1
 			sheet.append(values)
@@ -289,7 +293,9 @@ class TestDryRun(CoASwitchCase):
 		doc = make_switch()
 		coa_switch.accept_proposals(doc.name)
 		doc.reload()
-		self.row(doc, ODD_ACCOUNT[0]).update({"action": "Map", "target_account": "4200", "confirmed": 1})
+		self.row(doc, ODD_ACCOUNT[0]).update(
+			{"action": "Map to Target", "target_account": "4200", "confirmed": 1}
+		)
 		doc.save()
 		# unused accounts still referenced elsewhere (Company defaults, templates) cannot be removed
 		for blocker in coa_switch.build_plan(doc)["blockers"]:
@@ -369,7 +375,9 @@ class TestDryRun(CoASwitchCase):
 
 	def test_receivable_kept_type_in_plan(self):
 		doc = self.ready_switch()
-		receivable = next(r for r in doc.accounts if r.account_type == "Receivable" and r.action == "Map")
+		receivable = next(
+			r for r in doc.accounts if r.account_type == "Receivable" and r.action == "Map to Target"
+		)
 		receivable.gl_entries = 2
 		plan = coa_switch.build_plan(doc)
 		item = next(i for i in plan["renumber"] if i["account"] == receivable.account)
@@ -443,9 +451,9 @@ class StdCompanyCase(TestCase):
 		).insert()
 		by_name = {row.account_name: row for row in doc.accounts}
 		# Sales and Service both become 4400 (merged), Cash becomes 1600
-		by_name["Sales"].update({"action": "Map", "target_account": "4400", "confirmed": 1})
-		by_name["Service"].update({"action": "Map", "target_account": "4400", "confirmed": 1})
-		by_name["Cash"].update({"action": "Map", "target_account": "1600", "confirmed": 1})
+		by_name["Sales"].update({"action": "Map to Target", "target_account": "4400", "confirmed": 1})
+		by_name["Service"].update({"action": "Map to Target", "target_account": "4400", "confirmed": 1})
+		by_name["Cash"].update({"action": "Map to Target", "target_account": "1600", "confirmed": 1})
 		doc.save()
 		# unused accounts still referenced (Company defaults, templates) stay as they are
 		for blocker in coa_switch.build_plan(doc)["blockers"]:
@@ -562,3 +570,113 @@ class TestRun(StdCompanyCase):
 		doc.save()
 		with self.assertRaises(frappe.ValidationError):
 			coa_switch.run_switch(doc.name, backup_confirmed=1)
+
+
+class TestShippedMapping(TestCase):
+	"""SKR04 -> SKR42 mapping shipped with the app (#91)."""
+
+	def test_mapping_fits_both_charts(self):
+		import json
+		import os
+
+		from frappe.utils import get_bench_path
+
+		mapping = coa_switch.load_shipped_mapping(SKR04, SKR42)
+		self.assertGreater(len(mapping), 700)
+		skr42 = coa_switch.get_target_accounts(SKR42)
+		path = os.path.join(
+			get_bench_path(),
+			"apps/erpnext/erpnext/accounts/doctype/account/chart_of_accounts/verified/de_kontenplan_SKR04.json",
+		)
+		skr04 = {}
+
+		def walk(node, root_type):
+			for child in node.values():
+				if isinstance(child, dict):
+					rt = child.get("root_type") or root_type
+					if child.get("account_number"):
+						skr04[str(child["account_number"])] = rt
+					walk(child, rt)
+
+		walk(json.load(open(path, encoding="utf-8"))["tree"], None)
+		for source, target in mapping.items():
+			with self.subTest(source=source):
+				self.assertIn(source, skr04)
+				self.assertIn(target, skr42)
+				self.assertEqual(skr04[source], skr42[target]["root_type"])
+
+	def test_tax_accounts_keep_their_rate_and_side(self):
+		mapping = coa_switch.load_shipped_mapping(SKR04, SKR42)
+		skr42 = coa_switch.get_target_accounts(SKR42)
+		self.assertEqual(skr42[mapping["1406"]]["name"], "Abziehbare Vorsteuer 19 %")
+		self.assertEqual(skr42[mapping["3806"]]["name"], "Umsatzsteuer 19 %")
+		# SKR04 6150 (Altersversorgung) must not land on SKR42 6150 (Versorgungskassen) by number alone
+		self.assertNotEqual(mapping.get("6150"), "6150")
+
+	def test_review_decisions(self):
+		"""DATEV review of 2026-12-11 (#91): corrected pairs, dropped pairs, never many-to-one."""
+		mapping = coa_switch.load_shipped_mapping(SKR04, SKR42)
+		self.assertEqual(mapping["3810"], "3820")  # Umsatzsteuer nicht fällig
+		self.assertEqual(mapping["3820"], "3840")  # Umsatzsteuer-Vorauszahlungen
+		self.assertEqual(mapping["1248"], "1246")  # Einzel-, not Pauschalwertberichtigung
+		for dropped in ("3850", "1420", "3030", "4837", "4928", "4136"):
+			self.assertNotIn(dropped, mapping)
+		targets = list(mapping.values())
+		self.assertEqual(len(targets), len(set(targets)))
+
+	def test_shipped_mapping_is_the_only_source_for_source_chart_accounts(self):
+		targets = coa_switch.get_target_accounts(SKR42)
+		proposer = coa_switch.Proposer(
+			targets,
+			coa_switch.load_shipped_mapping(SKR04, SKR42),
+			coa_switch.get_target_accounts(SKR04).keys(),
+		)
+		# 4837 (betriebsfremd) was dropped: no guess by number or name, a person decides
+		used = frappe._dict(
+			account_number="4837",
+			account_name="Sonstige Erträge betriebsfremd und regelmäßig",
+			root_type="Income",
+			gl_entries=3,
+		)
+		self.assertEqual(proposer.propose(used), ("", "", ""))
+		# an account the user added (not in SKR04) still gets the generic proposals
+		own = frappe._dict(
+			account_number="", account_name="Erlöse 19 % USt", root_type="Income", gl_entries=3
+		)
+		self.assertEqual(proposer.propose(own)[2], "Similar name")
+
+	def test_no_mapping_for_other_pairs(self):
+		self.assertEqual(coa_switch.load_shipped_mapping("SKR03 mit Kontonummern", SKR42), {})
+
+
+class TestAfterSteps(StdCompanyCase):
+	"""Default accounts after the switch (#91)."""
+
+	def test_defaults_on_kept_accounts_get_a_suggestion(self):
+		doc = self.ready_switch()
+		coa_switch.execute_switch(doc)
+		rows = {row["fieldname"]: row for row in coa_switch.get_default_accounts_check(doc.name)}
+		receivable = rows["default_receivable_account"]
+		self.assertEqual(receivable["status"], "kept")  # "Debtors" was kept as it is
+		self.assertEqual(
+			receivable["suggestion"], f"1200 - Forderungen aus Lieferungen und Leistungen - {STD_ABBR}"
+		)
+		self.assertEqual(rows["default_cash_account"]["status"], "ok")  # Cash became 1600 - Kasse
+
+		# a default on an account of the new chart with the wrong type gets a suggestion too
+		frappe.db.set_value("Company", STD_COMPANY, "default_bank_account", f"1600 - Kasse - {STD_ABBR}")
+		bank = next(
+			r
+			for r in coa_switch.get_default_accounts_check(doc.name)
+			if r["fieldname"] == "default_bank_account"
+		)
+		self.assertEqual(bank["status"], "wrong_type")
+		self.assertEqual(bank["suggestion"], f"1800 - Bank - {STD_ABBR}")
+
+		self.assertGreaterEqual(
+			coa_switch.apply_default_suggestions(doc.name, '["default_receivable_account"]'), 1
+		)
+		self.assertEqual(
+			frappe.db.get_value("Company", STD_COMPANY, "default_receivable_account"),
+			f"1200 - Forderungen aus Lieferungen und Leistungen - {STD_ABBR}",
+		)

@@ -1804,3 +1804,507 @@ msgstr ""
 msgid "{0}: {1} must be a Data field on both Customer and Supplier."
 msgstr "{0}: {1} muss bei Kunde und Lieferant ein Datenfeld sein."
 
+
+#: datev/datev/coa_switch.py
+msgid "Chart of accounts template {0} not found."
+msgstr "Kontenrahmen-Vorlage {0} nicht gefunden."
+
+#: datev/datev/coa_switch.py
+msgid "Row {0}: {1} is not an account of {2}."
+msgstr "Zeile {0}: {1} ist kein Konto von {2}."
+
+#: datev/datev/coa_switch.py
+msgid "(empty)"
+msgstr "(leer)"
+
+#: datev/datev/coa_switch.py
+msgid "Row {0}: {1} is {2}, the target {3} is {4}. Only accounts of the same root type can be merged."
+msgstr "Zeile {0}: {1} ist {2}, das Zielkonto {3} ist {4}. Nur Konten derselben Kontenart können zusammengeführt werden."
+
+#: datev/datev/coa_switch.py
+msgid "Keeps account type {0}: ERPNext does not change it on accounts with ledger entries."
+msgstr "Behält den Kontotyp {0}: ERPNext ändert ihn bei Konten mit Buchungen nicht."
+
+#: datev/datev/coa_switch.py
+msgid "Account type changes from {0} to {1}."
+msgstr "Der Kontotyp ändert sich von {0} zu {1}."
+
+#: datev/datev/coa_switch.py
+msgid "Row {0}: {1} has ledger entries and cannot be removed."
+msgstr "Zeile {0}: {1} hat Buchungen und kann nicht entfernt werden."
+
+#: datev/datev/coa_switch.py
+msgid "Number {0} is also used by {1} in the target chart."
+msgstr "Die Nummer {0} gehört im Ziel-Kontenrahmen zu {1}."
+
+#: datev/datev/coa_switch.py
+msgid "Number {0} means {1} in the target chart; check whether that is the same account."
+msgstr "Die Nummer {0} steht im Ziel-Kontenrahmen für {1}; prüfen Sie, ob das dasselbe Konto ist."
+
+#: datev/datev/coa_switch.py
+msgid "Mapping cannot be saved"
+msgstr "Zuordnung kann nicht gespeichert werden"
+
+#: datev/datev/coa_switch.py
+msgid "The file is empty."
+msgstr "Die Datei ist leer."
+
+#: datev/datev/coa_switch.py
+msgid "The file has no {0} column."
+msgstr "Die Datei hat keine Spalte {0}."
+
+#: datev/datev/coa_switch.py
+msgid "Has ledger entries but no confirmed decision."
+msgstr "Hat Buchungen, aber keine bestätigte Entscheidung."
+
+#: datev/datev/coa_switch.py
+msgid "Target {0} is not valid; save the mapping again."
+msgstr "Zielkonto {0} ist ungültig; speichern Sie die Zuordnung erneut."
+
+#: datev/datev/coa_switch.py
+msgid "Is kept, but its number {0} is needed for {1}. Map it, or change its number first."
+msgstr "Wird beibehalten, aber die Nummer {0} wird für {1} gebraucht. Ordnen Sie es zu oder ändern Sie vorher seine Nummer."
+
+#: datev/datev/coa_switch.py
+msgid "Has ledger entries and cannot be removed."
+msgstr "Hat Buchungen und kann nicht entfernt werden."
+
+#: datev/datev/coa_switch.py
+msgid "No decision; the account stays as it is."
+msgstr "Keine Entscheidung; das Konto bleibt, wie es ist."
+
+#: datev/datev/coa_switch.py
+msgid "Stays as it is, but its number {0} is needed for {1}. Map or remove it."
+msgstr "Bleibt, wie es ist, aber die Nummer {0} wird für {1} gebraucht. Ordnen Sie es zu oder entfernen Sie es."
+
+#: datev/datev/coa_switch.py
+msgid "Is used elsewhere (for example in a template or a default) and cannot be removed. Map or keep it instead."
+msgstr "Wird an anderer Stelle verwendet (zum Beispiel in einer Vorlage oder als Standardkonto) und kann nicht entfernt werden. Ordnen Sie es zu oder behalten Sie es."
+
+#: datev/datev/coa_switch.py
+msgid "Accounts of different currencies ({0}) cannot be merged into {1}."
+msgstr "Konten in verschiedenen Währungen ({0}) können nicht in {1} zusammengeführt werden."
+
+#: datev/datev/coa_switch.py
+msgid "Accounts of type {0} with ledger entries can only be merged with accounts of the same type ({1})."
+msgstr "Konten vom Typ {0} mit Buchungen können nur mit Konten desselben Typs zusammengeführt werden ({1})."
+
+#: datev/datev/coa_switch.py
+msgid "Companies in a group (parent or child companies) cannot be switched with this tool."
+msgstr "Unternehmen in einem Unternehmensverbund (Mutter- oder Tochterunternehmen) können mit diesem Werkzeug nicht umgestellt werden."
+
+#: datev/datev/coa_switch.py
+msgid "The switch is {0}."
+msgstr "Der Kontenrahmenwechsel ist {0}."
+
+#: datev/datev/coa_switch.py
+msgid "The target chart needs a group named {0}, but this ledger account has that name."
+msgstr "Der Ziel-Kontenrahmen braucht eine Gruppe {0}, aber dieses Sachkonto trägt diesen Namen."
+
+#: datev/datev/coa_switch.py
+msgid "The target chart has a group {0} of root type {1}; the existing group is {2}."
+msgstr "Der Ziel-Kontenrahmen hat eine Gruppe {0} der Kontenart {1}; die vorhandene Gruppe ist {2}."
+
+#: datev/datev/coa_switch.py
+msgid "Please confirm that a backup of the site was made."
+msgstr "Bitte bestätigen Sie, dass eine Sicherung der Seite erstellt wurde."
+
+#: datev/datev/coa_switch.py
+msgid "The dry run still shows {0} blockers."
+msgstr "Der Probelauf zeigt noch {0} Hindernisse."
+
+#: datev/datev/coa_switch.py
+msgid "Switch cannot run"
+msgstr "Kontenrahmenwechsel kann nicht laufen"
+
+#: datev/datev/coa_switch.py
+msgid "The switch was rolled back; nothing was changed."
+msgstr "Der Kontenrahmenwechsel wurde zurückgesetzt; nichts wurde geändert."
+
+#: datev/datev/coa_switch.py
+msgid "The dry run shows blockers; the switch did not run."
+msgstr "Der Probelauf zeigt Hindernisse; der Kontenrahmenwechsel ist nicht gelaufen."
+
+#: datev/datev/coa_switch.py
+msgid "Something tried to commit while the chart of accounts was being switched; the switch is rolled back."
+msgstr "Während des Kontenrahmenwechsels wollte etwas Änderungen festschreiben; der Wechsel wird zurückgesetzt."
+
+#: datev/datev/coa_switch.py
+msgid "{0} unused accounts removed, {1} unused accounts replaced by their target account."
+msgstr "{0} unbenutzte Konten entfernt, {1} unbenutzte Konten durch ihr Zielkonto ersetzt."
+
+#: datev/datev/coa_switch.py
+msgid "{0} accounts renumbered, {1} of them via a temporary number."
+msgstr "{0} Konten umnummeriert, davon {1} über eine vorläufige Nummer."
+
+#: datev/datev/coa_switch.py
+msgid "{0} accounts merged."
+msgstr "{0} Konten zusammengeführt."
+
+#: datev/datev/coa_switch.py
+msgid "{0} accounts moved into their target groups."
+msgstr "{0} Konten in ihre Zielgruppen verschoben."
+
+#: datev/datev/coa_switch.py
+msgid "{0} target accounts created."
+msgstr "{0} Zielkonten angelegt."
+
+#: datev/datev/coa_switch.py
+msgid "{0} empty old groups removed."
+msgstr "{0} leere alte Gruppen entfernt."
+
+#: datev/datev/coa_switch.py
+msgid "Company {0} now uses {1}."
+msgstr "Unternehmen {0} verwendet jetzt {1}."
+
+#: datev/datev/coa_switch.py
+msgid "{0} cannot be merged into {1}: {2} must be the same."
+msgstr "{0} kann nicht in {1} zusammengeführt werden: {2} müssen übereinstimmen."
+
+#: datev/datev/coa_switch.py
+msgid "{0} groups created, {1} existing groups reused."
+msgstr "{0} Gruppen angelegt, {1} vorhandene Gruppen weiterverwendet."
+
+#: datev/datev/coa_switch.py
+msgid "Group {0} is empty but still used elsewhere; it stays."
+msgstr "Gruppe {0} ist leer, wird aber noch verwendet; sie bleibt."
+
+#: datev/datev/coa_switch.py
+msgid "The total of all ledger entries changed; the switch was rolled back."
+msgstr "Die Summe aller Buchungen hat sich geändert; der Kontenrahmenwechsel wurde zurückgesetzt."
+
+#: datev/datev/coa_switch.py
+msgid "Balances differ after the switch; it was rolled back:"
+msgstr "Die Salden weichen nach dem Wechsel ab; er wurde zurückgesetzt:"
+
+#: datev/datev/coa_switch.py
+msgid "Balances checked: {0} accounts, all as expected."
+msgstr "Salden geprüft: {0} Konten, alle wie erwartet."
+
+#: datev/datev/coa_switch.py
+msgid "The switch is running in the background. This page reloads by itself."
+msgstr "Der Kontenrahmenwechsel läuft im Hintergrund. Diese Seite lädt sich selbst neu."
+
+#: datev/datev/coa_switch.py
+msgid "The last run failed and was rolled back; nothing was changed. See the log, adjust the mapping and run again."
+msgstr "Der letzte Lauf ist fehlgeschlagen und wurde zurückgesetzt; nichts wurde geändert. Sehen Sie ins Protokoll, passen Sie die Zuordnung an und starten Sie erneut."
+
+#: datev/datev/coa_switch.py
+msgid "Check Default Accounts"
+msgstr "Standardkonten prüfen"
+
+#: datev/datev/coa_switch.py
+msgid "Refresh DATEV Fields"
+msgstr "DATEV-Felder aktualisieren"
+
+#: datev/datev/coa_switch.py
+msgid "The switch is done. Next: check the default accounts, then refresh the DATEV fields of submitted records."
+msgstr "Der Kontenrahmenwechsel ist abgeschlossen. Als Nächstes: Standardkonten prüfen, dann die DATEV-Felder gebuchter Belege aktualisieren."
+
+#: datev/datev/coa_switch.py
+msgid "Accept Proposals"
+msgstr "Vorschläge übernehmen"
+
+#: datev/datev/coa_switch.py
+msgid "Reload Accounts"
+msgstr "Konten neu laden"
+
+#: datev/datev/coa_switch.py
+msgid "Export to Excel"
+msgstr "Nach Excel exportieren"
+
+#: datev/datev/coa_switch.py
+msgid "Import from Excel"
+msgstr "Aus Excel importieren"
+
+#: datev/datev/coa_switch.py
+msgid "Dry Run"
+msgstr "Probelauf"
+
+#: datev/datev/coa_switch.py
+msgid "Run Switch"
+msgstr "Wechsel ausführen"
+
+#: datev/datev/coa_switch.py
+msgid "Pick the company and the target chart, then save. The accounts are loaded with a proposal for each."
+msgstr "Wählen Sie Unternehmen und Ziel-Kontenrahmen und speichern Sie. Die Konten werden mit je einem Vorschlag geladen."
+
+#: datev/datev/coa_switch.py
+msgid "Ledger Accounts"
+msgstr "Sachkonten"
+
+#: datev/datev/coa_switch.py
+msgid "Need a decision"
+msgstr "Brauchen eine Entscheidung"
+
+#: datev/datev/coa_switch.py
+msgid "Proposals to check"
+msgstr "Zu prüfende Vorschläge"
+
+#: datev/datev/coa_switch.py
+msgid "Map to Target"
+msgstr "Zielkonto zuordnen"
+
+#: datev/datev/coa_switch.py
+msgid "Filter the table with the row above its header, for example Confirmed = No. Every account with ledger entries needs a confirmed decision."
+msgstr "Filtern Sie die Tabelle mit der Zeile über ihrem Kopf, zum Beispiel Bestätigt = Nein. Jedes Konto mit Buchungen braucht eine bestätigte Entscheidung."
+
+#: datev/datev/coa_switch.py
+msgid "Confirm every proposal that is not confirmed yet? Check the warnings first."
+msgstr "Alle noch nicht bestätigten Vorschläge bestätigen? Prüfen Sie vorher die Warnungen."
+
+#: datev/datev/coa_switch.py
+msgid "{0} proposals confirmed"
+msgstr "{0} Vorschläge bestätigt"
+
+#: datev/datev/coa_switch.py
+msgid "{0} rows changed"
+msgstr "{0} Zeilen geändert"
+
+#: datev/datev/coa_switch.py
+msgid "Save the mapping first."
+msgstr "Speichern Sie zuerst die Zuordnung."
+
+#: datev/datev/coa_switch.py
+msgid "Checking every account..."
+msgstr "Alle Konten werden geprüft …"
+
+#: datev/datev/coa_switch.py
+msgid "Dry Run: what the switch would do"
+msgstr "Probelauf: was der Wechsel tun würde"
+
+#: datev/datev/coa_switch.py
+msgid "Groups to create"
+msgstr "Anzulegende Gruppen"
+
+#: datev/datev/coa_switch.py
+msgid "Unused accounts replaced by their target"
+msgstr "Unbenutzte Konten, die durch ihr Zielkonto ersetzt werden"
+
+#: datev/datev/coa_switch.py
+msgid "Accounts renumbered"
+msgstr "Umnummerierte Konten"
+
+#: datev/datev/coa_switch.py
+msgid "of them via a temporary number"
+msgstr "davon über eine vorläufige Nummer"
+
+#: datev/datev/coa_switch.py
+msgid "Accounts merged into another"
+msgstr "In ein anderes Konto zusammengeführte Konten"
+
+#: datev/datev/coa_switch.py
+msgid "Target accounts created empty"
+msgstr "Leer angelegte Zielkonten"
+
+#: datev/datev/coa_switch.py
+msgid "Accounts kept as they are"
+msgstr "Unverändert beibehaltene Konten"
+
+#: datev/datev/coa_switch.py
+msgid "Unused accounts removed"
+msgstr "Entfernte unbenutzte Konten"
+
+#: datev/datev/coa_switch.py
+msgid "{0} blockers: the switch cannot run yet."
+msgstr "{0} Hindernisse: der Wechsel kann noch nicht laufen."
+
+#: datev/datev/coa_switch.py
+msgid "No blockers: the switch can run."
+msgstr "Keine Hindernisse: der Wechsel kann laufen."
+
+#: datev/datev/coa_switch.py
+msgid "differs"
+msgstr "weicht ab"
+
+#: datev/datev/coa_switch.py
+msgid "Blockers"
+msgstr "Hindernisse"
+
+#: datev/datev/coa_switch.py
+msgid "None."
+msgstr "Keine."
+
+#: datev/datev/coa_switch.py
+msgid "Balance per root type"
+msgstr "Saldo je Kontenart"
+
+#: datev/datev/coa_switch.py
+msgid "Renumbering and merging move the ledger entries with the account; amounts do not change."
+msgstr "Umnummerieren und Zusammenführen nehmen die Buchungen mit dem Konto mit; Beträge ändern sich nicht."
+
+#: datev/datev/coa_switch.py
+msgid "Run the switch"
+msgstr "Kontenrahmenwechsel ausführen"
+
+#: datev/datev/coa_switch.py
+msgid "The switch renumbers, merges and deletes accounts of {0} in one go. Posted entries move with their accounts; amounts do not change. If anything goes wrong, nothing is changed."
+msgstr "Der Wechsel nummeriert Konten von {0} in einem Durchgang um, führt sie zusammen und löscht sie. Gebuchte Einträge wandern mit ihren Konten; Beträge ändern sich nicht. Geht etwas schief, wird nichts geändert."
+
+#: datev/datev/coa_switch.py
+msgid "Afterwards the only way back is a backup. Run it when nobody posts entries; ERPNext refuses while entries were posted in the last 5 minutes."
+msgstr "Danach führt der einzige Weg zurück über eine Sicherung. Starten Sie ihn, wenn niemand bucht; ERPNext lehnt ab, solange in den letzten 5 Minuten gebucht wurde."
+
+#: datev/datev/coa_switch.py
+msgid "A current backup of the site was made"
+msgstr "Eine aktuelle Sicherung der Seite wurde erstellt"
+
+#: datev/datev/coa_switch.py
+msgid "Checking the plan..."
+msgstr "Der Plan wird geprüft …"
+
+#: datev/datev/coa_switch.py
+msgid "In the new chart"
+msgstr "Im neuen Kontenrahmen"
+
+#: datev/datev/coa_switch.py
+msgid "Kept account, not in the new chart"
+msgstr "Beibehaltenes Konto, nicht im neuen Kontenrahmen"
+
+#: datev/datev/coa_switch.py
+msgid "Account does not exist"
+msgstr "Konto existiert nicht"
+
+#: datev/datev/coa_switch.py
+msgid "Suggestion"
+msgstr "Vorschlag"
+
+#: datev/datev/coa_switch.py
+msgid "Default Accounts of {0}"
+msgstr "Standardkonten von {0}"
+
+#: datev/datev/coa_switch.py
+msgid "Apply Suggestions"
+msgstr "Vorschläge übernehmen"
+
+#: datev/datev/coa_switch.py
+msgid "{0} default accounts set"
+msgstr "{0} Standardkonten gesetzt"
+
+#: datev/datev/coa_switch.py
+msgid "Switch Chart of Accounts"
+msgstr "Kontenrahmen wechseln"
+
+#: datev/datev/coa_switch.py
+msgid "Chart of Accounts Switch"
+msgstr "Kontenrahmenwechsel"
+
+#: datev/datev/coa_switch.py
+msgid "Company whose chart of accounts is switched."
+msgstr "Unternehmen, dessen Kontenrahmen gewechselt wird."
+
+#: datev/datev/coa_switch.py
+msgid "Target Chart of Accounts"
+msgstr "Ziel-Kontenrahmen"
+
+#: datev/datev/coa_switch.py
+msgid "Chart of accounts template the company switches to, for example SKR42 mit Kontonummern."
+msgstr "Kontenrahmen-Vorlage, auf die das Unternehmen wechselt, zum Beispiel SKR42 mit Kontonummern."
+
+#: datev/datev/coa_switch.py
+msgid "Current Chart of Accounts"
+msgstr "Aktueller Kontenrahmen"
+
+#: datev/datev/coa_switch.py
+msgid "Template the company was created with. Used to find a mapping shipped with the app."
+msgstr "Vorlage, mit der das Unternehmen angelegt wurde. Damit wird eine mitgelieferte Zuordnung gefunden."
+
+#: datev/datev/coa_switch.py
+msgid "What the run did, or why it failed. A failed run is rolled back completely."
+msgstr "Was der Lauf getan hat oder warum er fehlgeschlagen ist. Ein fehlgeschlagener Lauf wird vollständig zurückgesetzt."
+
+#: datev/datev/coa_switch.py
+msgid "One row per ledger account of the company. Work through the rows that need a decision; use the filter row above the table to find them."
+msgstr "Eine Zeile je Sachkonto des Unternehmens. Arbeiten Sie die Zeilen ab, die eine Entscheidung brauchen; die Filterzeile über der Tabelle hilft beim Finden."
+
+#: datev/datev/coa_switch.py
+msgid "Chart of Accounts Switch Account"
+msgstr "Kontenrahmenwechsel Konto"
+
+#: datev/datev/coa_switch.py
+msgid "Existing ledger account of the company."
+msgstr "Vorhandenes Sachkonto des Unternehmens."
+
+#: datev/datev/coa_switch.py
+msgid "Ledger Entries"
+msgstr "Buchungen"
+
+#: datev/datev/coa_switch.py
+msgid "Number of ledger entries (not cancelled) posted on this account."
+msgstr "Anzahl der (nicht stornierten) Buchungen auf diesem Konto."
+
+#: datev/datev/coa_switch.py
+msgid "Debit minus credit over all ledger entries."
+msgstr "Soll minus Haben über alle Buchungen."
+
+#: datev/datev/coa_switch.py
+msgid "Decision"
+msgstr "Entscheidung"
+
+#: datev/datev/coa_switch.py
+msgid "Map to Target: the account becomes the target account (renumbered, or merged when several accounts share a target). Keep: the account stays as it is. Remove: the account is deleted; only for accounts without ledger entries."
+msgstr "Zielkonto zuordnen: das Konto wird zum Zielkonto (umnummeriert, oder zusammengeführt, wenn mehrere Konten dasselbe Ziel haben). Behalten: das Konto bleibt, wie es ist. Entfernen: das Konto wird gelöscht; nur für Konten ohne Buchungen."
+
+#: datev/datev/coa_switch.py
+msgid "Target Account"
+msgstr "Zielkonto"
+
+#: datev/datev/coa_switch.py
+msgid "Account of the target chart this account becomes. Only accounts of the same root type are offered."
+msgstr "Konto des Ziel-Kontenrahmens, zu dem dieses Konto wird. Angeboten werden nur Konten derselben Kontenart."
+
+#: datev/datev/coa_switch.py
+msgid "Set when a person has checked the decision. Every account with ledger entries needs a confirmed decision before the switch can run."
+msgstr "Wird gesetzt, wenn jemand die Entscheidung geprüft hat. Jedes Konto mit Buchungen braucht eine bestätigte Entscheidung, bevor der Wechsel laufen kann."
+
+#: datev/datev/coa_switch.py
+msgid "Where the decision came from. Proposals are suggestions until they are confirmed."
+msgstr "Woher die Entscheidung stammt. Vorschläge bleiben Vorschläge, bis sie bestätigt sind."
+
+#: datev/datev/coa_switch.py
+msgid "Shipped mapping"
+msgstr "Mitgelieferte Zuordnung"
+
+#: datev/datev/coa_switch.py
+msgid "Same number"
+msgstr "Gleiche Nummer"
+
+#: datev/datev/coa_switch.py
+msgid "Similar name"
+msgstr "Ähnlicher Name"
+
+#: datev/datev/coa_switch.py
+msgid "Unused account"
+msgstr "Unbenutztes Konto"
+
+#: datev/datev/coa_switch.py
+msgid "Target Number"
+msgstr "Zielnummer"
+
+#: datev/datev/coa_switch.py
+msgid "Target Account Type"
+msgstr "Kontotyp des Zielkontos"
+
+#: datev/datev/coa_switch.py
+msgid "Keep"
+msgstr "Behalten"
+
+#: datev/datev/coa_switch.py
+msgid "Proposal"
+msgstr "Vorschlag"
+
+#: datev/datev/coa_switch.py
+msgid "Empty"
+msgstr "Leer"
+
+#: datev/datev/coa_switch.py
+msgid "Before the switch"
+msgstr "Vor dem Wechsel"
+
+#: datev/datev/coa_switch.py
+msgid "After the switch"
+msgstr "Nach dem Wechsel"
+
+#: datev/datev/coa_switch.py
+msgid "Account type does not fit"
+msgstr "Kontotyp passt nicht"

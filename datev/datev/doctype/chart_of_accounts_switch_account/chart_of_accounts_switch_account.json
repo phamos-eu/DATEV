@@ -95,10 +95,10 @@
    "fieldname": "action",
    "fieldtype": "Select",
    "label": "Action",
-   "options": "\nMap\nKeep\nRemove",
+   "options": "\nMap to Target\nKeep\nRemove",
    "in_list_view": 1,
    "columns": 1,
-   "description": "Map: the account becomes the target account (renumbered, or merged when several accounts share a target). Keep: the account stays as it is. Remove: the account is deleted; only for accounts without ledger entries."
+   "description": "Map to Target: the account becomes the target account (renumbered, or merged when several accounts share a target). Keep: the account stays as it is. Remove: the account is deleted; only for accounts without ledger entries."
   },
   {
    "fieldname": "target_account",
@@ -106,8 +106,8 @@
    "label": "Target Account",
    "in_list_view": 1,
    "columns": 3,
-   "depends_on": "eval:doc.action=='Map'",
-   "mandatory_depends_on": "eval:doc.action=='Map'",
+   "depends_on": "eval:doc.action=='Map to Target'",
+   "mandatory_depends_on": "eval:doc.action=='Map to Target'",
    "description": "Account of the target chart this account becomes. Only accounts of the same root type are offered."
   },
   {

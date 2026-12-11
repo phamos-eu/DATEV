@@ -46,6 +46,19 @@ frappe.ui.form.on("Chart of Accounts Switch", {
 				)
 			);
 		}
+		if (frm.doc.status === "Completed") {
+			frm.add_custom_button(__("Check Default Accounts"), () => show_default_accounts(frm));
+			frm.add_custom_button(__("Refresh DATEV Fields"), () => {
+				// DATEV Settings opens its Fill DATEV Fields dialog with "refresh" ticked
+				frappe.route_options = { refresh_datev_fields: 1 };
+				frappe.set_route("Form", "DATEV Settings", frm.doc.company);
+			});
+			frm.dashboard.set_headline(
+				__(
+					"The switch is done. Next: check the default accounts, then refresh the DATEV fields of submitted records."
+				)
+			);
+		}
 		if (frm.is_new() || !["Draft", "Failed"].includes(frm.doc.status)) {
 			return;
 		}
@@ -122,7 +135,7 @@ function render_overview(frm) {
 			"blue",
 		],
 		[__("Warnings"), count((r) => r.warning), "yellow"],
-		[__("Map"), count((r) => r.action === "Map"), ""],
+		[__("Map to Target"), count((r) => r.action === "Map to Target"), ""],
 		[__("Keep"), count((r) => r.action === "Keep"), ""],
 		[__("Remove"), count((r) => r.action === "Remove"), ""],
 	];
@@ -269,9 +282,9 @@ function render_plan(plan) {
 		<h5>${__("Warnings")}</h5>${list(plan.warnings.slice(0, 100), __("None."))}
 		<h5>${__("Balance per root type")}</h5>
 		<table class="table table-sm"><thead><tr><th>${__("Root Type")}</th><th class="text-right">${__(
-		"Before"
+		"Before the switch"
 	)}</th><th class="text-right">${__(
-		"After"
+		"After the switch"
 	)}</th><th></th></tr></thead><tbody>${totals}</tbody></table>
 		<p class="text-muted small">${__(
 			"Renumbering and merging move the ledger entries with the account; amounts do not change."
@@ -321,4 +334,60 @@ function run_switch(frm) {
 		},
 	});
 	dialog.show();
+}
+
+// After the switch (GitLab #91): defaults that still point to kept accounts, or are empty,
+// get the account of the new chart with the matching account type as a suggestion.
+function show_default_accounts(frm) {
+	frappe
+		.xcall(`${SWITCH_METHOD}.get_default_accounts_check`, { name: frm.doc.name })
+		.then((rows) => {
+			const esc = frappe.utils.escape_html;
+			const labels = {
+				ok: __("In the new chart"),
+				kept: __("Kept account, not in the new chart"),
+				missing: __("Account does not exist"),
+				wrong_type: __("Account type does not fit"),
+				empty: __("Empty"),
+			};
+			const open = rows.filter((r) => r.status !== "ok");
+			const html = `<table class="table table-sm"><thead><tr>
+				<th>${__("Default")}</th><th>${__("Current")}</th><th>${__("Status")}</th><th>${__(
+				"Suggestion"
+			)}</th></tr></thead><tbody>${rows
+				.map(
+					(r) =>
+						`<tr><td>${esc(r.label)}</td><td>${esc(r.current || "")}</td><td>${
+							r.status === "ok"
+								? `<span class="indicator-pill green">${labels.ok}</span>`
+								: `<span class="indicator-pill orange">${labels[r.status]}</span>`
+						}</td><td>${esc(r.suggestion || "")}</td></tr>`
+				)
+				.join("")}</tbody></table>`;
+			const dialog = new frappe.ui.Dialog({
+				title: __("Default Accounts of {0}", [frm.doc.company]),
+				size: "large",
+				fields: [{ fieldtype: "HTML", options: html }],
+				primary_action_label: __("Apply Suggestions"),
+				primary_action: () => {
+					const fieldnames = open.filter((r) => r.suggestion).map((r) => r.fieldname);
+					frappe
+						.xcall(`${SWITCH_METHOD}.apply_default_suggestions`, {
+							name: frm.doc.name,
+							fieldnames,
+						})
+						.then((count) => {
+							frappe.show_alert({
+								message: __("{0} default accounts set", [count]),
+								indicator: "green",
+							});
+							dialog.hide();
+						});
+				},
+			});
+			if (!open.some((r) => r.suggestion)) {
+				dialog.get_primary_btn().hide();
+			}
+			dialog.show();
+		});
 }

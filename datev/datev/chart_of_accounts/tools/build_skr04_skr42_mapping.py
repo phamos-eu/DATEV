@@ -102,6 +102,28 @@ STOPWORDS = {
 	"jahre",
 	"restlaufzeit",
 }
+# Decisions from the DATEV review of the generated pairs (GitLab #91, review note of 2026-12-11).
+# REVIEWED: the right SKR42 account where the rules pick a wrong one. DROPPED: no proposal; a
+# person decides in the switch (different provision, sphere or a question for the Steuerberater).
+REVIEWED = {
+	"3810": "3820",  # Umsatzsteuer nicht fällig (SKR42 3810 is USt nach § 13b)
+	"3816": "3826",  # Umsatzsteuer nicht fällig 19 %
+	"3820": "3840",  # Umsatzsteuer-Vorauszahlungen (SKR42 3820 is USt nicht fällig)
+	"1248": "1246",  # Einzelwertberichtigungen bis 1 Jahr (SKR42 1248 is Pauschalwertberichtigung)
+}
+DROPPED = {
+	"3850",  # Einfuhrumsatzsteuer aufgeschoben: no SKR42 equivalent in the chart file
+	"1420",  # Umsatzsteuerforderungen: current year vs prior year, Steuerberater decides
+	"3030",
+	"7644",  # Gewerbesteuer-Rückstellung: SKR42 only has the § 4 Abs. 5b EStG accounts
+	"4837",  # betriebsfremd is not betrieblich
+	"4928",
+	"4939",
+	"6924",  # other provisions than § 6b Abs. 3 EStG
+	"4136",
+	"4138",  # SKR42 splits § 25 and § 25a UStG
+	"7255",  # SKR42 7255 adds § 6b EStG-Rücklage
+}
 SAME_NUMBER_CUTOFF = 0.5
 NAME_CUTOFF = 0.72
 COVERAGE = 0.75
@@ -200,10 +222,19 @@ def main(skr04_path, skr42_path, out_path):
 		by_root.setdefault(t["root_type"], []).append((number, t))
 
 	mapping, review, open_accounts = {}, [], []
+	scores = {}
 	for number, s in sorted(source.items()):
+		if number in DROPPED:
+			open_accounts.append(f"{number} {s['name']!r} (dropped after review)")
+			continue
+		if number in REVIEWED:
+			mapping[number] = REVIEWED[number]
+			scores[number] = 2.0  # reviewed by hand: always wins a shared target
+			continue
 		t = target.get(number)
 		if t and same_number_compatible(s, t) and similarity(s["name"], t["name"]) >= SAME_NUMBER_CUTOFF:
 			mapping[number] = number
+			scores[number] = 1.0 + similarity(s["name"], t["name"])
 			continue
 		best = max(
 			(
@@ -215,12 +246,28 @@ def main(skr04_path, skr42_path, out_path):
 		)
 		if best[0] >= NAME_CUTOFF:
 			mapping[number] = best[1]
+			scores[number] = best[0]
 			if best[0] < 0.85:
 				review.append(
 					f"{number} {s['name']!r} -> {best[1]} {target[best[1]]['name']!r} ({best[0]:.2f})"
 				)
 		else:
 			open_accounts.append(f"{number} {s['name']!r}")
+
+	# Never propose several SKR04 accounts for one SKR42 account: the switch would merge them, which
+	# cannot be undone. Only the best match keeps the target; the others are left to a person.
+	by_target = {}
+	for number, target_number in mapping.items():
+		by_target.setdefault(target_number, []).append(number)
+	for target_number, numbers in by_target.items():
+		if len(numbers) > 1:
+			keep = max(numbers, key=lambda n: (scores.get(n, 0), n == target_number))
+			for number in numbers:
+				if number != keep:
+					del mapping[number]
+					open_accounts.append(
+						f"{number} {source[number]['name']!r} (shares {target_number} with {keep})"
+					)
 
 	content = {
 		"source_chart": "SKR04 mit Kontonummern",

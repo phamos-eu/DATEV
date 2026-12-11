@@ -776,7 +776,8 @@
                             },
                             "Abziehbare Vorsteuer aus innergemeinschaftlichem Erwerb 19 %": {
                                 "account_type": "Tax",
-                                "account_number": "1426"
+                                "account_number": "1426",
+                                "tax_rate": 19.0
                             },
                             "Abziehbare Vorsteuer aus innergem. Erwerb von Neufahrzeugen von Lieferanten ohne Umsatzsteuer-Identifikationsnummer": {
                                 "account_type": "Tax",
@@ -1482,19 +1483,19 @@
                     "Verbindlichkeiten gegen\u00fcber verbundenen Unternehmen - Restlaufzeit 1 bis 5 Jahre": {
                         "account_number": "3402"
                     },
-                    "Verbindlichkeiten gegen\u00fcber verbundenen Unternehmen - Restlaufzeit gr\u00f6\u00dfer 5 Jahre Verbindlichkeiten aus Lieferungen": {
+                    "Verbindlichkeiten gegen\u00fcber verbundenen Unternehmen - Restlaufzeit gr\u00f6\u00dfer 5 Jahre": {
                         "account_number": "3403"
                     },
-                    "und Leistungen gegen\u00fcber verbundenen Unternehmen": {
+                    "Verbindlichkeiten aus Lieferungen und Leistungen gegen\u00fcber verbundenen Unternehmen": {
                         "account_number": "3420"
                     },
-                    "und Leistungen gegen\u00fcber verbundenen Unternehmen - Restlaufzeit bis 1 Jahr": {
+                    "Verbindlichkeiten aus Lieferungen und Leistungen gegen\u00fcber verbundenen Unternehmen - Restlaufzeit bis 1 Jahr": {
                         "account_number": "3421"
                     },
-                    "und Leistungen gegen\u00fcber verbundenen Unternehmen - Restlaufzeit 1 bis 5 Jahre": {
+                    "Verbindlichkeiten aus Lieferungen und Leistungen gegen\u00fcber verbundenen Unternehmen - Restlaufzeit 1 bis 5 Jahre": {
                         "account_number": "3422"
                     },
-                    "und Leistungen gegen\u00fcber verbundenen Unternehmen - Restlaufzeit gr\u00f6\u00dfer 5 Jahre": {
+                    "Verbindlichkeiten aus Lieferungen und Leistungen gegen\u00fcber verbundenen Unternehmen - Restlaufzeit gr\u00f6\u00dfer 5 Jahre": {
                         "account_number": "3423"
                     }
                 },
@@ -1790,7 +1791,8 @@
                         },
                         "Umsatzsteuer aus innergemeinschaftlichem Erwerb 19 %": {
                             "account_type": "Tax",
-                            "account_number": "3856"
+                            "account_number": "3856",
+                            "tax_rate": 19.0
                         },
                         "Umsatzsteuer aus Erwerb als letzter Abnehmer innerhalb eines Dreiecksgesch\u00e4fts": {
                             "account_type": "Tax",

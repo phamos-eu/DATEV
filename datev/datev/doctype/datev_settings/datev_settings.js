@@ -12,6 +12,11 @@ frappe.ui.form.on("DATEV Settings", {
 			frm.add_custom_button(__("Fill DATEV Fields"), () =>
 				open_fill_datev_fields_dialog(frm)
 			);
+			// a completed Chart of Accounts Switch sends the user here to refresh the fields
+			if (frappe.route_options && frappe.route_options.refresh_datev_fields) {
+				frappe.route_options = null;
+				open_fill_datev_fields_dialog(frm, { refresh: 1 });
+			}
 		}
 		if (!frm.is_new()) {
 			frm.add_custom_button(__("Switch Chart of Accounts"), () =>
@@ -32,7 +37,7 @@ frappe.ui.form.on("DATEV Settings", {
 const FILL_METHOD = "datev.datev.fill_datev_fields";
 const FILL_POLL_MS = 2000;
 
-function open_fill_datev_fields_dialog(frm) {
+function open_fill_datev_fields_dialog(frm, defaults = {}) {
 	const company = frm.doc.name;
 	const dialog = new frappe.ui.Dialog({
 		title: __("Fill DATEV Fields"),
@@ -55,6 +60,7 @@ function open_fill_datev_fields_dialog(frm) {
 			{
 				fieldtype: "Check",
 				fieldname: "refresh",
+				default: defaults.refresh || 0,
 				label: __("Refresh fields that already have a value"),
 				description: __(
 					"Needed after accounts were renumbered. A BU-Schlüssel typed on a Journal Entry row is kept."
