@@ -28,17 +28,23 @@ import difflib
 import json
 import os
 import re
+import time
 from functools import lru_cache
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt
+from frappe.utils import cint, cstr, flt
 
 from datev.datev.chart_of_accounts import get_chart
 
 
 # account types ERPNext does not let change once the account has ledger entries
 PROTECTED_ACCOUNT_TYPES = ("Receivable", "Payable", "Stock")
+# write limit for the one transaction of a switch; see `execute_switch`
+SWITCH_MAX_WRITES = 20_000_000
+# a failed run was rolled back completely, so the mapping can be changed and run again
+EDITABLE_STATUSES = ("Draft", "Failed")
+OPEN_STATUSES = ("Draft", "Queued", "Running", "Failed")
 
 ACTION_MAP = "Map"
 ACTION_KEEP = "Keep"
@@ -128,6 +134,49 @@ def _get_target_accounts(chart_name):
 
 	walk(tree, [], None)
 	return tuple(accounts)
+
+
+def get_target_groups(chart_name):
+	"""Return the group accounts of a chart template in tree order (parents first).
+
+	``{group name: {"parent": parent group name or None, "root_type", "account_type"}}``
+	"""
+	return dict(_get_target_groups(chart_name))
+
+
+@lru_cache(maxsize=8)
+def _get_target_groups(chart_name):
+	from erpnext.accounts.doctype.account.chart_of_accounts.chart_of_accounts import (
+		get_chart_metadata_fields,
+	)
+
+	tree = get_chart(chart_name)
+	if not tree:
+		frappe.throw(_("Chart of accounts template {0} not found.").format(frappe.bold(chart_name)))
+	meta_fields = set(get_chart_metadata_fields())
+	groups = []
+
+	def walk(node, parent, root_type):
+		for name, child in node.items():
+			if name in meta_fields or not isinstance(child, dict):
+				continue
+			child_root_type = child.get("root_type") or root_type
+			children = [k for k, v in child.items() if k not in meta_fields and isinstance(v, dict)]
+			if children or cint(child.get("is_group")):
+				groups.append(
+					(
+						name,
+						{
+							"parent": parent,
+							"root_type": child_root_type,
+							"account_type": child.get("account_type") or "",
+						},
+					)
+				)
+				walk(child, name, child_root_type)
+
+	walk(tree, None, None)
+	return tuple(groups)
 
 
 def target_label(target):
@@ -558,6 +607,8 @@ def build_plan(doc):
 	- ``merge``: further source accounts merged into a target.
 	- ``create``: target accounts no source maps to; they are created empty.
 	- ``keep`` / ``remove``: accounts kept as they are / deleted.
+	- ``replace``: mapped accounts without ledger entries that nothing links to; they are deleted
+	  and their target account is created fresh (cheaper than renaming, same result).
 	- ``totals``: balance per root type before and after, and the expected balance per resulting
 	  account (``by_account``, keyed by target number or kept account name). The run compares
 	  against these.
@@ -577,6 +628,7 @@ def build_plan(doc):
 		"create": [],
 		"keep": [],
 		"remove": [],
+		"replace": [],
 		"totals": {"before": {}, "after": {}, "by_account": {}},
 	}
 
@@ -617,7 +669,6 @@ def build_plan(doc):
 				block(row.account, _("Has ledger entries and cannot be removed."))
 				continue
 			plan["remove"].append(row.account)
-			_check_removable(row.account, block)
 		elif not row.gl_entries:
 			plan["warnings"].append(
 				{"account": row.account, "message": _("No decision; the account stays as it is.")}
@@ -631,6 +682,29 @@ def build_plan(doc):
 						row.account_number, target_label(targets[row.account_number])
 					),
 				)
+
+	# Unused accounts no record links to carry nothing worth moving: instead of renaming them
+	# (one update per linking field each), they are removed and the target account is created
+	# fresh. Removed accounts must not be linked anywhere.
+	unused = [row.account for rows in sources_by_target.values() for row in rows if not row.gl_entries]
+	referenced = get_referenced_accounts(unused + plan["remove"])
+	for account in plan["remove"]:
+		if account in referenced:
+			block(
+				account,
+				_(
+					"Is used elsewhere (for example in a template or a default) and cannot be removed. Map or keep it instead."
+				),
+			)
+	for number, rows in list(sources_by_target.items()):
+		kept = [row for row in rows if row.gl_entries or row.account in referenced]
+		for row in rows:
+			if row not in kept:
+				plan["replace"].append(row.account)
+		if kept:
+			sources_by_target[number] = kept
+		else:
+			del sources_by_target[number]
 
 	# one source per target becomes the target account, the others are merged into it
 	for number, target in targets.items():
@@ -705,25 +779,50 @@ def _check_company(doc, block):
 			doc.company,
 			_("Companies in a group (parent or child companies) cannot be switched with this tool."),
 		)
-	if doc.status != "Draft":
+	if doc.status not in EDITABLE_STATUSES:
 		block(doc.name, _("The switch is {0}.").format(_(doc.status)))
 
 
-def _check_removable(account, block):
-	from frappe.model.delete_doc import check_if_doc_is_dynamically_linked, check_if_doc_is_linked
+def get_referenced_accounts(accounts):
+	"""Return the accounts of ``accounts`` that some record links to (besides the switch itself).
 
-	account_doc = frappe.get_doc("Account", account)
-	try:
-		check_if_doc_is_linked(account_doc)
-		check_if_doc_is_dynamically_linked(account_doc)
-	except frappe.LinkExistsError:
-		frappe.clear_last_message()
-		block(
-			account,
-			_(
-				"Is used elsewhere (for example in a template or a default) and cannot be removed. Map or keep it instead."
-			),
+	One query per field that links to Account (the same list ``frappe.rename_doc`` updates), plus
+	Dynamic Links, so checking hundreds of accounts costs a few hundred queries, not one link
+	check per account. Ledger entries count as links too.
+	"""
+	from frappe.model.rename_doc import get_link_fields
+
+	accounts = list(accounts)
+	if not accounts:
+		return set()
+	ignored = {
+		"Chart of Accounts Switch",
+		"Chart of Accounts Switch Account",
+		*frappe.get_hooks("ignore_links_on_delete"),
+	}
+	referenced = set()
+	for field in get_link_fields("Account"):
+		if field["parent"] in ignored:
+			continue
+		if field.get("issingle"):
+			rows = frappe.db.sql(
+				"select value from `tabSingles` where doctype = %s and field = %s and value in %s",
+				(field["parent"], field["fieldname"], tuple(accounts)),
+			)
+		else:
+			rows = frappe.db.sql(
+				f"select distinct `{field['fieldname']}` from `tab{field['parent']}` where `{field['fieldname']}` in %s",
+				(tuple(accounts),),
+			)
+		referenced.update(row[0] for row in rows)
+	referenced.update(
+		frappe.get_all(
+			"Dynamic Link",
+			filters={"link_doctype": "Account", "link_name": ["in", accounts]},
+			pluck="link_name",
 		)
+	)
+	return referenced
 
 
 def _pick_main_source(sources, number):
@@ -804,3 +903,348 @@ def dry_run(name):
 	plan = build_plan(doc)
 	plan["blockers"] = plan["blockers"][:200]
 	return plan
+
+
+# ---------------------------------------------------------------------------
+# Run, GitLab #90
+# ---------------------------------------------------------------------------
+
+
+@frappe.whitelist()
+def run_switch(name, backup_confirmed=0):
+	"""Start the switch as a background job after the last checks.
+
+	The person confirms that a backup of the site exists: the switch renumbers, merges and deletes
+	accounts, and the only way back is the backup.
+	"""
+	from erpnext.accounts.doctype.account.account import _ensure_idle_system
+
+	doc = _get_switch(name)
+	doc.check_editable()
+	if not cint(backup_confirmed):
+		frappe.throw(_("Please confirm that a backup of the site was made."))
+	plan = build_plan(doc)
+	if plan["blockers"]:
+		frappe.throw(
+			_("The dry run still shows {0} blockers.").format(len(plan["blockers"])),
+			title=_("Switch cannot run"),
+		)
+	_ensure_idle_system()  # ERPNext's own rule for renaming accounts: no ledger entries in the last 5 minutes
+
+	doc.db_set({"status": "Queued", "log": ""})
+	frappe.enqueue(
+		"datev.datev.coa_switch.execute_switch_job",
+		queue="long",
+		timeout=3 * 60 * 60,
+		job_id=f"coa-switch-{doc.name}",
+		deduplicate=True,
+		name=doc.name,
+		enqueue_after_commit=True,
+	)
+	return "Queued"
+
+
+def execute_switch_job(name):
+	"""Background job: run the switch in one transaction; on any error nothing is changed."""
+	doc = frappe.get_doc("Chart of Accounts Switch", name)
+	doc.db_set("status", "Running")
+	frappe.db.commit()
+	try:
+		log = execute_switch(doc)
+	except Exception:
+		frappe.db.rollback()
+		error = frappe.get_traceback()
+		doc.reload()
+		doc.db_set(
+			{
+				"status": "Failed",
+				"log": _("The switch was rolled back; nothing was changed.") + "\n\n" + error,
+			}
+		)
+		frappe.db.commit()
+		frappe.log_error(title=f"Chart of Accounts Switch {name} failed")
+		return
+	doc.db_set(
+		{
+			"status": "Completed",
+			"log": "\n".join(log),
+			"completed_on": frappe.utils.now_datetime(),
+			"completed_by": frappe.session.user,
+		}
+	)
+	frappe.db.commit()
+
+
+def execute_switch(doc):
+	"""Execute the plan of `build_plan`. Raises on any problem; the caller rolls back.
+
+	Order matters because account numbers are unique per company:
+	1. create the target groups (an existing group of the same name is reused and moved);
+	2. delete the unused accounts that are removed;
+	3. give accounts a temporary number where their new number is still held by an account that
+	   moves later;
+	4. renumber and rename the other accounts;
+	5. merge further sources into their target account;
+	6. give the temporarily numbered accounts their final number;
+	7. move every renumbered account into its group and set its account type;
+	8. create the target accounts no source maps to;
+	9. delete old groups that are empty now;
+	10. check the balances, and remember the new chart on the Company.
+
+	Renumbering and merging are ERPNext's own operations (see `rename_account`, `merge_into`), so
+	every ledger entry and every link moves with the account.
+	"""
+	plan = build_plan(doc)
+	if plan["blockers"]:
+		frappe.throw(_("The dry run shows blockers; the switch did not run."))
+
+	# The switch must be all or nothing. If any code called during the run commits, stop and roll
+	# back instead of leaving half a chart behind.
+	#
+	# Frappe counts the writes of a transaction. Above the limit it either refuses the next write
+	# or, inside `rebuild_tree` (which ERPNext runs after every merge), commits on its own. Every
+	# rename updates each field that links to Account, so a large switch passes the default limit;
+	# it is raised for the run and the guard below turns any commit into a rollback.
+	frappe.local.flags.coa_switch_running = True
+	frappe.db.before_commit.add(_refuse_commit_during_switch)
+	max_writes = frappe.db.MAX_WRITES_PER_TRANSACTION
+	frappe.db.MAX_WRITES_PER_TRANSACTION = max(max_writes, SWITCH_MAX_WRITES)
+	try:
+		return _execute_plan(doc, plan)
+	finally:
+		frappe.local.flags.coa_switch_running = False
+		frappe.db.MAX_WRITES_PER_TRANSACTION = max_writes
+
+
+def _refuse_commit_during_switch():
+	if frappe.local.flags.coa_switch_running:
+		frappe.throw(
+			_(
+				"Something tried to commit while the chart of accounts was being switched; the switch is rolled back."
+			)
+		)
+
+
+def _execute_plan(doc, plan):
+	from frappe.utils.nestedset import rebuild_tree
+
+	company = doc.company
+	started = time.monotonic()
+	log = []
+
+	def step(message):
+		log.append(f"[{time.monotonic() - started:7.1f} s] {message}")
+
+	before = _balances_by_account(company)
+
+	group_names = _create_groups(company, get_target_groups(doc.target_chart), step)
+
+	for account in plan["remove"] + plan["replace"]:
+		frappe.delete_doc("Account", account, ignore_permissions=False)
+	step(
+		_("{0} unused accounts removed, {1} unused accounts replaced by their target account.").format(
+			len(plan["remove"]), len(plan["replace"])
+		)
+	)
+
+	current = {}  # source account -> its document name right now
+	for index, item in enumerate(plan["renumber"]):
+		if item["temporary"]:
+			current[item["account"]] = rename_account(company, item["account"], f"TMP{index}", item["name"])
+	for item in plan["renumber"]:
+		if not item["temporary"]:
+			current[item["account"]] = rename_account(company, item["account"], item["number"], item["name"])
+	step(
+		_("{0} accounts renumbered, {1} of them via a temporary number.").format(
+			len(plan["renumber"]), plan["counts"]["temporary"]
+		)
+	)
+
+	main_by_number = {item["number"]: item["account"] for item in plan["renumber"]}
+	for merge in plan["merge"]:
+		merge_into(merge["account"], current[main_by_number[merge["number"]]])
+	step(_("{0} accounts merged.").format(len(plan["merge"])))
+
+	for item in plan["renumber"]:
+		if item["temporary"]:
+			current[item["account"]] = rename_account(
+				company, current[item["account"]], item["number"], item["name"]
+			)
+
+	for item in plan["renumber"]:
+		account = frappe.get_doc("Account", current[item["account"]])
+		account.parent_account = group_names[item["groups"][-1]]
+		account.account_type = item["account_type"]
+		if item["tax_rate"] is not None:
+			account.tax_rate = item["tax_rate"]
+		account.save()
+	step(_("{0} accounts moved into their target groups.").format(len(plan["renumber"])))
+
+	targets = get_target_accounts(doc.target_chart)
+	for number in plan["create"]:
+		target = targets[number]
+		frappe.get_doc(
+			{
+				"doctype": "Account",
+				"company": company,
+				"account_number": number,
+				"account_name": target["name"],
+				"parent_account": group_names[target["groups"][-1]],
+				"account_type": target["account_type"],
+				"tax_rate": target["tax_rate"],
+				"is_group": 0,
+			}
+		).insert()
+	step(_("{0} target accounts created.").format(len(plan["create"])))
+
+	removed_groups = _remove_empty_groups(company, set(group_names.values()), step)
+	step(_("{0} empty old groups removed.").format(removed_groups))
+	rebuild_tree("Account")
+
+	_check_balances(company, plan, before, step)
+	frappe.db.set_value("Company", company, "chart_of_accounts", doc.target_chart)
+	step(_("Company {0} now uses {1}.").format(company, doc.target_chart))
+	return log
+
+
+def rename_account(company, name, number, account_name):
+	"""Give an account a new number and name; return its new document name.
+
+	The same steps as ERPNext's `update_account_number`, without its checks that do not apply here
+	(the switch refuses groups of companies, and checks for an idle system once before it starts).
+	"""
+	from erpnext.accounts.doctype.account.account import get_account_autoname
+
+	account = frappe.get_doc("Account", name)
+	account.check_permission("write")
+	account.validate_account_number(number)
+	frappe.db.set_value("Account", name, {"account_number": number, "account_name": account_name})
+	new_name = get_account_autoname(number, account_name, company)
+	if new_name != name:
+		frappe.rename_doc("Account", name, new_name, force=True, show_alert=False, rebuild_search=False)
+	return new_name
+
+
+def merge_into(old, new):
+	"""Merge account ``old`` into ``new`` with ERPNext's rule: same group flag, root type, company
+	and currency (`erpnext.accounts.doctype.account.account.merge_account`)."""
+	fields = ["is_group", "root_type", "company", "account_currency"]
+	old_values = frappe.db.get_value("Account", old, fields, as_dict=True)
+	new_values = frappe.db.get_value("Account", new, fields, as_dict=True)
+	if any(cstr(old_values[f]) != cstr(new_values[f]) for f in fields):
+		frappe.throw(
+			_("{0} cannot be merged into {1}: {2} must be the same.").format(old, new, ", ".join(fields))
+		)
+	frappe.get_doc("Account", old).check_permission("write")
+	frappe.rename_doc("Account", old, new, merge=True, force=True, show_alert=False, rebuild_search=False)
+
+
+def _create_groups(company, groups, log):
+	"""Make sure every target group exists under its target parent; return name -> document name."""
+	from erpnext.accounts.doctype.account.account import get_account_autoname
+
+	docnames = {}
+	created = 0
+	for name, group in groups.items():
+		docname = get_account_autoname(None, name, company)
+		parent = docnames.get(group["parent"]) if group["parent"] else None
+		if frappe.db.exists("Account", docname):
+			account = frappe.get_doc("Account", docname)
+			changed = False
+			if parent and account.parent_account != parent:
+				account.parent_account = parent
+				changed = True
+			if group["account_type"] and account.account_type != group["account_type"]:
+				account.account_type = group["account_type"]
+				changed = True
+			if changed:
+				account.save()
+		else:
+			values = {
+				"doctype": "Account",
+				"company": company,
+				"account_name": name,
+				"is_group": 1,
+				"parent_account": parent,
+				"account_type": group["account_type"],
+			}
+			if not parent:
+				values.update(
+					root_type=group["root_type"],
+					report_type="Balance Sheet"
+					if group["root_type"] in ("Asset", "Liability", "Equity")
+					else "Profit and Loss",
+				)
+			account = frappe.get_doc(values)
+			# a root has no parent; ERPNext's own chart import inserts roots the same way
+			account.flags.ignore_mandatory = not parent
+			account.insert()
+			created += 1
+		docnames[name] = docname
+	log(_("{0} groups created, {1} existing groups reused.").format(created, len(docnames) - created))
+	return docnames
+
+
+def _remove_empty_groups(company, keep, log):
+	"""Delete groups that are not part of the target chart and have no accounts left, bottom up."""
+	removed = 0
+	while True:
+		empty = frappe.db.sql(
+			"""select g.name from `tabAccount` g
+			where g.company = %(company)s and g.is_group = 1 and g.name not in %(keep)s
+			and not exists (select 1 from `tabAccount` c where c.parent_account = g.name)""",
+			{"company": company, "keep": tuple(keep) or ("",)},
+			pluck=True,
+		)
+		deleted_now = 0
+		for name in empty:
+			try:
+				frappe.delete_doc("Account", name)
+				deleted_now += 1
+			except frappe.LinkExistsError:
+				frappe.clear_last_message()
+				log(_("Group {0} is empty but still used elsewhere; it stays.").format(name))
+				keep = {*keep, name}
+		removed += deleted_now
+		if not deleted_now:
+			return removed
+
+
+def _balances_by_account(company):
+	return {
+		row.account: flt(row.balance)
+		for row in frappe.db.sql(
+			"""select account, sum(debit) - sum(credit) as balance from `tabGL Entry`
+			where company = %s and is_cancelled = 0 group by account""",
+			company,
+			as_dict=True,
+		)
+	}
+
+
+def _check_balances(company, plan, before, log):
+	"""Every resulting account must hold exactly the balance the plan expects; else raise."""
+	after = _balances_by_account(company)
+	if abs(sum(before.values()) - sum(after.values())) > 0.005:
+		frappe.throw(_("The total of all ledger entries changed; the switch was rolled back."))
+
+	by_number = {
+		row.account_number: row.name
+		for row in frappe.get_all(
+			"Account", filters={"company": company, "is_group": 0}, fields=["name", "account_number"]
+		)
+		if row.account_number
+	}
+	differences = []
+	for key, expected in plan["totals"]["by_account"].items():
+		account = by_number.get(key) if key in by_number and not frappe.db.exists("Account", key) else key
+		actual = flt(after.get(account))
+		if abs(actual - flt(expected)) > 0.005:
+			differences.append(f"{account}: {expected} != {actual}")
+	if differences:
+		frappe.throw(
+			_("Balances differ after the switch; it was rolled back:")
+			+ "<br>"
+			+ "<br>".join(differences[:20])
+		)
+	log(_("Balances checked: {0} accounts, all as expected.").format(len(plan["totals"]["by_account"])))

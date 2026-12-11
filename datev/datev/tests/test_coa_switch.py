@@ -358,3 +358,187 @@ class TestDryRun(CoASwitchCase):
 		plan = coa_switch.build_plan(doc)
 		item = next(i for i in plan["renumber"] if i["account"] == receivable.account)
 		self.assertEqual(item["account_type"], "Receivable")
+
+
+STD_COMPANY = "_Test CoA Switch Std"
+STD_ABBR = "_TCSS"
+
+
+def std_account(account_name):
+	return frappe.db.get_value("Account", {"account_name": account_name, "company": STD_COMPANY}, "name")
+
+
+def setup_std_company():
+	"""Small company on ERPNext's "Standard" chart with two postings; committed once.
+
+	Switching it to SKR42 creates the whole SKR42 tree but renames only a few accounts, so the run
+	stays fast enough for a unit test.
+	"""
+	if frappe.db.exists("Company", STD_COMPANY) and frappe.db.count("GL Entry", {"company": STD_COMPANY}):
+		return
+	if not frappe.db.exists("Company", STD_COMPANY):
+		frappe.get_doc(
+			{
+				"doctype": "Company",
+				"company_name": STD_COMPANY,
+				"abbr": STD_ABBR,
+				"default_currency": "EUR",
+				"country": "Germany",
+				"create_chart_of_accounts_based_on": "Standard Template",
+				"chart_of_accounts": "Standard",
+			}
+		).insert()
+	setup_fiscal_year()
+	for debit, credit, amount in (("Cash", "Sales", 119), ("Cash", "Service", 40)):
+		je = frappe.get_doc(
+			{
+				"doctype": "Journal Entry",
+				"company": STD_COMPANY,
+				"posting_date": today(),
+				"accounts": [
+					{"account": std_account(debit), "debit_in_account_currency": amount},
+					{"account": std_account(credit), "credit_in_account_currency": amount},
+				],
+			}
+		)
+		je.insert()
+		je.submit()
+	frappe.db.commit()
+
+
+class TestRun(TestCase):
+	"""Run (#90): one transaction, balances unchanged, rolled back on any problem."""
+
+	@classmethod
+	def setUpClass(cls):
+		setup_std_company()
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+
+	def ready_switch(self):
+		doc = frappe.get_doc(
+			{"doctype": "Chart of Accounts Switch", "company": STD_COMPANY, "target_chart": SKR42}
+		).insert()
+		by_name = {row.account_name: row for row in doc.accounts}
+		# Sales and Service both become 4400 (merged), Cash becomes 1600
+		by_name["Sales"].update({"action": "Map", "target_account": "4400", "confirmed": 1})
+		by_name["Service"].update({"action": "Map", "target_account": "4400", "confirmed": 1})
+		by_name["Cash"].update({"action": "Map", "target_account": "1600", "confirmed": 1})
+		doc.save()
+		# unused accounts still referenced (Company defaults, templates) stay as they are
+		for blocker in coa_switch.build_plan(doc)["blockers"]:
+			row = next(r for r in doc.accounts if r.account == blocker["account"])
+			row.update({"action": "Keep", "confirmed": 1})
+		doc.save()
+		self.assertEqual(coa_switch.build_plan(doc)["blockers"], [])
+		return doc
+
+	def test_switch_moves_entries_and_builds_the_target_chart(self):
+		doc = self.ready_switch()
+		gl_before = frappe.db.count("GL Entry", {"company": STD_COMPANY})
+		log = coa_switch.execute_switch(doc)
+
+		sales = frappe.get_doc("Account", f"4400 - Erlöse 19 % USt - {STD_ABBR}")
+		self.assertEqual(sales.account_number, "4400")
+		self.assertEqual(sales.root_type, "Income")
+		self.assertEqual(sales.parent_account, f"Umsatzerlöse - {STD_ABBR}")
+		balance = frappe.db.sql(
+			"select sum(credit) - sum(debit) from `tabGL Entry` where account = %s and is_cancelled = 0",
+			sales.name,
+		)[0][0]
+		self.assertEqual(balance, 159)  # Sales 119 + Service 40, merged
+		self.assertFalse(std_account("Sales"))
+		self.assertFalse(std_account("Service"))
+
+		cash = frappe.db.get_value(
+			"Account", {"company": STD_COMPANY, "account_number": "1600"}, ["name", "account_type"]
+		)
+		self.assertEqual(cash, (f"1600 - Kasse - {STD_ABBR}", "Cash"))
+		self.assertEqual(frappe.db.count("GL Entry", {"company": STD_COMPANY}), gl_before)
+
+		# every SKR42 account exists; the old Standard groups are gone
+		targets = coa_switch.get_target_accounts(SKR42)
+		numbers = set(
+			frappe.get_all("Account", filters={"company": STD_COMPANY, "is_group": 0}, pluck="account_number")
+		)
+		self.assertTrue(set(targets) <= numbers)
+		self.assertFalse(frappe.db.exists("Account", f"Income - {STD_ABBR}"))
+		self.assertTrue(frappe.db.exists("Account", f"Aktiva - {STD_ABBR}"))
+		self.assertEqual(frappe.get_cached_value("Company", STD_COMPANY, "chart_of_accounts"), SKR42)
+		self.assertTrue(any("Balances checked" in line for line in log))
+
+	def test_tree_is_consistent(self):
+		doc = self.ready_switch()
+		coa_switch.execute_switch(doc)
+		broken = frappe.db.sql(
+			"""select c.name from `tabAccount` c join `tabAccount` p on p.name = c.parent_account
+			where c.company = %s and not (c.lft > p.lft and c.rgt < p.rgt)""",
+			STD_COMPANY,
+		)
+		self.assertEqual(broken, ())
+
+	def test_failed_job_rolls_back_and_marks_the_switch(self):
+		doc = self.ready_switch()
+		frappe.db.commit()
+		try:
+			original = coa_switch._check_balances
+			coa_switch._check_balances = lambda *args: frappe.throw("forced difference")
+			coa_switch.execute_switch_job(doc.name)
+		finally:
+			coa_switch._check_balances = original
+		doc.reload()
+		self.assertEqual(doc.status, "Failed")
+		self.assertIn("forced difference", doc.log)
+		self.assertTrue(std_account("Sales"))  # nothing changed
+		self.assertFalse(frappe.db.exists("Account", f"Aktiva - {STD_ABBR}"))
+		frappe.delete_doc("Chart of Accounts Switch", doc.name)
+		frappe.db.commit()
+
+	def test_a_commit_during_the_run_is_refused(self):
+		"""Frappe's rebuild_tree commits on its own above the write limit; the switch must not."""
+		doc = self.ready_switch()
+		original = coa_switch._execute_plan
+		coa_switch._execute_plan = lambda *args: frappe.db.commit()
+		try:
+			with self.assertRaises(frappe.ValidationError):
+				coa_switch.execute_switch(doc)
+		finally:
+			coa_switch._execute_plan = original
+		self.assertFalse(frappe.local.flags.coa_switch_running)
+
+	def test_write_limit_is_raised_only_during_the_run(self):
+		doc = self.ready_switch()
+		seen = []
+		original = coa_switch._execute_plan
+		coa_switch._execute_plan = lambda *args: seen.append(frappe.db.MAX_WRITES_PER_TRANSACTION) or []
+		try:
+			coa_switch.execute_switch(doc)
+		finally:
+			coa_switch._execute_plan = original
+		self.assertGreaterEqual(seen[0], coa_switch.SWITCH_MAX_WRITES)
+		self.assertLess(frappe.db.MAX_WRITES_PER_TRANSACTION, coa_switch.SWITCH_MAX_WRITES)
+
+	def test_unused_unreferenced_accounts_are_replaced_not_renamed(self):
+		doc = self.ready_switch()
+		plan = coa_switch.build_plan(doc)
+		renamed = {item["account"] for item in plan["renumber"]}
+		self.assertIn(std_account("Cash"), renamed)
+		self.assertNotIn(std_account("Cash"), plan["replace"])
+		# every account that is renamed has ledger entries or is linked somewhere
+		referenced = coa_switch.get_referenced_accounts(renamed)
+		rows = {row.account: row for row in doc.accounts}
+		self.assertTrue(all(rows[a].gl_entries or a in referenced for a in renamed))
+
+	def test_run_needs_backup_confirmation_and_no_blockers(self):
+		doc = self.ready_switch()
+		with self.assertRaises(frappe.ValidationError):
+			coa_switch.run_switch(doc.name, backup_confirmed=0)
+		next(r for r in doc.accounts if r.account_name == "Cash").confirmed = 0
+		doc.save()
+		with self.assertRaises(frappe.ValidationError):
+			coa_switch.run_switch(doc.name, backup_confirmed=1)

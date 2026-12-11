@@ -5,7 +5,13 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from datev.datev.coa_switch import build_rows, get_target_accounts, validate_rows
+from datev.datev.coa_switch import (
+	EDITABLE_STATUSES,
+	OPEN_STATUSES,
+	build_rows,
+	get_target_accounts,
+	validate_rows,
+)
 
 
 class ChartofAccountsSwitch(Document):
@@ -22,13 +28,13 @@ class ChartofAccountsSwitch(Document):
 
 	def validate(self):
 		self.validate_one_open_switch()
-		if self.status == "Draft":
+		if self.status in EDITABLE_STATUSES:
 			validate_rows(self)
 
 	def validate_one_open_switch(self):
 		other = frappe.db.get_value(
 			"Chart of Accounts Switch",
-			{"company": self.company, "status": "Draft", "name": ["!=", self.name or ""]},
+			{"company": self.company, "status": ["in", OPEN_STATUSES], "name": ["!=", self.name or ""]},
 		)
 		if other:
 			frappe.throw(
@@ -38,5 +44,5 @@ class ChartofAccountsSwitch(Document):
 			)
 
 	def check_editable(self):
-		if self.status != "Draft":
+		if self.status not in EDITABLE_STATUSES:
 			frappe.throw(_("This switch is {0} and can no longer be changed.").format(_(self.status)))

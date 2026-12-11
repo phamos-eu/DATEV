@@ -13,6 +13,12 @@
   "source_chart",
   "section_break_overview",
   "overview",
+  "section_break_run",
+  "completed_on",
+  "column_break_run",
+  "completed_by",
+  "section_break_log",
+  "log",
   "section_break_accounts",
   "accounts"
  ],
@@ -45,7 +51,7 @@
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
-   "options": "Draft\nCompleted\nFailed",
+   "options": "Draft\nQueued\nRunning\nCompleted\nFailed",
    "default": "Draft",
    "read_only": 1,
    "in_list_view": 1,
@@ -66,6 +72,42 @@
    "fieldname": "overview",
    "fieldtype": "HTML",
    "label": "Overview"
+  },
+  {
+   "fieldname": "section_break_run",
+   "fieldtype": "Section Break",
+   "label": "Run",
+   "collapsible": 1,
+   "depends_on": "eval:!['Draft'].includes(doc.status)"
+  },
+  {
+   "fieldname": "completed_on",
+   "fieldtype": "Datetime",
+   "label": "Completed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_run",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "completed_by",
+   "fieldtype": "Link",
+   "label": "Completed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_log",
+   "fieldtype": "Section Break",
+   "depends_on": "eval:doc.log"
+  },
+  {
+   "fieldname": "log",
+   "fieldtype": "Code",
+   "label": "Log",
+   "read_only": 1,
+   "description": "What the run did, or why it failed. A failed run is rolled back completely."
   },
   {
    "fieldname": "section_break_accounts",

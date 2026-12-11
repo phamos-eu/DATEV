@@ -33,7 +33,20 @@ frappe.ui.form.on("Chart of Accounts Switch", {
 		frm.set_df_property("accounts", "cannot_add_rows", true);
 		frm.set_df_property("accounts", "cannot_delete_rows", true);
 		render_overview(frm);
-		if (frm.is_new() || frm.doc.status !== "Draft") {
+		if (["Queued", "Running"].includes(frm.doc.status)) {
+			frm.dashboard.set_headline(
+				__("The switch is running in the background. This page reloads by itself.")
+			);
+			setTimeout(() => frm.reload_doc(), 10000);
+		}
+		if (frm.doc.status === "Failed") {
+			frm.dashboard.set_headline(
+				__(
+					"The last run failed and was rolled back; nothing was changed. See the log, adjust the mapping and run again."
+				)
+			);
+		}
+		if (frm.is_new() || !["Draft", "Failed"].includes(frm.doc.status)) {
 			return;
 		}
 		const group = __("Mapping");
@@ -46,6 +59,7 @@ frappe.ui.form.on("Chart of Accounts Switch", {
 		frm.add_custom_button(__("Export to Excel"), () => export_mapping(frm), group);
 		frm.add_custom_button(__("Import from Excel"), () => import_mapping(frm), group);
 		frm.add_custom_button(__("Dry Run"), () => show_dry_run(frm));
+		frm.add_custom_button(__("Run Switch"), () => run_switch(frm)).addClass("btn-primary");
 	},
 });
 
@@ -204,6 +218,7 @@ function render_plan(plan) {
 	const c = plan.counts;
 	const steps = [
 		[__("Groups to create"), c.groups],
+		[__("Unused accounts replaced by their target"), c.replace],
 		[__("Accounts renumbered"), c.renumber],
 		[__("of them via a temporary number"), c.temporary],
 		[__("Accounts merged into another"), c.merge],
@@ -261,4 +276,49 @@ function render_plan(plan) {
 		<p class="text-muted small">${__(
 			"Renumbering and merging move the ledger entries with the account; amounts do not change."
 		)}</p>`;
+}
+
+function run_switch(frm) {
+	if (frm.is_dirty()) {
+		frappe.msgprint(__("Save the mapping first."));
+		return;
+	}
+	const dialog = new frappe.ui.Dialog({
+		title: __("Run the switch"),
+		fields: [
+			{
+				fieldtype: "HTML",
+				options: `<p>${__(
+					"The switch renumbers, merges and deletes accounts of {0} in one go. Posted entries move with their accounts; amounts do not change. If anything goes wrong, nothing is changed.",
+					[frappe.utils.escape_html(frm.doc.company)]
+				)}</p><p>${__(
+					"Afterwards the only way back is a backup. Run it when nobody posts entries; ERPNext refuses while entries were posted in the last 5 minutes."
+				)}</p>`,
+			},
+			{
+				fieldtype: "Check",
+				fieldname: "backup_confirmed",
+				label: __("A current backup of the site was made"),
+			},
+		],
+		primary_action_label: __("Run Switch"),
+		primary_action: ({ backup_confirmed }) => {
+			if (!backup_confirmed) {
+				frappe.msgprint(__("Please confirm that a backup of the site was made."));
+				return;
+			}
+			frappe
+				.call({
+					method: `${SWITCH_METHOD}.run_switch`,
+					args: { name: frm.doc.name, backup_confirmed: 1 },
+					freeze: true,
+					freeze_message: __("Checking the plan..."),
+				})
+				.then(() => {
+					dialog.hide();
+					frm.reload_doc();
+				});
+		},
+	});
+	dialog.show();
 }
