@@ -45,6 +45,7 @@ frappe.ui.form.on("Chart of Accounts Switch", {
 		);
 		frm.add_custom_button(__("Export to Excel"), () => export_mapping(frm), group);
 		frm.add_custom_button(__("Import from Excel"), () => import_mapping(frm), group);
+		frm.add_custom_button(__("Dry Run"), () => show_dry_run(frm));
 	},
 });
 
@@ -173,4 +174,91 @@ function import_mapping(frm) {
 				});
 		},
 	});
+}
+
+function show_dry_run(frm) {
+	if (frm.is_dirty()) {
+		frappe.msgprint(__("Save the mapping first."));
+		return;
+	}
+	frappe
+		.call({
+			method: `${SWITCH_METHOD}.dry_run`,
+			args: { name: frm.doc.name },
+			freeze: true,
+			freeze_message: __("Checking every account..."),
+		})
+		.then(({ message: plan }) => {
+			const dialog = new frappe.ui.Dialog({
+				title: __("Dry Run: what the switch would do"),
+				size: "extra-large",
+				fields: [{ fieldtype: "HTML", fieldname: "plan" }],
+			});
+			dialog.fields_dict.plan.$wrapper.html(render_plan(plan));
+			dialog.show();
+		});
+}
+
+function render_plan(plan) {
+	const esc = frappe.utils.escape_html;
+	const c = plan.counts;
+	const steps = [
+		[__("Groups to create"), c.groups],
+		[__("Accounts renumbered"), c.renumber],
+		[__("of them via a temporary number"), c.temporary],
+		[__("Accounts merged into another"), c.merge],
+		[__("Target accounts created empty"), c.create],
+		[__("Accounts kept as they are"), c.keep],
+		[__("Unused accounts removed"), c.remove],
+	];
+	const status = c.blockers
+		? `<p class="indicator-pill red">${__("{0} blockers: the switch cannot run yet.", [
+				c.blockers,
+		  ])}</p>`
+		: `<p class="indicator-pill green">${__("No blockers: the switch can run.")}</p>`;
+
+	const list = (items, empty) =>
+		items.length
+			? `<table class="table table-bordered table-sm"><thead><tr><th>${__(
+					"Account"
+			  )}</th><th>${__("Reason")}</th></tr></thead><tbody>${items
+					.map((i) => `<tr><td>${esc(i.account)}</td><td>${esc(i.message)}</td></tr>`)
+					.join("")}</tbody></table>`
+			: `<p class="text-muted">${empty}</p>`;
+
+	const roots = Array.from(
+		new Set([...Object.keys(plan.totals.before), ...Object.keys(plan.totals.after)])
+	).sort();
+	const totals = roots
+		.map((root) => {
+			const before = plan.totals.before[root] || 0;
+			const after = plan.totals.after[root] || 0;
+			const same = Math.abs(before - after) < 0.005;
+			return `<tr><td>${esc(__(root))}</td><td class="text-right">${format_currency(
+				before
+			)}</td><td class="text-right">${format_currency(after)}</td><td>${
+				same ? "" : `<span class="indicator-pill red">${__("differs")}</span>`
+			}</td></tr>`;
+		})
+		.join("");
+
+	return `${status}
+		<h5>${__("Steps")}</h5>
+		<table class="table table-sm">${steps
+			.map(
+				([label, value]) =>
+					`<tr><td>${esc(label)}</td><td class="text-right">${value}</td></tr>`
+			)
+			.join("")}</table>
+		<h5>${__("Blockers")}</h5>${list(plan.blockers, __("None."))}
+		<h5>${__("Warnings")}</h5>${list(plan.warnings.slice(0, 100), __("None."))}
+		<h5>${__("Balance per root type")}</h5>
+		<table class="table table-sm"><thead><tr><th>${__("Root Type")}</th><th class="text-right">${__(
+		"Before"
+	)}</th><th class="text-right">${__(
+		"After"
+	)}</th><th></th></tr></thead><tbody>${totals}</tbody></table>
+		<p class="text-muted small">${__(
+			"Renumbering and merging move the ledger entries with the account; amounts do not change."
+		)}</p>`;
 }

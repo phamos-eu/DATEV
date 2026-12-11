@@ -256,7 +256,9 @@ override_whitelisted_methods = {
 # Ignore links to specified DocTypes when deleting documents
 # -----------------------------------------------------------
 
-# ignore_links_on_delete = ["Communication", "ToDo"]
+# A Chart of Accounts Switch lists every account of the company; its rows must not stop the
+# switch from deleting the unused accounts it was told to remove (GitLab #84).
+ignore_links_on_delete = ["Chart of Accounts Switch", "Chart of Accounts Switch Account"]
 
 # Request Events
 # ----------------

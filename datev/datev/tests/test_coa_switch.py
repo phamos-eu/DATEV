@@ -272,3 +272,89 @@ class TestPermissions(CoASwitchCase):
 		self.assertFalse(frappe.has_permission("Chart of Accounts Switch", "read", doc))
 		with self.assertRaises(frappe.PermissionError):
 			coa_switch.accept_proposals(doc.name)
+
+
+class TestDryRun(CoASwitchCase):
+	"""Dry run (#89): the plan the run will execute; nothing is changed."""
+
+	def ready_switch(self):
+		doc = make_switch()
+		coa_switch.accept_proposals(doc.name)
+		doc.reload()
+		self.row(doc, ODD_ACCOUNT[0]).update({"action": "Map", "target_account": "4200", "confirmed": 1})
+		doc.save()
+		# unused accounts still referenced elsewhere (Company defaults, templates) cannot be removed
+		for blocker in coa_switch.build_plan(doc)["blockers"]:
+			row = next(r for r in doc.accounts if r.account == blocker["account"])
+			self.assertEqual(row.action, "Remove", blocker)
+			row.update({"action": "Keep", "confirmed": 1})
+		doc.save()
+		return doc
+
+	def test_unconfirmed_accounts_with_entries_block(self):
+		plan = coa_switch.build_plan(make_switch())
+		blocked = {b["account"] for b in plan["blockers"]}
+		self.assertIn(account("4400"), blocked)
+		self.assertIn(account(ODD_ACCOUNT[0]), blocked)
+
+	def test_ready_mapping_has_no_blockers(self):
+		before = frappe.db.count("Account", {"company": COMPANY})
+		plan = coa_switch.dry_run(self.ready_switch().name)
+		self.assertEqual(plan["blockers"], [])
+		renumbered = {item["account"]: item for item in plan["renumber"]}
+		self.assertEqual(renumbered[account("4400")]["new_docname"], f"4400 - Erlöse 19 % USt - {ABBR}")
+		self.assertIn("4200", [item["number"] for item in plan["renumber"]])
+		self.assertTrue(plan["create"])
+		self.assertTrue(plan["groups"])
+		self.assertEqual(plan["totals"]["before"], plan["totals"]["after"])
+		self.assertEqual(plan["totals"]["by_account"]["4400"], -119)
+		self.assertEqual(frappe.db.count("Account", {"company": COMPANY}), before)  # nothing changed
+
+	def test_several_sources_are_merged_into_one_target(self):
+		doc = self.ready_switch()
+		self.row(doc, ODD_ACCOUNT[0]).target_account = "4400"
+		doc.save()
+		plan = coa_switch.build_plan(doc)
+		self.assertIn({"account": account(ODD_ACCOUNT[0]), "number": "4400"}, plan["merge"])
+		# the account that already has the number stays the main one
+		self.assertIn(account("4400"), [item["account"] for item in plan["renumber"]])
+		self.assertEqual(plan["totals"]["by_account"]["4400"], -169)
+
+	def test_swapped_numbers_need_temporary_numbers(self):
+		doc = self.ready_switch()
+		self.row(doc, "4400").target_account = "4300"
+		self.row(doc, "4300").update({"action": "Map", "target_account": "4400"})
+		doc.save()
+		plan = coa_switch.build_plan(doc)
+		temporary = {item["account"] for item in plan["renumber"] if item["temporary"]}
+		self.assertTrue({account("4400"), account("4300")} & temporary)
+		self.assertGreaterEqual(plan["counts"]["temporary"], 1)
+
+	def test_kept_account_with_a_needed_number_blocks(self):
+		doc = self.ready_switch()
+		self.row(doc, "4400").action = "Keep"
+		doc.save()
+		plan = coa_switch.build_plan(doc)
+		self.assertIn(account("4400"), {b["account"] for b in plan["blockers"]})
+
+	def test_account_in_use_cannot_be_removed(self):
+		doc = self.ready_switch()
+		frappe.db.set_value("Company", COMPANY, "write_off_account", account(UNUSED_ACCOUNT[0]))
+		plan = coa_switch.build_plan(doc)
+		self.assertIn(account(UNUSED_ACCOUNT[0]), {b["account"] for b in plan["blockers"]})
+
+	def test_different_currencies_cannot_be_merged(self):
+		doc = self.ready_switch()
+		self.row(doc, ODD_ACCOUNT[0]).target_account = "4400"
+		doc.save()
+		self.row(doc, ODD_ACCOUNT[0]).account_currency = "USD"
+		plan = coa_switch.build_plan(doc)
+		self.assertTrue(any("currencies" in b["message"] for b in plan["blockers"]))
+
+	def test_receivable_kept_type_in_plan(self):
+		doc = self.ready_switch()
+		receivable = next(r for r in doc.accounts if r.account_type == "Receivable" and r.action == "Map")
+		receivable.gl_entries = 2
+		plan = coa_switch.build_plan(doc)
+		item = next(i for i in plan["renumber"] if i["account"] == receivable.account)
+		self.assertEqual(item["account_type"], "Receivable")

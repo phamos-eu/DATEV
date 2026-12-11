@@ -538,3 +538,269 @@ def import_mapping(name, file_url):
 			changed += 1
 	doc.save()
 	return changed
+
+
+# ---------------------------------------------------------------------------
+# Plan (dry run), GitLab #89
+# ---------------------------------------------------------------------------
+
+
+def build_plan(doc):
+	"""Work out what the switch will do, without changing anything.
+
+	Returns a dict with:
+	- ``blockers``: reasons the switch cannot run; each ``{"account", "message"}``.
+	- ``warnings``: points to check that do not stop the run.
+	- ``groups``: target group accounts that will be created.
+	- ``renumber``: one source account per target; it becomes the target account (number, name,
+	  group, account type). ``temporary`` marks accounts whose new number is still taken by another
+	  account at that moment; they get a temporary number first.
+	- ``merge``: further source accounts merged into a target.
+	- ``create``: target accounts no source maps to; they are created empty.
+	- ``keep`` / ``remove``: accounts kept as they are / deleted.
+	- ``totals``: balance per root type before and after, and the expected balance per resulting
+	  account (``by_account``, keyed by target number or kept account name). The run compares
+	  against these.
+
+	The same plan is what the run executes (GitLab #90), so the dry run shows exactly that.
+	"""
+	from erpnext.accounts.doctype.account.account import get_account_autoname
+
+	targets = get_target_accounts(doc.target_chart)
+	company_currency = frappe.get_cached_value("Company", doc.company, "default_currency")
+	plan = {
+		"blockers": [],
+		"warnings": [],
+		"groups": [],
+		"renumber": [],
+		"merge": [],
+		"create": [],
+		"keep": [],
+		"remove": [],
+		"totals": {"before": {}, "after": {}, "by_account": {}},
+	}
+
+	def block(account, message):
+		plan["blockers"].append({"account": account, "message": message})
+
+	_check_company(doc, block)
+
+	sources_by_target = {}
+	for row in doc.accounts:
+		root_totals = plan["totals"]["before"]
+		root_totals[row.root_type] = flt(root_totals.get(row.root_type)) + flt(row.balance)
+
+		if row.gl_entries and not (row.action and row.confirmed):
+			block(row.account, _("Has ledger entries but no confirmed decision."))
+			continue
+		if row.action == ACTION_MAP:
+			target = targets.get(parse_target_number(row.target_account))
+			if not target or target["root_type"] != row.root_type:
+				block(
+					row.account,
+					_("Target {0} is not valid; save the mapping again.").format(row.target_account),
+				)
+				continue
+			sources_by_target.setdefault(target["number"], []).append(row)
+		elif row.action == ACTION_KEEP:
+			plan["keep"].append(row.account)
+			plan["totals"]["by_account"][row.account] = flt(row.balance)
+			if row.account_number and row.account_number in targets:
+				block(
+					row.account,
+					_(
+						"Is kept, but its number {0} is needed for {1}. Map it, or change its number first."
+					).format(row.account_number, target_label(targets[row.account_number])),
+				)
+		elif row.action == ACTION_REMOVE:
+			if row.gl_entries:
+				block(row.account, _("Has ledger entries and cannot be removed."))
+				continue
+			plan["remove"].append(row.account)
+			_check_removable(row.account, block)
+		elif not row.gl_entries:
+			plan["warnings"].append(
+				{"account": row.account, "message": _("No decision; the account stays as it is.")}
+			)
+			plan["keep"].append(row.account)
+			plan["totals"]["by_account"][row.account] = flt(row.balance)
+			if row.account_number and row.account_number in targets:
+				block(
+					row.account,
+					_("Stays as it is, but its number {0} is needed for {1}. Map or remove it.").format(
+						row.account_number, target_label(targets[row.account_number])
+					),
+				)
+
+	# one source per target becomes the target account, the others are merged into it
+	for number, target in targets.items():
+		sources = sources_by_target.get(number)
+		if not sources:
+			plan["create"].append(number)
+			plan["totals"]["by_account"][number] = 0.0
+			continue
+		main = _pick_main_source(sources, number)
+		currencies = {row.account_currency or company_currency for row in sources}
+		if len(currencies) > 1:
+			block(
+				main.account,
+				_("Accounts of different currencies ({0}) cannot be merged into {1}.").format(
+					", ".join(sorted(currencies)), target_label(target)
+				),
+			)
+		protected = {
+			row.account_type
+			for row in sources
+			if row.account_type in PROTECTED_ACCOUNT_TYPES and row.gl_entries
+		}
+		if len(protected) > 1 or (protected and len({row.account_type or "" for row in sources}) > 1):
+			block(
+				main.account,
+				_(
+					"Accounts of type {0} with ledger entries can only be merged with accounts of the same type ({1})."
+				).format(", ".join(sorted(protected)), target_label(target)),
+			)
+		account_type = target["account_type"]
+		if main.account_type in PROTECTED_ACCOUNT_TYPES and main.gl_entries:
+			account_type = main.account_type
+		plan["renumber"].append(
+			{
+				"account": main.account,
+				"number": number,
+				"name": target["name"],
+				"new_docname": get_account_autoname(number, target["name"], doc.company),
+				"groups": list(target["groups"]),
+				"account_type": account_type,
+				"tax_rate": target["tax_rate"],
+				"temporary": 0,
+			}
+		)
+		for row in sources:
+			if row is not main:
+				plan["merge"].append({"account": row.account, "number": number})
+		plan["totals"]["by_account"][number] = sum(flt(row.balance) for row in sources)
+
+	plan["groups"] = _groups_to_create(doc.company, targets, block)
+	_mark_temporary_numbers(doc.company, plan)
+
+	after = plan["totals"]["after"]
+	for row in doc.accounts:
+		if row.action in (ACTION_MAP, ACTION_KEEP) or (not row.action and not row.gl_entries):
+			after[row.root_type] = flt(after.get(row.root_type)) + flt(row.balance)
+
+	plan["counts"] = {
+		key: len(plan[key])
+		for key in ("blockers", "warnings", "groups", "renumber", "merge", "create", "keep", "remove")
+	}
+	plan["counts"]["temporary"] = len([r for r in plan["renumber"] if r["temporary"]])
+	return plan
+
+
+def _check_company(doc, block):
+	"""ERPNext renames accounts of child companies along with the parent; the switch does not."""
+	from frappe.utils.nestedset import get_ancestors_of, get_descendants_of
+
+	if get_ancestors_of("Company", doc.company) or get_descendants_of("Company", doc.company):
+		block(
+			doc.company,
+			_("Companies in a group (parent or child companies) cannot be switched with this tool."),
+		)
+	if doc.status != "Draft":
+		block(doc.name, _("The switch is {0}.").format(_(doc.status)))
+
+
+def _check_removable(account, block):
+	from frappe.model.delete_doc import check_if_doc_is_dynamically_linked, check_if_doc_is_linked
+
+	account_doc = frappe.get_doc("Account", account)
+	try:
+		check_if_doc_is_linked(account_doc)
+		check_if_doc_is_dynamically_linked(account_doc)
+	except frappe.LinkExistsError:
+		frappe.clear_last_message()
+		block(
+			account,
+			_(
+				"Is used elsewhere (for example in a template or a default) and cannot be removed. Map or keep it instead."
+			),
+		)
+
+
+def _pick_main_source(sources, number):
+	"""The source that becomes the target: one that already has the number, else the busiest."""
+	for row in sources:
+		if (row.account_number or "") == number:
+			return row
+	return sorted(sources, key=lambda row: (-cint(row.gl_entries), row.idx))[0]
+
+
+def _groups_to_create(company, targets, block):
+	"""Target groups that do not exist yet as groups of the company, in tree order.
+
+	ERPNext names a group "<name> - <abbr>" and a ledger "<number> - <name> - <abbr>", so a group
+	only clashes with an existing account of exactly that document name.
+	"""
+	from erpnext.accounts.doctype.account.account import get_account_autoname
+
+	existing = {
+		row.name: row
+		for row in frappe.get_all(
+			"Account", filters={"company": company}, fields=["name", "is_group", "root_type"]
+		)
+	}
+	groups = []
+	seen = set()
+	for target in targets.values():
+		for depth, name in enumerate(target["groups"]):
+			if name in seen:
+				continue
+			seen.add(name)
+			docname = get_account_autoname(None, name, company)
+			current = existing.get(docname)
+			if not current:
+				groups.append(name)
+			elif not current.is_group:
+				block(
+					current.name,
+					_(
+						"The target chart needs a group named {0}, but this ledger account has that name."
+					).format(frappe.bold(name)),
+				)
+			elif depth == 0 and current.root_type != target["root_type"]:
+				block(
+					current.name,
+					_("The target chart has a group {0} of root type {1}; the existing group is {2}.").format(
+						frappe.bold(name), _(target["root_type"]), _(current.root_type)
+					),
+				)
+	return groups
+
+
+def _mark_temporary_numbers(company, plan):
+	"""Flag renumberings whose new number is held by an account that only changes later.
+
+	Account numbers are unique per company. When source A gets number 4400 while source B still has
+	4400 (and moves on to another number), A first gets a temporary number; the run gives it the
+	final number once B has moved.
+	"""
+	current_number = {
+		row.name: (row.account_number or "")
+		for row in frappe.get_all("Account", filters={"company": company}, fields=["name", "account_number"])
+	}
+	moving = (
+		{r["account"] for r in plan["renumber"]} | {m["account"] for m in plan["merge"]} | set(plan["remove"])
+	)
+	holder = {number: name for name, number in current_number.items() if number}
+	for item in plan["renumber"]:
+		owner = holder.get(item["number"])
+		if owner and owner != item["account"] and owner in moving:
+			item["temporary"] = 1
+
+
+@frappe.whitelist()
+def dry_run(name):
+	"""Return the plan for the current mapping (see `build_plan`); nothing is changed."""
+	doc = _get_switch(name, "read")
+	plan = build_plan(doc)
+	plan["blockers"] = plan["blockers"][:200]
+	return plan
