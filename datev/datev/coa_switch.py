@@ -779,7 +779,7 @@ def _check_company(doc, block):
 			doc.company,
 			_("Companies in a group (parent or child companies) cannot be switched with this tool."),
 		)
-	if doc.status not in EDITABLE_STATUSES:
+	if doc.status == "Completed":
 		block(doc.name, _("The switch is {0}.").format(_(doc.status)))
 
 
@@ -1009,10 +1009,14 @@ def execute_switch(doc):
 	frappe.db.before_commit.add(_refuse_commit_during_switch)
 	max_writes = frappe.db.MAX_WRITES_PER_TRANSACTION
 	frappe.db.MAX_WRITES_PER_TRANSACTION = max(max_writes, SWITCH_MAX_WRITES)
+	# Like ERPNext's own chart import (`create_charts`): do not update the account tree on every
+	# insert and move (each update touches every account of the site), rebuild it once at the end.
+	frappe.local.flags.ignore_update_nsm = True
 	try:
 		return _execute_plan(doc, plan)
 	finally:
 		frappe.local.flags.coa_switch_running = False
+		frappe.local.flags.ignore_update_nsm = False
 		frappe.db.MAX_WRITES_PER_TRANSACTION = max_writes
 
 
@@ -1100,6 +1104,13 @@ def _execute_plan(doc, plan):
 	removed_groups = _remove_empty_groups(company, set(group_names.values()), step)
 	step(_("{0} empty old groups removed.").format(removed_groups))
 	rebuild_tree("Account")
+	# the tree was not updated while accounts moved; the next save of an account compares
+	# old_parent with parent_account, so both must agree now
+	frappe.db.sql(
+		"update `tabAccount` set old_parent = parent_account where company = %s and ifnull(old_parent, '') != ifnull(parent_account, '')",
+		company,
+	)
+	step(_("Account tree rebuilt."))
 
 	_check_balances(company, plan, before, step)
 	frappe.db.set_value("Company", company, "chart_of_accounts", doc.target_chart)

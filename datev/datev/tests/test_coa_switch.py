@@ -71,6 +71,13 @@ def setup_company():
 	frappe.db.commit()
 
 
+def drop_switches(company):
+	"""Remove switches a failed test run may have committed; they would block the next one."""
+	for name in frappe.get_all("Chart of Accounts Switch", filters={"company": company}, pluck="name"):
+		frappe.delete_doc("Chart of Accounts Switch", name, force=True)
+	frappe.db.commit()
+
+
 def make_switch(target=SKR42):
 	return frappe.get_doc(
 		{"doctype": "Chart of Accounts Switch", "company": COMPANY, "target_chart": target}
@@ -81,6 +88,7 @@ class CoASwitchCase(TestCase):
 	@classmethod
 	def setUpClass(cls):
 		setup_company()
+		drop_switches(COMPANY)
 
 	def setUp(self):
 		frappe.set_user("Administrator")
@@ -320,15 +328,23 @@ class TestDryRun(CoASwitchCase):
 		self.assertIn(account("4400"), [item["account"] for item in plan["renumber"]])
 		self.assertEqual(plan["totals"]["by_account"]["4400"], -169)
 
-	def test_swapped_numbers_need_temporary_numbers(self):
-		doc = self.ready_switch()
-		self.row(doc, "4400").target_account = "4300"
-		self.row(doc, "4300").update({"action": "Map", "target_account": "4400"})
-		doc.save()
-		plan = coa_switch.build_plan(doc)
-		temporary = {item["account"] for item in plan["renumber"] if item["temporary"]}
-		self.assertTrue({account("4400"), account("4300")} & temporary)
-		self.assertGreaterEqual(plan["counts"]["temporary"], 1)
+	def test_taken_numbers_need_temporary_numbers(self):
+		"""A target number still held by an account that moves later needs a temporary number."""
+		plan = {
+			"renumber": [
+				{"account": account("4400"), "number": "4300", "temporary": 0},
+				{"account": account("4300"), "number": "4400", "temporary": 0},
+				{"account": account("1800"), "number": "1810", "temporary": 0},
+			],
+			"merge": [],
+			"remove": [],
+			"replace": [],
+		}
+		coa_switch._mark_temporary_numbers(COMPANY, plan)
+		flags = {item["account"]: item["temporary"] for item in plan["renumber"]}
+		self.assertEqual(flags[account("4400")], 1)  # 4300 is held by an account that moves later
+		self.assertEqual(flags[account("4300")], 1)
+		self.assertEqual(flags[account("1800")], 0)  # 1810 is held by an account that stays
 
 	def test_kept_account_with_a_needed_number_blocks(self):
 		doc = self.ready_switch()
@@ -406,12 +422,13 @@ def setup_std_company():
 	frappe.db.commit()
 
 
-class TestRun(TestCase):
-	"""Run (#90): one transaction, balances unchanged, rolled back on any problem."""
+class StdCompanyCase(TestCase):
+	"""Small company on the Standard chart, ready to switch to SKR42."""
 
 	@classmethod
 	def setUpClass(cls):
 		setup_std_company()
+		drop_switches(STD_COMPANY)
 
 	def setUp(self):
 		frappe.set_user("Administrator")
@@ -437,6 +454,10 @@ class TestRun(TestCase):
 		doc.save()
 		self.assertEqual(coa_switch.build_plan(doc)["blockers"], [])
 		return doc
+
+
+class TestRun(StdCompanyCase):
+	"""Run (#90): one transaction, balances unchanged, rolled back on any problem."""
 
 	def test_switch_moves_entries_and_builds_the_target_chart(self):
 		doc = self.ready_switch()
@@ -485,19 +506,18 @@ class TestRun(TestCase):
 	def test_failed_job_rolls_back_and_marks_the_switch(self):
 		doc = self.ready_switch()
 		frappe.db.commit()
+		original = coa_switch._check_balances
 		try:
-			original = coa_switch._check_balances
 			coa_switch._check_balances = lambda *args: frappe.throw("forced difference")
 			coa_switch.execute_switch_job(doc.name)
+			doc.reload()
+			self.assertEqual(doc.status, "Failed")
+			self.assertIn("forced difference", doc.log)
+			self.assertTrue(std_account("Sales"))  # nothing changed
+			self.assertFalse(frappe.db.exists("Account", f"Aktiva - {STD_ABBR}"))
 		finally:
 			coa_switch._check_balances = original
-		doc.reload()
-		self.assertEqual(doc.status, "Failed")
-		self.assertIn("forced difference", doc.log)
-		self.assertTrue(std_account("Sales"))  # nothing changed
-		self.assertFalse(frappe.db.exists("Account", f"Aktiva - {STD_ABBR}"))
-		frappe.delete_doc("Chart of Accounts Switch", doc.name)
-		frappe.db.commit()
+			drop_switches(STD_COMPANY)
 
 	def test_a_commit_during_the_run_is_refused(self):
 		"""Frappe's rebuild_tree commits on its own above the write limit; the switch must not."""
