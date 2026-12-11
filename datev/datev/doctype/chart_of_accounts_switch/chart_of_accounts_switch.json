@@ -1,0 +1,124 @@
+{
+ "actions": [],
+ "autoname": "format:CoA-{company}-{###}",
+ "creation": "2026-12-11 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "target_chart",
+  "column_break_1",
+  "status",
+  "source_chart",
+  "section_break_overview",
+  "overview",
+  "section_break_accounts",
+  "accounts"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "set_only_once": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Company whose chart of accounts is switched."
+  },
+  {
+   "fieldname": "target_chart",
+   "fieldtype": "Autocomplete",
+   "label": "Target Chart of Accounts",
+   "reqd": 1,
+   "set_only_once": 1,
+   "in_list_view": 1,
+   "description": "Chart of accounts template the company switches to, for example SKR42 mit Kontonummern."
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nCompleted\nFailed",
+   "default": "Draft",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "source_chart",
+   "fieldtype": "Data",
+   "label": "Current Chart of Accounts",
+   "read_only": 1,
+   "description": "Template the company was created with. Used to find a mapping shipped with the app."
+  },
+  {
+   "fieldname": "section_break_overview",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "overview",
+   "fieldtype": "HTML",
+   "label": "Overview"
+  },
+  {
+   "fieldname": "section_break_accounts",
+   "fieldtype": "Section Break",
+   "label": "Ledger Accounts"
+  },
+  {
+   "fieldname": "accounts",
+   "fieldtype": "Table",
+   "label": "Ledger Accounts",
+   "options": "Chart of Accounts Switch Account",
+   "description": "One row per ledger account of the company. Work through the rows that need a decision; use the filter row above the table to find them."
+  }
+ ],
+ "grid_page_length": 100,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-11 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DATEV",
+ "name": "Chart of Accounts Switch",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "System Manager"
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "Accounts Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "company",
+ "track_changes": 1
+}

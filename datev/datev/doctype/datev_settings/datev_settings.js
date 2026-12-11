@@ -13,6 +13,11 @@ frappe.ui.form.on("DATEV Settings", {
 				open_fill_datev_fields_dialog(frm)
 			);
 		}
+		if (!frm.is_new()) {
+			frm.add_custom_button(__("Switch Chart of Accounts"), () =>
+				frappe.new_doc("Chart of Accounts Switch", { company: frm.doc.name })
+			);
+		}
 		if (!frm.is_new() && frm.doc.personenkonto_mode) {
 			frm.add_custom_button(__("Assign Personenkonten"), () =>
 				open_assign_personenkonten_dialog(frm)
