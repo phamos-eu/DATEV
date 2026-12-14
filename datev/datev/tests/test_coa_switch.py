@@ -186,6 +186,18 @@ class TestMappingOverview(CoASwitchCase):
 		unused = [r for r in doc.accounts if not r.gl_entries and not r.warning]
 		self.assertFalse(any(r.confirmed for r in unused))
 
+	def test_confirm_warning_confirms_only_rows_with_that_warning(self):
+		doc = make_switch()
+		rows = [r for r in doc.accounts if r.warning and r.action]
+		self.assertTrue(rows)
+		warning = rows[0].warning
+		same = {r.name for r in rows if r.warning == warning}
+		self.assertEqual(coa_switch.confirm_warning(doc.name, warning), len(same))
+		doc.reload()
+		for row in doc.accounts:
+			if row.warning:
+				self.assertEqual(bool(row.confirmed), row.name in same, row.account)
+
 	def test_warnings_are_not_accepted_in_bulk(self):
 		doc = make_switch()
 		with self.assertRaises(frappe.ValidationError):

@@ -22,7 +22,7 @@ Every account row is in exactly one of the three row steps: a row with a warning
    - **Keep**: the account stays as it is, with number, name and group. Personenkonten (numbers longer than the target chart's) are proposed as Keep.
    - **Remove**: the account is deleted. Only for accounts without ledger entries.
    - Every account with ledger entries needs a **confirmed** decision. *Accept all in this step* confirms the proposals; rows without a proposal need a decision first.
-3. **Warnings.** Rows whose decision needs a second look; the warning is shown as a column. Confirm each row or change it; there is no bulk accept here.
+3. **Warnings.** Rows whose decision needs a second look; the warning is shown as a column. Confirm each row or change it. When the same warning is on several open rows, the step lists it once with its rows and *Confirm these n rows*: read it once, confirm all rows it applies to. There is no accept-all for the whole step.
 4. **Unused accounts.** One summary line ("957 unused accounts: 727 mapped, 0 kept, 230 removed"); *Show the list* opens the rows. They follow their proposal; change a row only where the proposal is wrong. *Accept all in this step* marks them as checked; it is optional.
    *Number ranges* (only when the account number length changes): the Debitoren and Kreditoren ranges and the 9090 / 9000 accounts for the new length, proposed from DATEV Settings.
 5. **Steuerberater review** (optional). *Export to Excel* for the Steuerberater, *Import from Excel* after their changes (Action, Target Account, Confirmed).

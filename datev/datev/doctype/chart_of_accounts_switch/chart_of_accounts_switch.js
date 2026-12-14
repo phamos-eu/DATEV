@@ -443,6 +443,10 @@ const STEP_ACTIONS = {
 	import: (frm) => import_mapping(frm),
 	dry_run: (frm) => run_dry_run(frm),
 	keep_in_use: (frm) => keep_accounts_in_use(frm),
+	confirm_warning: (frm, button) => {
+		const group = frm.coa_warning_groups[cint(button.getAttribute("data-group"))];
+		confirm_warning(frm, group.warning);
+	},
 	toggle_table: (frm) => {
 		frm.coa_table_view = !frm.coa_table_view;
 		show_step(frm, frm.wizard_step);
@@ -575,7 +579,7 @@ function render_wizard(frm) {
 			show_step(frm, $(event.currentTarget).attr("data-step"));
 		})
 		.on("click.coa_wizard", "[data-action]", (event) => {
-			STEP_ACTIONS[$(event.currentTarget).attr("data-action")](frm);
+			STEP_ACTIONS[$(event.currentTarget).attr("data-action")](frm, event.currentTarget);
 		})
 		.on("change.coa_wizard", "[data-check]", (event) => {
 			set_after_check(
@@ -646,6 +650,72 @@ function accept_step(frm, step) {
 	}
 }
 
+// the same warning on several open rows: read it once, confirm all of them (Warnings step)
+function warning_groups(frm) {
+	const editable = ["Draft", "Failed"].includes(frm.doc.status);
+	const groups = {};
+	for (const row of frm.doc.accounts || []) {
+		if (row_step(row) === "warnings" && row.action && !row.confirmed) {
+			(groups[row.warning] = groups[row.warning] || []).push(row);
+		}
+	}
+	frm.coa_warning_groups = Object.entries(groups)
+		.filter(([, rows]) => rows.length > 1)
+		.map(([warning, rows]) => ({ warning, rows }))
+		.sort((a, b) => b.rows.length - a.rows.length);
+	if (!editable || !frm.coa_warning_groups.length) {
+		return "";
+	}
+	const esc = frappe.utils.escape_html;
+	const items = frm.coa_warning_groups
+		.map(
+			(group, index) => `<div style="${INSTRUCTION_STYLE} ${
+				TONES.yellow
+			} display: flex; gap: var(--margin-sm); align-items: flex-start; justify-content: space-between; flex-wrap: wrap">
+				<div style="flex: 1; min-width: 240px">
+					<div>${esc(group.warning)}</div>
+					<details class="small"><summary>${esc(__("{0} rows", [group.rows.length]))}</summary>${group.rows
+				.map(
+					(r) =>
+						`<div>${esc(r.account_number || "")} ${esc(
+							r.account_name || r.account
+						)} → ${esc(r.target_account || __(r.action))}</div>`
+				)
+				.join("")}</details>
+				</div>
+				<button type="button" class="btn btn-xs btn-default" data-action="confirm_warning" data-group="${index}">${esc(
+				__("Confirm these {0} rows", [group.rows.length])
+			)}</button>
+			</div>`
+		)
+		.join("");
+	return `<h6>${esc(__("Warnings on several rows"))}</h6>
+		<p class="text-muted small">${esc(
+			__(
+				"Read the warning and the rows it applies to; if it is fine for all of them, confirm them at once. The other rows are below."
+			)
+		)}</p>
+		${items}`;
+}
+
+function confirm_warning(frm, warning) {
+	const confirm = () =>
+		frappe
+			.xcall(`${SWITCH_METHOD}.confirm_warning`, { name: frm.doc.name, warning })
+			.then((count) => {
+				frappe.show_alert({
+					message: __("{0} rows confirmed", [count]),
+					indicator: "green",
+				});
+				frm.reload_doc();
+			});
+	if (frm.is_dirty()) {
+		frm.save().then(confirm);
+	} else {
+		confirm();
+	}
+}
+
 function call_and_reload(frm, method) {
 	frappe
 		.xcall(`${SWITCH_METHOD}.${method}`, { name: frm.doc.name })
@@ -686,6 +756,9 @@ function step_body(frm, key) {
 	}
 	if (key === "unused") {
 		return unused_summary(frm);
+	}
+	if (key === "warnings") {
+		return warning_groups(frm);
 	}
 	if (key === "setup" || key === "numbers") {
 		return length_example(frm);

@@ -2849,3 +2849,25 @@ msgstr "Bestätigen oder ändern."
 #: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
 msgid "Personenkonto: stays as it is (Keep)."
 msgstr "Personenkonto: bleibt, wie es ist (Behalten)."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Warnings on several rows"
+msgstr "Warnungen auf mehreren Zeilen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Read the warning and the rows it applies to; if it is fine for all of "
+"them, confirm them at once. The other rows are below."
+msgstr ""
+"Warnung und betroffene Zeilen lesen; passt sie für alle, sie gemeinsam"
+" bestätigen. Die übrigen Zeilen stehen darunter."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} rows"
+msgstr "{0} Zeilen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Confirm these {0} rows"
+msgstr "Diese {0} Zeilen bestätigen"

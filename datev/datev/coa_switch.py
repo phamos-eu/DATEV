@@ -529,6 +529,25 @@ def accept_step(name, step):
 
 
 @frappe.whitelist()
+def confirm_warning(name, warning):
+	"""Confirm the open rows that carry exactly this warning and have a decision (Warnings step).
+
+	The person reads the warning once and confirms every row it applies to, instead of ticking the
+	same text row by row. Rows without an action stay open; they need a decision first.
+	"""
+	doc = _get_switch(name)
+	doc.check_editable()
+	count = 0
+	for row in doc.accounts:
+		if row.warning and row.warning == warning and row.action and not row.confirmed:
+			row.confirmed = 1
+			count += 1
+	if count:
+		doc.save()
+	return count
+
+
+@frappe.whitelist()
 def keep_accounts_in_use(name):
 	"""Fix the dry run's "is used elsewhere" blockers: those unused accounts are kept, not removed.
 
