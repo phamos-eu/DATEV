@@ -1826,7 +1826,7 @@ msgstr "Behält den Kontotyp {0}: ERPNext ändert ihn bei Konten mit Buchungen n
 
 #: datev/datev/coa_switch.py
 msgid "Account type changes from {0} to {1}."
-msgstr "Der Kontotyp ändert sich von {0} zu {1}."
+msgstr "Kontotyp ändert sich: {0} → {1}."
 
 #: datev/datev/coa_switch.py
 msgid "Row {0}: {1} has ledger entries and cannot be removed."

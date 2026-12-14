@@ -673,7 +673,7 @@ function warning_groups(frm) {
 				TONES.yellow
 			} display: flex; gap: var(--margin-sm); align-items: flex-start; justify-content: space-between; flex-wrap: wrap">
 				<div style="flex: 1; min-width: 240px">
-					<div>${esc(group.warning)}</div>
+					<div>${esc(row_warning(frm, group.rows[0]))}</div>
 					<details class="small"><summary>${esc(__("{0} rows", [group.rows.length]))}</summary>${group.rows
 				.map(
 					(r) =>
@@ -942,8 +942,15 @@ function decision_card(frm, row) {
 	</div>`;
 }
 
+// a row's warning in the reader's language: the server translates the stored English text on load
+function row_warning(frm, row) {
+	const translated = (frm.doc.__onload || {}).warnings || {};
+	return translated[row.name] || row.warning || "";
+}
+
 // what the row says and what the person has to do with it
-function row_instruction(row) {
+function row_instruction(frm, row) {
+	const warning = row_warning(frm, row);
 	const target = row.target_account || __("a target account");
 	const decision =
 		row.action === "Map to Target"
@@ -954,13 +961,13 @@ function row_instruction(row) {
 	if (row.confirmed && row.action) {
 		return {
 			tone: "green",
-			text: `${__("Confirmed: {0}.", [decision])} ${row.warning || ""}`.trim(),
+			text: `${__("Confirmed: {0}.", [decision])} ${warning}`.trim(),
 		};
 	}
-	if (row.warning) {
+	if (warning) {
 		return {
 			tone: "yellow",
-			text: `${row.warning} ${__("Check it, then confirm the row or change the decision.")}`,
+			text: `${warning} ${__("Check it, then confirm the row or change the decision.")}`,
 		};
 	}
 	if (!row.action) {
@@ -982,8 +989,8 @@ function row_instruction(row) {
 }
 
 // updates the parts of a card that follow its row, without touching the field being edited
-function update_card($card, row) {
-	const { tone, text } = row_instruction(row);
+function update_card(frm, $card, row) {
+	const { tone, text } = row_instruction(frm, row);
 	$card.find("[data-instruction]").attr("style", `${INSTRUCTION_STYLE} ${TONES[tone]}`);
 	$card.find("[data-instruction]").text(text);
 	$card.find('[data-field="action"]').val(row.action || "");
@@ -1000,11 +1007,11 @@ function bind_decision_list(frm, $list) {
 	const cdt = "Chart of Accounts Switch Account";
 	const row_of = (el) => locals[cdt][$(el).closest("[data-row]").attr("data-row")];
 	const after_change = (row) => {
-		update_card($list.find(`[data-row="${row.name}"]`), row);
+		update_card(frm, $list.find(`[data-row="${row.name}"]`), row);
 		render_wizard(frm);
 	};
 	$list.find("[data-row]").each(function () {
-		update_card($(this), locals[cdt][this.getAttribute("data-row")]);
+		update_card(frm, $(this), locals[cdt][this.getAttribute("data-row")]);
 	});
 	$list
 		.on("change", '[data-field="action"]', function () {

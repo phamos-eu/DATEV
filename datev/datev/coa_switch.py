@@ -386,7 +386,6 @@ def validate_rows(doc):
 		row.warning = ""
 		row.target_number = ""
 		row.target_account_type = ""
-		warnings = []
 
 		if row.action == ACTION_MAP:
 			target = targets.get(parse_target_number(row.target_account))
@@ -413,20 +412,6 @@ def validate_rows(doc):
 			row.target_account = target_label(target)
 			row.target_number = target["number"]
 			row.target_account_type = target["account_type"]
-			if (row.account_type or "") != target["account_type"]:
-				if row.gl_entries and row.account_type in PROTECTED_ACCOUNT_TYPES:
-					warnings.append(
-						_(
-							"Keeps account type {0}: ERPNext does not change it on accounts with ledger entries."
-						).format(_(row.account_type))
-					)
-				else:
-					warnings.append(
-						_("Account type changes from {0} to {1}.").format(
-							_(row.account_type) if row.account_type else _("none"),
-							_(target["account_type"]) if target["account_type"] else _("none"),
-						)
-					)
 		elif row.action == ACTION_REMOVE:
 			if row.gl_entries:
 				errors.append(
@@ -437,26 +422,66 @@ def validate_rows(doc):
 			row.target_account = ""
 		elif row.action == ACTION_KEEP:
 			row.target_account = ""
-			if row.account_number and row.account_number in targets:
-				warnings.append(
-					_("Number {0} is also used by {1} in the target chart.").format(
-						row.account_number, frappe.bold(target_label(targets[row.account_number]))
-					)
-				)
 		else:
 			row.target_account = ""
 			row.confirmed = 0
-			if row.account_number and row.account_number in targets:
-				warnings.append(
-					_(
-						"Number {0} means {1} in the target chart; check whether that is the same account."
-					).format(row.account_number, frappe.bold(target_label(targets[row.account_number])))
-				)
 
-		row.warning = "\n".join(warnings)
+		# stored in English, so the same warning has the same text for every user (the Warnings
+		# step groups rows by it); `translated_warnings` gives the text in the reader's language
+		row.warning = "\n".join(row_warnings(row, targets, _=_as_is))
 
 	if errors:
 		frappe.throw("<br>".join(errors[:20]), title=_("Mapping cannot be saved"))
+
+
+def _as_is(message):
+	"""Marks nothing and translates nothing: the warnings are stored in English."""
+	return message
+
+
+def row_warnings(row, targets, _=_):
+	"""The warnings of a row after `validate_rows` resolved its target; plain text, no HTML.
+
+	``_`` is the translation function: `_as_is` for the stored English text, Frappe's ``_`` for the
+	reader's language. Named ``_`` so the messages stay marked for translation.
+	"""
+	warnings = []
+	target = targets.get(row.target_number) if row.action == ACTION_MAP else None
+	if target and (row.account_type or "") != target["account_type"]:
+		if row.gl_entries and row.account_type in PROTECTED_ACCOUNT_TYPES:
+			warnings.append(
+				_(
+					"Keeps account type {0}: ERPNext does not change it on accounts with ledger entries."
+				).format(_(row.account_type))
+			)
+		else:
+			warnings.append(
+				_("Account type changes from {0} to {1}.").format(
+					_(row.account_type) if row.account_type else _("none"),
+					_(target["account_type"]) if target["account_type"] else _("none"),
+				)
+			)
+	elif row.action == ACTION_KEEP and row.account_number in targets:
+		warnings.append(
+			_("Number {0} is also used by {1} in the target chart.").format(
+				row.account_number, target_label(targets[row.account_number])
+			)
+		)
+	elif not row.action and row.account_number in targets:
+		warnings.append(
+			_("Number {0} means {1} in the target chart; check whether that is the same account.").format(
+				row.account_number, target_label(targets[row.account_number])
+			)
+		)
+	return warnings
+
+
+def translated_warnings(doc):
+	"""The rows' warnings in the reader's language, by row name; for the form (`onload`)."""
+	if (frappe.local.lang or "en") == "en":
+		return {}
+	targets = get_target_accounts(doc.target_chart)
+	return {row.name: "\n".join(row_warnings(row, targets)) for row in doc.accounts if row.warning}
 
 
 def row_step(row):

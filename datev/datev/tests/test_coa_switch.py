@@ -198,6 +198,18 @@ class TestMappingOverview(CoASwitchCase):
 			if row.warning:
 				self.assertEqual(bool(row.confirmed), row.name in same, row.account)
 
+	def test_warnings_are_stored_in_english_and_shown_translated(self):
+		frappe.local.lang = "de"
+		try:
+			doc = make_switch()
+			row = next(r for r in doc.accounts if r.warning.startswith("Account type changes"))
+			self.assertNotIn("<", row.warning)
+			translated = coa_switch.translated_warnings(doc)[row.name]
+			self.assertTrue(translated.startswith("Kontotyp ändert sich"), translated)
+		finally:
+			frappe.local.lang = "en"
+		self.assertEqual(coa_switch.translated_warnings(doc), {})
+
 	def test_warnings_are_not_accepted_in_bulk(self):
 		doc = make_switch()
 		with self.assertRaises(frappe.ValidationError):

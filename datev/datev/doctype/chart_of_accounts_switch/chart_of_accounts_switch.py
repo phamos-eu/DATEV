@@ -10,6 +10,7 @@ from datev.datev.coa_switch import (
 	OPEN_STATUSES,
 	build_rows,
 	get_target_accounts,
+	translated_warnings,
 	validate_rows,
 )
 from datev.datev.coa_switch_length import set_defaults, validate_length
@@ -31,6 +32,8 @@ class ChartofAccountsSwitch(Document):
 		# switches made before GitLab #99 get the current account number length shown
 		if self.status in EDITABLE_STATUSES:
 			set_defaults(self)
+		# warnings are stored in English (GitLab #94); the form shows them in the reader's language
+		self.set_onload("warnings", translated_warnings(self))
 
 	def validate(self):
 		self.validate_one_open_switch()
