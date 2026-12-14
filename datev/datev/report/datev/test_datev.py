@@ -649,7 +649,7 @@ class TestDatevSalesInvoiceGrouping(TestCase):
 				return_value=mapped_transactions,
 			) as map_mock,
 		):
-			columns, data = execute(filters)
+			columns, data = execute(filters)[:2]
 
 		self.assertEqual(
 			[column["fieldname"] for column in columns[:5]],

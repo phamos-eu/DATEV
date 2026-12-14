@@ -1,8 +1,10 @@
 # Copyright (c) 2023, phamos GmbH and contributors
 # For license information, please see license.txt
 
+import frappe
 from frappe import _, throw
 from frappe.model.document import Document
+from frappe.utils import cint
 
 from datev.datev.account import has_automatic_accounts, msgprint_net_amount_basis_warning
 from datev.datev.master_data import is_party_tax_id_field
@@ -10,7 +12,17 @@ from datev.datev.party_account import validate_personenkonto_settings
 
 
 class DATEVSettings(Document):
+	@property
+	def personenkonto_length(self):
+		"""DATEV gives a Personenkonto one digit more than a Sachkonto (GitLab #95)."""
+		return cint(self.account_number_length) + 1
+
+	def onload(self):
+		self.set_onload("has_gl_entries", company_has_gl_entries(self.client))
+
 	def validate(self):
+		self.validate_account_number_length_change()
+
 		if (
 			self.temporary_against_account_number
 			and len(self.temporary_against_account_number) != self.account_number_length
@@ -56,3 +68,28 @@ class DATEVSettings(Document):
 
 		if self.invoice_amount_basis != "gross" and has_automatic_accounts(self.client):
 			msgprint_net_amount_basis_warning()
+
+	def validate_account_number_length_change(self):
+		"""
+		Keep the Account Number Length once the company has bookings (GitLab #95).
+
+		Changing it alone renumbers nothing: existing Personenkonten would no longer
+		be longer than a Sachkonto, and the export would treat them as Sachkonten.
+		The length may only change together with the accounts.
+		"""
+		before = self.get_doc_before_save()
+		if not before or cint(before.account_number_length) == cint(self.account_number_length):
+			return
+		if company_has_gl_entries(self.client):
+			throw(
+				_(
+					"{0} already has bookings, so the Account Number Length stays {1}. Changing it "
+					"alone would renumber no account, and the export would mix up Sachkonten and "
+					"Personenkonten. The length can only change together with the accounts."
+				).format(frappe.bold(self.client), before.account_number_length),
+				title=_("Account Number Length locked"),
+			)
+
+
+def company_has_gl_entries(company):
+	return bool(company and frappe.db.exists("GL Entry", {"company": company}))

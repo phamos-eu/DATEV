@@ -217,12 +217,54 @@ COLUMNS = [
 def execute(filters=None):
 	"""Entry point for frappe."""
 	data = []
+	message = None
 	if filters and validate(filters):
 		filters.update(get_datev_export_filter_values(filters.get("company")))
-		data = prepare_buchungsstapel_transactions(filters)
-		data = [[row.get(column.get("fieldname")) for column in COLUMNS] for row in data]
+		transactions = prepare_buchungsstapel_transactions(filters)
+		length = frappe.db.get_value("DATEV Settings", filters.get("company"), "account_number_length")
+		wrong = get_account_numbers_with_wrong_length(transactions, length)
+		if wrong:
+			message = '<div class="alert alert-warning">{}</div>'.format(
+				get_wrong_length_message(wrong, length)
+			)
+		data = [[row.get(column.get("fieldname")) for column in COLUMNS] for row in transactions]
 
-	return COLUMNS, data
+	return COLUMNS, data, message
+
+
+def get_account_numbers_with_wrong_length(transactions, account_number_length):
+	"""
+	Konto / Gegenkonto numbers DATEV can't place (GitLab #95).
+
+	With Sachkontenlänge L, a Sachkonto has L digits and a Personenkonto L + 1.
+	Any other length makes the batch inconsistent: DATEV reads the number as
+	the wrong kind of account, or refuses it.
+	"""
+	length = cint(account_number_length) or 4
+	allowed = {length, length + 1}
+	numbers = set()
+	for row in transactions:
+		for column in ACCOUNT_MAP_COLUMNS:
+			number = cstr(row.get(column)).strip()
+			if number and len(number) not in allowed:
+				numbers.add(number)
+	return sorted(numbers)
+
+
+def get_wrong_length_message(numbers, account_number_length):
+	length = cint(account_number_length) or 4
+	return _(
+		"These account numbers have neither {0} digits (Sachkonto) nor {1} (Personenkonto), "
+		"as the Account Number Length {0} requires: {2}"
+	).format(length, length + 1, ", ".join(escape_html(n) for n in numbers))
+
+
+def assert_account_number_lengths(transactions, filters):
+	"""Stop an export whose Konto / Gegenkonto numbers don't fit the Account Number Length (GitLab #95)."""
+	length = filters.get("account_number_length")
+	wrong = get_account_numbers_with_wrong_length(transactions, length)
+	if wrong:
+		frappe.throw(get_wrong_length_message(wrong, length), title=_("Account numbers don't fit"))
 
 
 def get_datev_export_filter_values(company):
@@ -436,6 +478,7 @@ def build_datev_export_filters(company, from_date, to_date, voucher_type=None):
 
 def get_datev_csv_files(filters):
 	transactions = prepare_buchungsstapel_transactions(filters)
+	assert_account_number_lengths(transactions, filters)
 	# Master data only for what the Buchungsstapel uses (GitLab #76)
 	used = collect_used_master_data(transactions, filters)
 	account_names = get_account_names(filters, used["account_numbers"])
