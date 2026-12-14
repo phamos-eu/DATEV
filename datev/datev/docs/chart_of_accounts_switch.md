@@ -6,16 +6,22 @@ Start it from **DATEV Settings → Switch Chart of Accounts**. Only System Manag
 
 ## Steps
 
-1. **Pick the target chart and save.** Every ledger account of the company is loaded with its ledger entries, balance and a proposal.
-2. **Decide per account.** The overview at the top counts what is still open.
+The switch is a wizard (GitLab #94): a row of steps above the table, each with its own rows and buttons. Back and Next move between them; a step's count shows the rows still open (orange: must be done, yellow: needs a look, blue: optional, ✓: done). The coloured counts below the steps open the step they belong to. The switch opens on the first step that still has open rows; nothing about the step is stored.
+
+Every account row is in exactly one of the three row steps: a row with a warning in *Warnings*, any other row with ledger entries in *Accounts with bookings*, the rest in *Unused accounts*. Saving recomputes the warnings, so a row can move between steps after a save.
+
+1. **Setup.** Pick the target chart and save. Every ledger account of the company is loaded with its ledger entries, balance and a proposal. *Reload Accounts* brings in accounts created since; decisions already taken stay.
+2. **Accounts with bookings.** Decide per account and confirm it.
    - **Map to Target**: the account becomes an account of the target chart. One account is renumbered and renamed; further accounts with the same target are merged into it.
    - **Keep**: the account stays as it is, with number, name and group. Personenkonten (numbers longer than the target chart's) are proposed as Keep.
    - **Remove**: the account is deleted. Only for accounts without ledger entries.
-   - Every account with ledger entries needs a **confirmed** decision. *Accept Proposals* confirms all proposals at once; check the warnings first.
-3. **Export to Excel** for the Steuerberater, **Import from Excel** after their changes (Action, Target Account, Confirmed).
-4. **Dry Run** shows the plan: groups to create, accounts renumbered or merged, target accounts created empty, kept and removed accounts, the balance per root type before and after, and every blocker.
-5. **Run Switch** after a backup of the site, at a time nobody posts entries. It runs in the background, in one transaction: if anything goes wrong, nothing is changed and the switch is marked *Failed* with the log.
-6. **After the run**: *Check Default Accounts* (suggests the new chart's account for defaults that point to kept accounts or are empty), then *Refresh DATEV Fields* (opens Fill DATEV Fields with "refresh" ticked, because submitted documents still hold the old DATEV account numbers), then export one old and one new month.
+   - Every account with ledger entries needs a **confirmed** decision.
+3. **Warnings.** Rows whose decision needs a second look; the warning is shown as a column. Confirm each row or change it.
+4. **Unused accounts.** Accounts without ledger entries follow their proposal; change a row only where the proposal is wrong.
+5. **Steuerberater review** (optional). *Export to Excel* for the Steuerberater, *Import from Excel* after their changes (Action, Target Account, Confirmed).
+6. **Dry run.** Shows the plan: groups to create, accounts renumbered or merged, target accounts created empty, kept and removed accounts, the balance per root type before and after, and every blocker.
+7. **Run** after a backup of the site, at a time nobody posts entries. It runs in the background, in one transaction: if anything goes wrong, nothing is changed and the switch is marked *Failed* with the log.
+8. **After the switch.** *Check Default Accounts* (suggests the new chart's account for defaults that point to kept accounts or are empty), then *Refresh DATEV Fields* (opens Fill DATEV Fields with "refresh" ticked, because submitted documents still hold the old DATEV account numbers), then export one old and one new month.
 
 ## Proposals
 

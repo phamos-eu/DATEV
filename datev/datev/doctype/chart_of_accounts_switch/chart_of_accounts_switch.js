@@ -32,47 +32,26 @@ frappe.ui.form.on("Chart of Accounts Switch", {
 		// rows come from the company's accounts only (Reload Accounts), never by hand
 		frm.set_df_property("accounts", "cannot_add_rows", true);
 		frm.set_df_property("accounts", "cannot_delete_rows", true);
-		render_overview(frm);
+		setup_step_filter(frm);
+		if (frm.wizard_doc !== frm.doc.name) {
+			// another switch, or the first load: start at the step the data points to
+			frm.wizard_doc = frm.doc.name;
+			frm.wizard_step = null;
+		}
+		if (!frm.wizard_step || is_locked_step(frm)) {
+			frm.wizard_step = current_step(frm);
+		}
 		if (["Queued", "Running"].includes(frm.doc.status)) {
-			frm.dashboard.set_headline(
-				__("The switch is running in the background. This page reloads by itself.")
-			);
 			setTimeout(() => frm.reload_doc(), 10000);
 		}
-		if (frm.doc.status === "Failed") {
-			frm.dashboard.set_headline(
-				__(
-					"The last run failed and was rolled back; nothing was changed. See the log, adjust the mapping and run again."
-				)
+		if (!frm.is_new() && ["Draft", "Failed"].includes(frm.doc.status)) {
+			frm.add_custom_button(
+				__("Accept Proposals"),
+				() => accept_proposals(frm),
+				__("Mapping")
 			);
 		}
-		if (frm.doc.status === "Completed") {
-			frm.add_custom_button(__("Check Default Accounts"), () => show_default_accounts(frm));
-			frm.add_custom_button(__("Refresh DATEV Fields"), () => {
-				// DATEV Settings opens its Fill DATEV Fields dialog with "refresh" ticked
-				frappe.route_options = { refresh_datev_fields: 1 };
-				frappe.set_route("Form", "DATEV Settings", frm.doc.company);
-			});
-			frm.dashboard.set_headline(
-				__(
-					"The switch is done. Next: check the default accounts, then refresh the DATEV fields of submitted records."
-				)
-			);
-		}
-		if (frm.is_new() || !["Draft", "Failed"].includes(frm.doc.status)) {
-			return;
-		}
-		const group = __("Mapping");
-		frm.add_custom_button(__("Accept Proposals"), () => accept_proposals(frm), group);
-		frm.add_custom_button(
-			__("Reload Accounts"),
-			() => call_and_reload(frm, "reload_accounts"),
-			group
-		);
-		frm.add_custom_button(__("Export to Excel"), () => export_mapping(frm), group);
-		frm.add_custom_button(__("Import from Excel"), () => import_mapping(frm), group);
-		frm.add_custom_button(__("Dry Run"), () => show_dry_run(frm));
-		frm.add_custom_button(__("Run Switch"), () => run_switch(frm)).addClass("btn-primary");
+		show_step(frm, frm.wizard_step);
 	},
 });
 
@@ -85,14 +64,14 @@ frappe.ui.form.on("Chart of Accounts Switch Account", {
 		mark_manual(frm, cdt, cdn);
 	},
 	confirmed(frm) {
-		render_overview(frm);
+		render_wizard(frm);
 	},
 });
 
 function mark_manual(frm, cdt, cdn) {
 	const row = locals[cdt][cdn];
 	frappe.model.set_value(cdt, cdn, { proposal: "Manual", confirmed: row.action ? 1 : 0 });
-	render_overview(frm);
+	render_wizard(frm);
 }
 
 function set_target_chart_options(frm) {
@@ -113,48 +92,388 @@ function set_target_chart_options(frm) {
 	});
 }
 
-function render_overview(frm) {
-	const field = frm.get_field("overview");
+// ---------------------------------------------------------------------------
+// Wizard (GitLab #94): the switch as a row of steps above the table.
+//
+// Every row belongs to exactly one of the three row steps: a row with a warning to "Warnings",
+// any other row with ledger entries to "Accounts with bookings", the rest to "Unused accounts".
+// The step a switch opens on is computed from the rows and its status; nothing is stored.
+// ---------------------------------------------------------------------------
+
+const ROW_STEPS = ["bookings", "warnings", "unused"];
+// colour of a step's count while rows are open: orange must be done, yellow needs a look,
+// blue is optional (unused accounts follow their proposal anyway)
+const STEP_COLORS = { bookings: "orange", warnings: "yellow", unused: "blue" };
+
+function get_steps() {
+	return [
+		{
+			key: "setup",
+			label: __("Setup"),
+			help: __(
+				"Company and target chart. Reload Accounts brings in accounts created since this switch was saved; decisions already taken stay."
+			),
+		},
+		{
+			key: "bookings",
+			label: __("Accounts with bookings"),
+			help: __(
+				"These accounts have ledger entries. Each one needs a decision (Map to Target or Keep) and a confirmation."
+			),
+		},
+		{
+			key: "warnings",
+			label: __("Warnings"),
+			help: __(
+				"The decision on these rows needs a second look. Read the warning, then confirm the row or change it."
+			),
+		},
+		{
+			key: "unused",
+			label: __("Unused accounts"),
+			help: __(
+				"Accounts without ledger entries. They follow their proposal; change a row only where the proposal is wrong."
+			),
+		},
+		{
+			key: "review",
+			label: __("Steuerberater review"),
+			help: __(
+				"Optional: export the mapping to Excel for the Steuerberater and import the reviewed file. Skip this step if no review is needed."
+			),
+		},
+		{
+			key: "dry_run",
+			label: __("Dry run"),
+			help: __(
+				"Shows what the switch would do, without changing anything. The switch can only run without blockers."
+			),
+		},
+		{
+			key: "run",
+			label: __("Run"),
+			help: __(
+				"Renumbers, merges and removes the accounts in one transaction. Make a backup of the site first."
+			),
+		},
+		{
+			key: "after",
+			label: __("After the switch"),
+			help: __(
+				"Check the default accounts, refresh the DATEV fields of submitted records, then compare one old and one new DATEV export."
+			),
+		},
+	];
+}
+
+function row_step(row) {
+	if (row.warning) {
+		return "warnings";
+	}
+	return row.gl_entries ? "bookings" : "unused";
+}
+
+function is_open(row) {
+	return !(row.action && row.confirmed);
+}
+
+function step_counts(frm) {
+	const counts = {};
+	for (const key of ROW_STEPS) {
+		counts[key] = { rows: 0, open: 0 };
+	}
+	for (const row of frm.doc.accounts || []) {
+		const count = counts[row_step(row)];
+		count.rows += 1;
+		if (is_open(row)) {
+			count.open += 1;
+		}
+	}
+	return counts;
+}
+
+// the steps that can be opened in the switch's current status
+function available_steps(frm) {
 	if (frm.is_new()) {
-		field.$wrapper.html(
-			`<p class="text-muted">${__(
-				"Pick the company and the target chart, then save. The accounts are loaded with a proposal for each."
-			)}</p>`
-		);
+		return ["setup"];
+	}
+	if (["Queued", "Running"].includes(frm.doc.status)) {
+		return ["run"];
+	}
+	if (frm.doc.status === "Completed") {
+		return ["run", "after"];
+	}
+	return ["setup", ...ROW_STEPS, "review", "dry_run", "run"];
+}
+
+function is_locked_step(frm) {
+	return !available_steps(frm).includes(frm.wizard_step);
+}
+
+// the step the data points to: the first step that still has open rows to decide
+function current_step(frm) {
+	if (frm.is_new()) {
+		return "setup";
+	}
+	if (["Queued", "Running", "Failed"].includes(frm.doc.status)) {
+		return "run";
+	}
+	if (frm.doc.status === "Completed") {
+		return "after";
+	}
+	const counts = step_counts(frm);
+	return ["bookings", "warnings"].find((key) => counts[key].open) || "dry_run";
+}
+
+// the table shows only the rows of the open step; other steps hide it
+function setup_step_filter(frm) {
+	const grid = frm.fields_dict.accounts.grid;
+	if (grid.coa_step_filter) {
 		return;
 	}
-	const rows = frm.doc.accounts || [];
-	const count = (test) => rows.filter(test).length;
-	const tiles = [
-		[__("Ledger Accounts"), rows.length, ""],
-		[
-			__("Need a decision"),
-			count((r) => r.gl_entries && !(r.action && r.confirmed)),
-			"orange",
-		],
-		[
-			__("Proposals to check"),
-			count((r) => r.action && r.proposal && r.proposal !== "Manual" && !r.confirmed),
-			"blue",
-		],
-		[__("Warnings"), count((r) => r.warning), "yellow"],
-		[__("Map to Target"), count((r) => r.action === "Map to Target"), ""],
-		[__("Keep"), count((r) => r.action === "Keep"), ""],
-		[__("Remove"), count((r) => r.action === "Remove"), ""],
-	];
-	const html = tiles
+	grid.coa_step_filter = true;
+	const get_data = grid.get_data.bind(grid);
+	grid.get_data = (filter_field) => {
+		const data = get_data(filter_field) || [];
+		const step = frm.wizard_step;
+		return ROW_STEPS.includes(step) ? data.filter((row) => row_step(row) === step) : data;
+	};
+}
+
+function show_step(frm, key) {
+	if (!available_steps(frm).includes(key)) {
+		return;
+	}
+	const changed = frm.wizard_step !== key;
+	frm.wizard_step = key;
+	const with_rows = ROW_STEPS.includes(key);
+	frm.toggle_display(["section_break_accounts", "accounts"], with_rows);
+	if (with_rows) {
+		const grid = frm.fields_dict.accounts.grid;
+		if (changed && grid.grid_pagination) {
+			grid.grid_pagination.page_index = 1;
+		}
+		if (set_warning_column(grid, key === "warnings")) {
+			grid.reset_grid();
+		} else {
+			grid.refresh();
+		}
+	}
+	render_wizard(frm);
+}
+
+// in the Warnings step the warning is a column of its own, so it can be read without opening the row;
+// returns whether the columns changed. The state is read from the grid's docfields, which Frappe
+// keeps per document, so opening another switch starts again from the doctype's columns.
+function set_warning_column(grid, show) {
+	const warning = (grid.docfields || []).find((df) => df.fieldname === "warning");
+	if (!warning || Boolean(warning.in_list_view) === show) {
+		return false;
+	}
+	const widths = show
+		? { account: 2, target_account: 2, warning: 3 }
+		: { account: 4, target_account: 3, warning: 0 };
+	for (const df of grid.docfields) {
+		if (df.fieldname in widths) {
+			df.columns = widths[df.fieldname];
+		}
+	}
+	warning.in_list_view = show ? 1 : 0;
+	return true;
+}
+
+function step_status_message(frm, key) {
+	if (key === "run" && ["Queued", "Running"].includes(frm.doc.status)) {
+		return __("The switch is running in the background. This page reloads by itself.");
+	}
+	if (key === "run" && frm.doc.status === "Failed") {
+		return __(
+			"The last run failed and was rolled back; nothing was changed. See the log, adjust the mapping and run again."
+		);
+	}
+	if (key === "run" && frm.doc.status === "Completed") {
+		return __("The switch is done.");
+	}
+	if (key === "setup" && frm.is_new()) {
+		return __(
+			"Pick the company and the target chart, then save. The accounts are loaded with a proposal for each."
+		);
+	}
+	return "";
+}
+
+// buttons of a step: [label, action, primary]
+function step_actions(frm, key) {
+	if (frm.doc.status === "Completed") {
+		return key === "after"
+			? [
+					[__("Check Default Accounts"), "defaults", true],
+					[__("Refresh DATEV Fields"), "refresh_fields", false],
+			  ]
+			: [];
+	}
+	if (frm.is_new() || !["Draft", "Failed"].includes(frm.doc.status)) {
+		return [];
+	}
+	return (
+		{
+			setup: [[__("Reload Accounts"), "reload", false]],
+			review: [
+				[__("Export to Excel"), "export", false],
+				[__("Import from Excel"), "import", false],
+			],
+			dry_run: [[__("Dry Run"), "dry_run", true]],
+			run: [[__("Run Switch"), "run", true]],
+		}[key] || []
+	);
+}
+
+const STEP_ACTIONS = {
+	reload: (frm) => call_and_reload(frm, "reload_accounts"),
+	export: (frm) => export_mapping(frm),
+	import: (frm) => import_mapping(frm),
+	dry_run: (frm) => show_dry_run(frm),
+	run: (frm) => run_switch(frm),
+	defaults: (frm) => show_default_accounts(frm),
+	refresh_fields: (frm) => {
+		// DATEV Settings opens its Fill DATEV Fields dialog with "refresh" ticked
+		frappe.route_options = { refresh_datev_fields: 1 };
+		frappe.set_route("Form", "DATEV Settings", frm.doc.company);
+	},
+};
+
+function render_wizard(frm) {
+	const field = frm.get_field("overview");
+	const esc = frappe.utils.escape_html;
+	const steps = get_steps();
+	const available = available_steps(frm);
+	const counts = frm.is_new() ? {} : step_counts(frm);
+	const key = frm.wizard_step;
+	const step = steps.find((s) => s.key === key);
+
+	const bar = steps
+		.map((s, index) => {
+			const count = counts[s.key];
+			let badge = "";
+			if (count && count.rows) {
+				badge = count.open
+					? `<span class="indicator-pill ${STEP_COLORS[s.key]}">${count.open}</span>`
+					: `<span class="indicator-pill green" title="${esc(__("Done"))}">✓</span>`;
+			}
+			const active = s.key === key;
+			return `<button type="button" class="btn btn-sm ${
+				active ? "btn-primary" : "btn-default"
+			}" data-step="${s.key}" ${available.includes(s.key) ? "" : "disabled"} ${
+				active ? 'aria-current="step"' : ""
+			} style="margin: 0 var(--margin-xs) var(--margin-xs) 0">${index + 1}. ${esc(
+				s.label
+			)} ${badge}</button>`;
+		})
+		.join("");
+
+	const index = steps.indexOf(step);
+	const previous = steps
+		.slice(0, index)
+		.reverse()
+		.find((s) => available.includes(s.key));
+	const next = steps.slice(index + 1).find((s) => available.includes(s.key));
+
+	const count = counts[key];
+	const progress =
+		count && count.rows
+			? `<p>${__("{0} of {1} rows still need a confirmed decision.", [
+					count.open,
+					count.rows,
+			  ])}</p>`
+			: "";
+	const status = step_status_message(frm, key);
+	const actions = step_actions(frm, key)
 		.map(
-			([label, value, color]) => `
-			<div class="col-sm-3 col-6" style="margin-bottom: var(--margin-md)">
-				<div class="text-muted small">${frappe.utils.escape_html(label)}</div>
-				<div class="h4 ${color && value ? `indicator-pill ${color}` : ""}">${value}</div>
-			</div>`
+			([label, action, primary]) =>
+				`<button type="button" class="btn btn-sm ${
+					primary ? "btn-primary" : "btn-default"
+				}" data-action="${action}" style="margin-right: var(--margin-xs)">${esc(
+					label
+				)}</button>`
 		)
 		.join("");
-	field.$wrapper.html(`<div class="row">${html}</div>
-		<p class="text-muted small">${__(
-			"Filter the table with the row above its header, for example Confirmed = No. Every account with ledger entries needs a confirmed decision."
-		)}</p>`);
+	const nav = `
+		${
+			previous
+				? `<button type="button" class="btn btn-sm btn-default" data-step="${
+						previous.key
+				  }">← ${esc(__("Back"))}</button>`
+				: ""
+		}
+		${
+			next
+				? `<button type="button" class="btn btn-sm btn-default" data-step="${
+						next.key
+				  }" style="margin-left: var(--margin-xs)">${esc(__("Next"))}: ${esc(
+						next.label
+				  )} →</button>`
+				: ""
+		}`;
+
+	field.$wrapper.html(`
+		<nav aria-label="${esc(__("Steps of the switch"))}">${bar}</nav>
+		<div style="margin-top: var(--margin-md); padding: var(--padding-md); border: 1px solid var(--border-color); border-radius: var(--border-radius-md)">
+			<h5 style="margin-top: 0">${index + 1}. ${esc(step.label)}</h5>
+			${status ? `<p><strong>${esc(status)}</strong></p>` : ""}
+			<p class="text-muted">${esc(step.help)}</p>
+			${progress}
+			<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--margin-sm)">
+				<div>${actions}</div>
+				<div>${nav}</div>
+			</div>
+		</div>
+		${frm.is_new() ? "" : render_tiles(frm)}`);
+
+	field.$wrapper
+		.off("click.coa_wizard")
+		.on("click.coa_wizard", "[data-step]", (event) => {
+			show_step(frm, $(event.currentTarget).attr("data-step"));
+		})
+		.on("click.coa_wizard", "[data-action]", (event) => {
+			STEP_ACTIONS[$(event.currentTarget).attr("data-action")](frm);
+		});
+}
+
+// the coloured counts of the whole switch; a count that belongs to a step opens it
+function render_tiles(frm) {
+	const esc = frappe.utils.escape_html;
+	const rows = frm.doc.accounts || [];
+	const count = (test) => rows.filter(test).length;
+	const first_step = (test) =>
+		ROW_STEPS.find((key) => rows.some((r) => row_step(r) === key && test(r)));
+	const need_decision = (r) => r.gl_entries && is_open(r);
+	const proposed = (r) => r.action && r.proposal && r.proposal !== "Manual" && !r.confirmed;
+	const tiles = [
+		[__("Ledger Accounts"), rows.length, "", null],
+		[__("Need a decision"), count(need_decision), "orange", first_step(need_decision)],
+		[__("Proposals to check"), count(proposed), "blue", first_step(proposed)],
+		[__("Warnings"), count((r) => r.warning), "yellow", "warnings"],
+		[__("Map to Target"), count((r) => r.action === "Map to Target"), "", null],
+		[__("Keep"), count((r) => r.action === "Keep"), "", null],
+		[__("Remove"), count((r) => r.action === "Remove"), "", null],
+	];
+	const editable = available_steps(frm).includes("bookings");
+	const html = tiles
+		.map(([label, value, color, step]) => {
+			const pill = `<span class="h5 ${
+				color && value ? `indicator-pill ${color}` : ""
+			}">${value}</span>`;
+			const body = `<div class="text-muted small">${esc(label)}</div>${pill}`;
+			return `<div class="col-sm-3 col-6" style="margin-top: var(--margin-md)">${
+				step && value && editable
+					? `<button type="button" class="btn btn-link" data-step="${step}" style="padding: 0; text-align: left" title="${esc(
+							__("Open the step")
+					  )}">${body}</button>`
+					: body
+			}</div>`;
+		})
+		.join("");
+	return `<div class="row">${html}</div>`;
 }
 
 function accept_proposals(frm) {

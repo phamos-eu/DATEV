@@ -2308,3 +2308,106 @@ msgstr "Nach dem Wechsel"
 #: datev/datev/coa_switch.py
 msgid "Account type does not fit"
 msgstr "Kontotyp passt nicht"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Accounts with bookings"
+msgstr "Konten mit Buchungen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Unused accounts"
+msgstr "Ungenutzte Konten"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Steuerberater review"
+msgstr "Prüfung durch Steuerberater"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Dry run"
+msgstr "Probelauf"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "After the switch"
+msgstr "Nach der Umstellung"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Steps of the switch"
+msgstr "Schritte der Umstellung"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Open the step"
+msgstr "Schritt öffnen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "The switch is done."
+msgstr "Die Umstellung ist abgeschlossen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} of {1} rows still need a confirmed decision."
+msgstr "{0} von {1} Zeilen brauchen noch eine bestätigte Entscheidung."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Company and target chart. Reload Accounts brings in accounts created "
+"since this switch was saved; decisions already taken stay."
+msgstr ""
+"Unternehmen und Ziel-Kontenrahmen. Konten neu laden holt Konten, die "
+"seit dem Speichern dieser Umstellung angelegt wurden; getroffene "
+"Entscheidungen bleiben."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"These accounts have ledger entries. Each one needs a decision (Map to "
+"Target or Keep) and a confirmation."
+msgstr ""
+"Diese Konten haben Buchungen. Jedes braucht eine Entscheidung (Auf "
+"Zielkonto abbilden oder Behalten) und eine Bestätigung."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"The decision on these rows needs a second look. Read the warning, then"
+" confirm the row or change it."
+msgstr ""
+"Die Entscheidung in diesen Zeilen braucht einen zweiten Blick. Hinweis"
+" lesen, dann die Zeile bestätigen oder ändern."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Accounts without ledger entries. They follow their proposal; change a "
+"row only where the proposal is wrong."
+msgstr ""
+"Konten ohne Buchungen. Sie folgen ihrem Vorschlag; ändern Sie eine "
+"Zeile nur, wo der Vorschlag nicht passt."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Optional: export the mapping to Excel for the Steuerberater and import"
+" the reviewed file. Skip this step if no review is needed."
+msgstr ""
+"Optional: Zuordnung für den Steuerberater nach Excel exportieren und "
+"die geprüfte Datei importieren. Ohne Prüfung diesen Schritt "
+"überspringen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Shows what the switch would do, without changing anything. The switch "
+"can only run without blockers."
+msgstr ""
+"Zeigt, was die Umstellung tun würde, ohne etwas zu ändern. Die "
+"Umstellung läuft nur ohne Hindernisse."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Renumbers, merges and removes the accounts in one transaction. Make a "
+"backup of the site first."
+msgstr ""
+"Nummeriert Konten um, führt sie zusammen und entfernt sie in einer "
+"Transaktion. Vorher eine Sicherung der Site anlegen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Check the default accounts, refresh the DATEV fields of submitted "
+"records, then compare one old and one new DATEV export."
+msgstr ""
+"Standardkonten prüfen, DATEV-Felder gebuchter Belege aktualisieren, "
+"dann einen alten und einen neuen DATEV-Export vergleichen."
