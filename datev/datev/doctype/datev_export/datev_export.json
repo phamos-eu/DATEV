@@ -21,6 +21,15 @@
   "voucher_type",
   "include_cancelled",
   "storno_mode",
+  "section_break_belege",
+  "belege_status",
+  "belege_document_count",
+  "belege_missing_count",
+  "column_break_belege",
+  "belege_files",
+  "belege_error",
+  "section_break_belege_documents",
+  "belege",
   "section_break_details",
   "error_message",
   "master_data_warnings",
@@ -165,10 +174,68 @@
    "fieldtype": "Data",
    "label": "Storno Rows",
    "read_only": 1
+  },
+  {
+   "depends_on": "belege_status",
+   "fieldname": "section_break_belege",
+   "fieldtype": "Section Break",
+   "label": "Belege"
+  },
+  {
+   "fieldname": "belege_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Belege Status",
+   "options": "\nQueued\nGenerating\nGenerated\nFailed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "belege_document_count",
+   "fieldtype": "Int",
+   "label": "Documents with PDF",
+   "read_only": 1
+  },
+  {
+   "fieldname": "belege_missing_count",
+   "fieldtype": "Int",
+   "label": "Documents without PDF",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_belege",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "belege_files",
+   "fieldtype": "Small Text",
+   "label": "Belege Packages",
+   "read_only": 1,
+   "description": "One ZIP per package. Upload each one with DATEV Belegtransfer."
+  },
+  {
+   "depends_on": "belege_error",
+   "fieldname": "belege_error",
+   "fieldtype": "Small Text",
+   "label": "Belege Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_belege_documents",
+   "fieldtype": "Section Break",
+   "depends_on": "belege_status",
+   "collapsible": 1,
+   "label": "Belege Documents"
+  },
+  {
+   "fieldname": "belege",
+   "fieldtype": "Table",
+   "label": "Documents",
+   "options": "DATEV Export Beleg",
+   "read_only": 1
   }
  ],
  "links": [],
- "modified": "2026-11-24 12:00:00.000000",
+ "modified": "2026-12-14 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "DATEV",
  "name": "DATEV Export",
