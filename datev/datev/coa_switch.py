@@ -66,6 +66,8 @@ STEP_UNUSED = "unused"
 ROW_STEPS = (STEP_BOOKINGS, STEP_WARNINGS, STEP_UNUSED)
 # a warning row is confirmed one by one: confirming it is acknowledging the warning
 BULK_STEPS = (STEP_BOOKINGS, STEP_UNUSED)
+# blocker of an unused account set to Remove that some record still links to; the fix is Keep
+BLOCKER_IN_USE = "in_use"
 
 SIMILAR_NAME_CUTOFF = 0.9
 # a target with the same number is only proposed when its name agrees at least this much
@@ -526,6 +528,27 @@ def accept_step(name, step):
 
 
 @frappe.whitelist()
+def keep_accounts_in_use(name):
+	"""Fix the dry run's "is used elsewhere" blockers: those unused accounts are kept, not removed.
+
+	ERPNext refuses to delete an account that a template, a default or another record links to, so
+	Keep is the only decision that lets the switch run without touching those records. The rows are
+	confirmed, because the person chose this fix in the Dry run step (GitLab #98).
+	"""
+	doc = _get_switch(name)
+	doc.check_editable()
+	accounts = {b["account"] for b in build_plan(doc)["blockers"] if b["kind"] == BLOCKER_IN_USE}
+	count = 0
+	for row in doc.accounts:
+		if row.account in accounts and row.action == ACTION_REMOVE and not row.gl_entries:
+			row.update({"action": ACTION_KEEP, "proposal": PROPOSAL_MANUAL, "confirmed": 1})
+			count += 1
+	if count:
+		doc.save()
+	return count
+
+
+@frappe.whitelist()
 def get_target_account_labels(switch, txt=None, root_type=None):
 	"""Autocomplete for the target account: accounts of the target chart with the row's root type.
 
@@ -666,8 +689,9 @@ def build_plan(doc):
 		"totals": {"before": {}, "after": {}, "by_account": {}},
 	}
 
-	def block(account, message):
-		plan["blockers"].append({"account": account, "message": message})
+	def block(account, message, kind=""):
+		# ``kind`` names blockers the wizard offers a fix for (GitLab #98)
+		plan["blockers"].append({"account": account, "message": message, "kind": kind})
 
 	_check_company(doc, block)
 
@@ -733,6 +757,7 @@ def build_plan(doc):
 				_(
 					"Is used elsewhere (for example in a template or a default) and cannot be removed. Map or keep it instead."
 				),
+				kind=BLOCKER_IN_USE,
 			)
 	for number, rows in list(sources_by_target.items()):
 		kept = [row for row in rows if row.gl_entries or row.account in referenced]
@@ -802,7 +827,17 @@ def build_plan(doc):
 
 	plan["counts"] = {
 		key: len(plan[key])
-		for key in ("blockers", "warnings", "groups", "renumber", "merge", "create", "keep", "remove")
+		for key in (
+			"blockers",
+			"warnings",
+			"groups",
+			"renumber",
+			"merge",
+			"create",
+			"keep",
+			"remove",
+			"replace",
+		)
 	}
 	plan["counts"]["temporary"] = len([r for r in plan["renumber"] if r["temporary"]])
 	return plan

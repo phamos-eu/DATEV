@@ -37,7 +37,14 @@ frappe.ui.form.on("Chart of Accounts Switch", {
 			// another switch, or the first load: start at the step the data points to
 			frm.wizard_doc = frm.doc.name;
 			frm.wizard_step = null;
-			frm.coa_dry_run = null;
+			frm.coa_plan = null;
+			frm.coa_unused_list = false;
+			frm.coa_defaults_open = undefined;
+		}
+		if (frm.wizard_status !== frm.doc.status) {
+			// queued, running, completed or failed: show the step that belongs to the new status
+			frm.wizard_status = frm.doc.status;
+			frm.wizard_step = null;
 		}
 		if (!frm.wizard_step || is_locked_step(frm)) {
 			frm.wizard_step = current_step(frm);
@@ -222,10 +229,14 @@ function step_gate(frm, key) {
 
 // the last dry run belongs to the saved mapping as it is now and found no blockers
 function dry_run_ok(frm) {
-	const last = frm.coa_dry_run;
-	return Boolean(
-		last && !last.blockers && last.modified === frm.doc.modified && !frm.is_dirty()
-	);
+	const plan = current_plan(frm);
+	return Boolean(plan && !plan.counts.blockers);
+}
+
+// the last dry run, if it was made for the saved mapping as it is now
+function current_plan(frm) {
+	const last = frm.coa_plan;
+	return last && last.modified === frm.doc.modified && !frm.is_dirty() ? last.plan : null;
 }
 
 // the steps that can be opened now: going back is always possible, going forward stops at the
@@ -278,7 +289,8 @@ function show_step(frm, key) {
 	}
 	const changed = frm.wizard_step !== key;
 	frm.wizard_step = key;
-	const with_rows = ROW_STEPS.includes(key);
+	// Unused accounts is a summary line; its list opens on request (GitLab #98)
+	const with_rows = ROW_STEPS.includes(key) && (key !== "unused" || frm.coa_unused_list);
 	frm.toggle_display(["section_break_accounts", "accounts"], with_rows);
 	if (with_rows) {
 		const grid = frm.fields_dict.accounts.grid;
@@ -336,32 +348,35 @@ function step_status_message(frm, key) {
 
 // buttons of a step: [label, action, primary]
 function step_actions(frm, key) {
-	if (frm.doc.status === "Completed") {
-		return key === "after"
-			? [
-					[__("Check Default Accounts"), "defaults", true],
-					[__("Refresh DATEV Fields"), "refresh_fields", false],
-			  ]
-			: [];
-	}
+	// the after-steps carry their buttons in their checklist (`after_body`)
 	if (frm.is_new() || !["Draft", "Failed"].includes(frm.doc.status)) {
 		return [];
 	}
 	const acceptable = (frm.doc.accounts || []).filter(
 		(r) => row_step(r) === key && r.action && !r.confirmed
 	).length;
+	const actions = [];
 	if (["bookings", "unused"].includes(key) && acceptable) {
-		return [[__("Accept all in this step ({0})", [acceptable]), "accept_step", true]];
+		actions.push([__("Accept all in this step ({0})", [acceptable]), "accept_step", true]);
 	}
-	return (
+	if (key === "unused") {
+		actions.push([
+			frm.coa_unused_list ? __("Hide the list") : __("Show the list"),
+			"toggle_unused",
+			false,
+		]);
+	}
+	return actions.concat(
 		{
 			setup: [[__("Reload Accounts"), "reload", false]],
 			review: [
 				[__("Export to Excel"), "export", false],
 				[__("Import from Excel"), "import", false],
 			],
-			dry_run: [[__("Dry Run"), "dry_run", true]],
-			run: [[__("Run Switch"), "run", true]],
+			dry_run: [
+				[current_plan(frm) ? __("Run the dry run again") : __("Dry Run"), "dry_run", true],
+			],
+			run: dry_run_ok(frm) ? [[__("Run Switch"), "run", true]] : [],
 		}[key] || []
 	);
 }
@@ -371,7 +386,13 @@ const STEP_ACTIONS = {
 	reload: (frm) => call_and_reload(frm, "reload_accounts"),
 	export: (frm) => export_mapping(frm),
 	import: (frm) => import_mapping(frm),
-	dry_run: (frm) => show_dry_run(frm),
+	dry_run: (frm) => run_dry_run(frm),
+	keep_in_use: (frm) => keep_accounts_in_use(frm),
+	toggle_unused: (frm) => {
+		frm.coa_unused_list = !frm.coa_unused_list;
+		show_step(frm, "unused");
+	},
+	open_export: () => frappe.set_route("datev"),
 	run: (frm) => run_switch(frm),
 	defaults: (frm) => show_default_accounts(frm),
 	refresh_fields: (frm) => {
@@ -421,7 +442,7 @@ function render_wizard(frm) {
 
 	const count = counts[key];
 	const progress =
-		count && count.rows
+		count && count.rows && key !== "unused"
 			? `<p>${__("{0} of {1} rows still need a confirmed decision.", [
 					count.open,
 					count.rows,
@@ -465,6 +486,7 @@ function render_wizard(frm) {
 			${status ? `<p><strong>${esc(status)}</strong></p>` : ""}
 			<p class="text-muted">${esc(step.help)}</p>
 			${progress}
+			${step_body(frm, key)}
 			${gate && next ? `<p class="text-muted small">${esc(__("To go on:"))} ${esc(gate)}</p>` : ""}
 			<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--margin-sm)">
 				<div>${actions}</div>
@@ -480,7 +502,17 @@ function render_wizard(frm) {
 		})
 		.on("click.coa_wizard", "[data-action]", (event) => {
 			STEP_ACTIONS[$(event.currentTarget).attr("data-action")](frm);
+		})
+		.on("change.coa_wizard", "[data-check]", (event) => {
+			set_after_check(
+				frm,
+				$(event.currentTarget).attr("data-check"),
+				event.currentTarget.checked
+			);
 		});
+	if (key === "after" && frm.doc.status === "Completed" && frm.coa_defaults_open === undefined) {
+		load_defaults_check(frm);
+	}
 }
 
 // the coloured counts of the whole switch; a count that belongs to a step opens it
@@ -573,33 +605,88 @@ function import_mapping(frm) {
 	});
 }
 
-function show_dry_run(frm) {
-	if (frm.is_dirty()) {
-		frappe.msgprint(__("Save the mapping first."));
-		return;
+// what the panel shows below the step's help text (GitLab #98)
+function step_body(frm, key) {
+	if (frm.is_new()) {
+		return "";
 	}
-	frappe
-		.call({
-			method: `${SWITCH_METHOD}.dry_run`,
-			args: { name: frm.doc.name },
-			freeze: true,
-			freeze_message: __("Checking every account..."),
-		})
-		.then(({ message: plan }) => {
-			// the Run step opens only after a dry run of this saved mapping without blockers
-			frm.coa_dry_run = { modified: frm.doc.modified, blockers: plan.counts.blockers };
-			render_wizard(frm);
-			const dialog = new frappe.ui.Dialog({
-				title: __("Dry Run: what the switch would do"),
-				size: "extra-large",
-				fields: [{ fieldtype: "HTML", fieldname: "plan" }],
-			});
-			dialog.fields_dict.plan.$wrapper.html(render_plan(plan));
-			dialog.show();
-		});
+	if (key === "unused") {
+		return unused_summary(frm);
+	}
+	if (key === "dry_run") {
+		const plan = current_plan(frm);
+		if (plan) {
+			return render_plan(frm, plan);
+		}
+		return frm.coa_plan
+			? `<p class="text-muted">${frappe.utils.escape_html(
+					__("The mapping changed since the last dry run. Run it again.")
+			  )}</p>`
+			: "";
+	}
+	if (key === "run") {
+		return run_body(frm);
+	}
+	if (key === "after" && frm.doc.status === "Completed") {
+		return after_body(frm);
+	}
+	return "";
 }
 
-function render_plan(plan) {
+// Unused accounts as one line: what happens to them, without listing a thousand rows
+function unused_summary(frm) {
+	const rows = (frm.doc.accounts || []).filter((r) => row_step(r) === "unused");
+	const count = (action) => rows.filter((r) => r.action === action).length;
+	const parts = [
+		__("{0} mapped", [count("Map to Target")]),
+		__("{0} kept", [count("Keep")]),
+		__("{0} removed", [count("Remove")]),
+	];
+	const undecided = rows.filter((r) => !r.action).length;
+	if (undecided) {
+		parts.push(__("{0} without a decision (they stay as they are)", [undecided]));
+	}
+	return `<p><strong>${frappe.utils.escape_html(
+		__("{0} unused accounts:", [rows.length])
+	)}</strong> ${frappe.utils.escape_html(parts.join(", "))}</p>`;
+}
+
+function run_dry_run(frm) {
+	const go = () =>
+		frappe
+			.call({
+				method: `${SWITCH_METHOD}.dry_run`,
+				args: { name: frm.doc.name },
+				freeze: true,
+				freeze_message: __("Checking every account..."),
+			})
+			.then(({ message: plan }) => {
+				// the Run step opens only after a dry run of this saved mapping without blockers
+				frm.coa_plan = { modified: frm.doc.modified, plan };
+				show_step(frm, "dry_run");
+			});
+	if (frm.is_dirty()) {
+		frm.save().then(go);
+	} else {
+		go();
+	}
+}
+
+// the fix the dry run offers for "is used elsewhere": keep those unused accounts
+function keep_accounts_in_use(frm) {
+	frappe
+		.xcall(`${SWITCH_METHOD}.keep_accounts_in_use`, { name: frm.doc.name })
+		.then((count) => {
+			frappe.show_alert({
+				message: __("{0} accounts are kept", [count]),
+				indicator: "green",
+			});
+			return frm.reload_doc();
+		})
+		.then(() => run_dry_run(frm));
+}
+
+function render_plan(frm, plan) {
 	const esc = frappe.utils.escape_html;
 	const c = plan.counts;
 	const steps = [
@@ -613,19 +700,43 @@ function render_plan(plan) {
 		[__("Unused accounts removed"), c.remove],
 	];
 	const status = c.blockers
-		? `<p class="indicator-pill red">${__("{0} blockers: the switch cannot run yet.", [
-				c.blockers,
-		  ])}</p>`
-		: `<p class="indicator-pill green">${__("No blockers: the switch can run.")}</p>`;
+		? `<p class="indicator-pill red">${esc(
+				__("{0} blockers: the switch cannot run yet.", [c.blockers])
+		  )}</p>`
+		: `<p class="indicator-pill green">${esc(__("No blockers: the switch can run."))}</p>`;
 
-	const list = (items, empty) =>
+	// a blocker on a row links to the step the row is in
+	const steps_by_key = Object.fromEntries(get_steps().map((s) => [s.key, s.label]));
+	const row_of = Object.fromEntries((frm.doc.accounts || []).map((r) => [r.account, r]));
+	const list = (items, empty, with_step) =>
 		items.length
-			? `<table class="table table-bordered table-sm"><thead><tr><th>${__(
-					"Account"
-			  )}</th><th>${__("Reason")}</th></tr></thead><tbody>${items
-					.map((i) => `<tr><td>${esc(i.account)}</td><td>${esc(i.message)}</td></tr>`)
+			? `<table class="table table-bordered table-sm"><thead><tr><th>${esc(
+					__("Account")
+			  )}</th><th>${esc(__("Reason"))}</th>${
+					with_step ? "<th></th>" : ""
+			  }</tr></thead><tbody>${items
+					.map((i) => {
+						const row = row_of[i.account];
+						const step = row && row_step(row);
+						const link =
+							with_step && step
+								? `<button type="button" class="btn btn-xs btn-default" data-step="${step}">${esc(
+										steps_by_key[step]
+								  )}</button>`
+								: "";
+						return `<tr><td>${esc(i.account)}</td><td>${esc(i.message)}</td>${
+							with_step ? `<td>${link}</td>` : ""
+						}</tr>`;
+					})
 					.join("")}</tbody></table>`
-			: `<p class="text-muted">${empty}</p>`;
+			: `<p class="text-muted">${esc(empty)}</p>`;
+
+	const in_use = plan.blockers.filter((b) => b.kind === "in_use").length;
+	const fix = in_use
+		? `<p><button type="button" class="btn btn-sm btn-default" data-action="keep_in_use">${esc(
+				__("Keep the {0} accounts that are used elsewhere", [in_use])
+		  )}</button></p>`
+		: "";
 
 	const roots = Array.from(
 		new Set([...Object.keys(plan.totals.before), ...Object.keys(plan.totals.after)])
@@ -638,75 +749,156 @@ function render_plan(plan) {
 			return `<tr><td>${esc(__(root))}</td><td class="text-right">${format_currency(
 				before
 			)}</td><td class="text-right">${format_currency(after)}</td><td>${
-				same ? "" : `<span class="indicator-pill red">${__("differs")}</span>`
+				same ? "" : `<span class="indicator-pill red">${esc(__("differs"))}</span>`
 			}</td></tr>`;
 		})
 		.join("");
 
 	return `${status}
-		<h5>${__("Steps")}</h5>
+		${c.blockers ? `<h5>${esc(__("Blockers"))}</h5>${fix}${list(plan.blockers, "", true)}` : ""}
+		<h5>${esc(__("Steps"))}</h5>
 		<table class="table table-sm">${steps
 			.map(
 				([label, value]) =>
-					`<tr><td>${esc(label)}</td><td class="text-right">${value}</td></tr>`
+					`<tr><td>${esc(label)}</td><td class="text-right">${value || 0}</td></tr>`
 			)
 			.join("")}</table>
-		<h5>${__("Blockers")}</h5>${list(plan.blockers, __("None."))}
-		<h5>${__("Warnings")}</h5>${list(plan.warnings.slice(0, 100), __("None."))}
-		<h5>${__("Balance per root type")}</h5>
-		<table class="table table-sm"><thead><tr><th>${__("Root Type")}</th><th class="text-right">${__(
-		"Before the switch"
-	)}</th><th class="text-right">${__(
-		"After the switch"
+		<h5>${esc(__("Warnings"))}</h5>${list(plan.warnings.slice(0, 100), __("None."), false)}
+		<h5>${esc(__("Balance per root type"))}</h5>
+		<table class="table table-sm"><thead><tr><th>${esc(
+			__("Root Type")
+		)}</th><th class="text-right">${esc(
+		__("Before the switch")
+	)}</th><th class="text-right">${esc(
+		__("After the switch")
 	)}</th><th></th></tr></thead><tbody>${totals}</tbody></table>
-		<p class="text-muted small">${__(
-			"Renumbering and merging move the ledger entries with the account; amounts do not change."
+		<p class="text-muted small">${esc(
+			__(
+				"Renumbering and merging move the ledger entries with the account; amounts do not change."
+			)
 		)}</p>`;
 }
 
+function run_body(frm) {
+	const esc = frappe.utils.escape_html;
+	if (["Queued", "Running"].includes(frm.doc.status)) {
+		return `<p class="indicator-pill blue">${esc(__(frm.doc.status))}</p>`;
+	}
+	if (frm.doc.status === "Completed") {
+		return `<p>${esc(
+			__("Completed on {0} by {1}. The log is below.", [
+				frappe.datetime.str_to_user(frm.doc.completed_on),
+				frm.doc.completed_by,
+			])
+		)}</p>`;
+	}
+	if (!dry_run_ok(frm)) {
+		return "";
+	}
+	return `<p>${esc(
+		__(
+			"The switch renumbers, merges and deletes accounts of {0} in one go. Posted entries move with their accounts; amounts do not change. If anything goes wrong, nothing is changed.",
+			[frm.doc.company]
+		)
+	)}</p><p>${esc(
+		__(
+			"Afterwards the only way back is a backup. Run it when nobody posts entries; ERPNext refuses while entries were posted in the last 5 minutes."
+		)
+	)}</p><div class="checkbox"><label><input type="checkbox" data-backup> ${esc(
+		__("A current backup of the site was made")
+	)}</label></div>`;
+}
+
 function run_switch(frm) {
-	if (frm.is_dirty()) {
-		frappe.msgprint(__("Save the mapping first."));
+	const confirmed = frm.get_field("overview").$wrapper.find("[data-backup]").prop("checked");
+	if (!confirmed) {
+		frappe.msgprint(__("Please confirm that a backup of the site was made."));
 		return;
 	}
-	const dialog = new frappe.ui.Dialog({
-		title: __("Run the switch"),
-		fields: [
-			{
-				fieldtype: "HTML",
-				options: `<p>${__(
-					"The switch renumbers, merges and deletes accounts of {0} in one go. Posted entries move with their accounts; amounts do not change. If anything goes wrong, nothing is changed.",
-					[frappe.utils.escape_html(frm.doc.company)]
-				)}</p><p>${__(
-					"Afterwards the only way back is a backup. Run it when nobody posts entries; ERPNext refuses while entries were posted in the last 5 minutes."
-				)}</p>`,
-			},
-			{
-				fieldtype: "Check",
-				fieldname: "backup_confirmed",
-				label: __("A current backup of the site was made"),
-			},
-		],
-		primary_action_label: __("Run Switch"),
-		primary_action: ({ backup_confirmed }) => {
-			if (!backup_confirmed) {
-				frappe.msgprint(__("Please confirm that a backup of the site was made."));
-				return;
+	frappe
+		.call({
+			method: `${SWITCH_METHOD}.run_switch`,
+			args: { name: frm.doc.name, backup_confirmed: 1 },
+			freeze: true,
+			freeze_message: __("Checking the plan..."),
+		})
+		.then(() => frm.reload_doc());
+}
+
+// After the switch: a checklist. The default accounts are checked on the server each time; the
+// other two points can't be checked from here, so the person ticks them (kept in this browser).
+function after_body(frm) {
+	const esc = frappe.utils.escape_html;
+	const checks = get_after_checks(frm);
+	const open = frm.coa_defaults_open;
+	const defaults_state =
+		open === undefined || open === null
+			? `<span class="text-muted">${esc(__("Checking..."))}</span>`
+			: open
+			? `<span class="indicator-pill orange">${esc(__("{0} to check", [open]))}</span>`
+			: `<span class="indicator-pill green">✓</span>`;
+	const item = (state, label, action, action_label) =>
+		`<li style="margin-bottom: var(--margin-sm)">${state} ${esc(
+			label
+		)} <button type="button" class="btn btn-xs btn-default" data-action="${action}" style="margin-left: var(--margin-xs)">${esc(
+			action_label
+		)}</button></li>`;
+	const tick = (key) =>
+		`<input type="checkbox" data-check="${key}" ${
+			checks[key] ? "checked" : ""
+		} aria-label="${esc(__("Done"))}">`;
+	return `<ol style="padding-left: var(--padding-lg)">
+		${item(
+			defaults_state,
+			__("Default accounts of the company point to accounts of the new chart."),
+			"defaults",
+			__("Check Default Accounts")
+		)}
+		${item(
+			tick("refresh"),
+			__("DATEV fields of submitted records refreshed."),
+			"refresh_fields",
+			__("Refresh DATEV Fields")
+		)}
+		${item(
+			tick("compare"),
+			__("One month before and one after the switch exported and compared."),
+			"open_export",
+			__("Open DATEV Export")
+		)}
+	</ol>`;
+}
+
+function after_checks_key(frm) {
+	return `coa-switch-after:${frm.doc.name}`;
+}
+
+function get_after_checks(frm) {
+	try {
+		return JSON.parse(localStorage.getItem(after_checks_key(frm))) || {};
+	} catch (e) {
+		return {};
+	}
+}
+
+function set_after_check(frm, key, value) {
+	const checks = get_after_checks(frm);
+	checks[key] = value;
+	localStorage.setItem(after_checks_key(frm), JSON.stringify(checks));
+}
+
+function load_defaults_check(frm) {
+	frm.coa_defaults_open = null; // loading
+	frappe
+		.xcall(`${SWITCH_METHOD}.get_default_accounts_check`, { name: frm.doc.name })
+		.then((rows) => {
+			// a default that was empty before stays a matter of setup; count the ones that point
+			// to a kept, missing or unfitting account
+			frm.coa_defaults_open = rows.filter((r) => !["ok", "empty"].includes(r.status)).length;
+			if (frm.wizard_step === "after") {
+				render_wizard(frm);
 			}
-			frappe
-				.call({
-					method: `${SWITCH_METHOD}.run_switch`,
-					args: { name: frm.doc.name, backup_confirmed: 1 },
-					freeze: true,
-					freeze_message: __("Checking the plan..."),
-				})
-				.then(() => {
-					dialog.hide();
-					frm.reload_doc();
-				});
-		},
-	});
-	dialog.show();
+		});
 }
 
 // After the switch (GitLab #91): defaults that still point to kept accounts, or are empty,
@@ -755,6 +947,7 @@ function show_default_accounts(frm) {
 								indicator: "green",
 							});
 							dialog.hide();
+							load_defaults_check(frm);
 						});
 				},
 			});

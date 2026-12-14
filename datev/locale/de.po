@@ -2433,3 +2433,88 @@ msgstr "Zeilen mit Hinweis werden einzeln bestätigt."
 #: datev/datev/coa_switch.py
 msgid "Has a warning; check it and confirm the row."
 msgstr "Hat einen Hinweis; prüfen und die Zeile bestätigen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Checking..."
+msgstr "Wird geprüft …"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Completed on {0} by {1}. The log is below."
+msgstr "Abgeschlossen am {0} von {1}. Das Protokoll steht unten."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "DATEV fields of submitted records refreshed."
+msgstr "DATEV-Felder gebuchter Belege aktualisiert."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Default accounts of the company point to accounts of the new chart."
+msgstr ""
+"Standardkonten des Unternehmens zeigen auf Konten des neuen "
+"Kontenrahmens."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Hide the list"
+msgstr "Liste ausblenden"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Show the list"
+msgstr "Liste anzeigen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Keep the {0} accounts that are used elsewhere"
+msgstr "Die {0} anderweitig verwendeten Konten behalten"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "One month before and one after the switch exported and compared."
+msgstr "Je einen Monat vor und nach der Umstellung exportiert und verglichen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Open DATEV Export"
+msgstr "DATEV-Export öffnen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Run the dry run again"
+msgstr "Probelauf erneut ausführen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "The mapping changed since the last dry run. Run it again."
+msgstr ""
+"Die Zuordnung hat sich seit dem letzten Probelauf geändert. Bitte "
+"erneut ausführen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} accounts are kept"
+msgstr "{0} Konten werden behalten"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} kept"
+msgstr "{0} behalten"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} mapped"
+msgstr "{0} zugeordnet"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} removed"
+msgstr "{0} entfernt"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} to check"
+msgstr "{0} zu prüfen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} unused accounts:"
+msgstr "{0} ungenutzte Konten:"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} without a decision (they stay as they are)"
+msgstr "{0} ohne Entscheidung (sie bleiben, wie sie sind)"

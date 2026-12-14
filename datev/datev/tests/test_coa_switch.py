@@ -346,6 +346,20 @@ class TestDryRun(CoASwitchCase):
 		blocked = {b["account"] for b in coa_switch.build_plan(doc)["blockers"]}
 		self.assertEqual(blocked, {row.account})
 
+	def test_accounts_in_use_are_kept_on_request(self):
+		doc = make_switch()
+		accept_all(doc)
+		in_use = [b["account"] for b in coa_switch.build_plan(doc)["blockers"] if b["kind"] == "in_use"]
+		self.assertTrue(in_use)  # Company defaults and templates point to unused SKR04 accounts
+		self.assertEqual(coa_switch.keep_accounts_in_use(doc.name), len(in_use))
+		doc.reload()
+		self.assertEqual({self.row_by_account(doc, a).action for a in in_use}, {"Keep"})
+		kinds = {b["kind"] for b in coa_switch.build_plan(doc)["blockers"]}
+		self.assertNotIn("in_use", kinds)
+
+	def row_by_account(self, doc, name):
+		return next(r for r in doc.accounts if r.account == name)
+
 	def test_ready_mapping_has_no_blockers(self):
 		before = frappe.db.count("Account", {"company": COMPANY})
 		plan = coa_switch.dry_run(self.ready_switch().name)
@@ -358,6 +372,7 @@ class TestDryRun(CoASwitchCase):
 		self.assertEqual(plan["totals"]["before"], plan["totals"]["after"])
 		self.assertEqual(plan["totals"]["by_account"]["4400"], -119)
 		self.assertEqual(frappe.db.count("Account", {"company": COMPANY}), before)  # nothing changed
+		self.assertEqual(plan["counts"]["replace"], len(plan["replace"]))
 
 	def test_several_sources_are_merged_into_one_target(self):
 		doc = self.ready_switch()
