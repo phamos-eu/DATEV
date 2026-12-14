@@ -1804,7 +1804,6 @@ msgstr ""
 msgid "{0}: {1} must be a Data field on both Customer and Supplier."
 msgstr "{0}: {1} muss bei Kunde und Lieferant ein Datenfeld sein."
 
-
 #: datev/datev/coa_switch.py
 msgid "Chart of accounts template {0} not found."
 msgstr "Kontenrahmen-Vorlage {0} nicht gefunden."
@@ -2002,10 +2001,6 @@ msgid "The switch is done. Next: check the default accounts, then refresh the DA
 msgstr "Der Kontenrahmenwechsel ist abgeschlossen. Als Nächstes: Standardkonten prüfen, dann die DATEV-Felder gebuchter Belege aktualisieren."
 
 #: datev/datev/coa_switch.py
-msgid "Accept Proposals"
-msgstr "Vorschläge übernehmen"
-
-#: datev/datev/coa_switch.py
 msgid "Reload Accounts"
 msgstr "Konten neu laden"
 
@@ -2048,14 +2043,6 @@ msgstr "Zielkonto zuordnen"
 #: datev/datev/coa_switch.py
 msgid "Filter the table with the row above its header, for example Confirmed = No. Every account with ledger entries needs a confirmed decision."
 msgstr "Filtern Sie die Tabelle mit der Zeile über ihrem Kopf, zum Beispiel Bestätigt = Nein. Jedes Konto mit Buchungen braucht eine bestätigte Entscheidung."
-
-#: datev/datev/coa_switch.py
-msgid "Confirm every proposal that is not confirmed yet? Check the warnings first."
-msgstr "Alle noch nicht bestätigten Vorschläge bestätigen? Prüfen Sie vorher die Warnungen."
-
-#: datev/datev/coa_switch.py
-msgid "{0} proposals confirmed"
-msgstr "{0} Vorschläge bestätigt"
 
 #: datev/datev/coa_switch.py
 msgid "{0} rows changed"
@@ -2411,3 +2398,38 @@ msgid ""
 msgstr ""
 "Standardkonten prüfen, DATEV-Felder gebuchter Belege aktualisieren, "
 "dann einen alten und einen neuen DATEV-Export vergleichen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Accept all in this step ({0})"
+msgstr "Alle in diesem Schritt übernehmen ({0})"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} rows confirmed"
+msgstr "{0} Zeilen bestätigt"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} rows in this step still need a confirmed decision."
+msgstr ""
+"{0} Zeilen in diesem Schritt brauchen noch eine bestätigte "
+"Entscheidung."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Run the dry run on the saved mapping; it must show no blockers."
+msgstr ""
+"Probelauf mit der gespeicherten Zuordnung ausführen; er darf keine "
+"Hindernisse zeigen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "To go on:"
+msgstr "Zum Weitermachen:"
+
+#: datev/datev/coa_switch.py
+msgid "Rows with a warning are confirmed one by one."
+msgstr "Zeilen mit Hinweis werden einzeln bestätigt."
+
+#: datev/datev/coa_switch.py
+msgid "Has a warning; check it and confirm the row."
+msgstr "Hat einen Hinweis; prüfen und die Zeile bestätigen."

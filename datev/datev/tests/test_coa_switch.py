@@ -84,6 +84,17 @@ def make_switch(target=SKR42):
 	).insert()
 
 
+def accept_all(doc):
+	"""What a person does in the wizard: accept the two bulk steps, confirm each warning row."""
+	for step in coa_switch.BULK_STEPS:
+		coa_switch.accept_step(doc.name, step)
+	doc.reload()
+	for row in doc.accounts:
+		if row.warning and row.action:
+			row.confirmed = 1
+	doc.save()
+
+
 class CoASwitchCase(TestCase):
 	@classmethod
 	def setUpClass(cls):
@@ -161,13 +172,30 @@ class TestMappingOverview(CoASwitchCase):
 		self.assertEqual(summary["with_entries"], 3)
 		self.assertEqual(summary["open"], 3)
 
-	def test_accept_proposals_confirms_only_proposed_rows(self):
+	def test_accept_step_confirms_only_rows_of_that_step(self):
 		doc = make_switch()
-		coa_switch.accept_proposals(doc.name)
+		# 4400 and 1800; the odd account has no action yet
+		self.assertEqual(coa_switch.accept_step(doc.name, "bookings"), 2)
 		doc.reload()
 		self.assertTrue(self.row(doc, "4400").confirmed)
 		self.assertFalse(self.row(doc, ODD_ACCOUNT[0]).confirmed)
 		self.assertEqual(coa_switch.get_summary(doc)["open"], 1)
+		warnings = [r for r in doc.accounts if r.warning]
+		self.assertTrue(warnings)
+		self.assertFalse(any(r.confirmed for r in warnings))
+		unused = [r for r in doc.accounts if not r.gl_entries and not r.warning]
+		self.assertFalse(any(r.confirmed for r in unused))
+
+	def test_warnings_are_not_accepted_in_bulk(self):
+		doc = make_switch()
+		with self.assertRaises(frappe.ValidationError):
+			coa_switch.accept_step(doc.name, "warnings")
+
+	def test_row_step(self):
+		row = frappe._dict
+		self.assertEqual(coa_switch.row_step(row(warning="x", gl_entries=3)), "warnings")
+		self.assertEqual(coa_switch.row_step(row(warning="", gl_entries=3)), "bookings")
+		self.assertEqual(coa_switch.row_step(row(warning="", gl_entries=0)), "unused")
 
 	def test_reload_keeps_decisions(self):
 		doc = make_switch()
@@ -283,7 +311,7 @@ class TestPermissions(CoASwitchCase):
 		frappe.set_user(user)
 		self.assertFalse(frappe.has_permission("Chart of Accounts Switch", "read", doc))
 		with self.assertRaises(frappe.PermissionError):
-			coa_switch.accept_proposals(doc.name)
+			coa_switch.accept_step(doc.name, "bookings")
 
 
 class TestDryRun(CoASwitchCase):
@@ -291,8 +319,7 @@ class TestDryRun(CoASwitchCase):
 
 	def ready_switch(self):
 		doc = make_switch()
-		coa_switch.accept_proposals(doc.name)
-		doc.reload()
+		accept_all(doc)
 		self.row(doc, ODD_ACCOUNT[0]).update(
 			{"action": "Map to Target", "target_account": "4200", "confirmed": 1}
 		)
@@ -310,6 +337,14 @@ class TestDryRun(CoASwitchCase):
 		blocked = {b["account"] for b in plan["blockers"]}
 		self.assertIn(account("4400"), blocked)
 		self.assertIn(account(ODD_ACCOUNT[0]), blocked)
+
+	def test_unconfirmed_warning_blocks(self):
+		doc = self.ready_switch()
+		row = next(r for r in doc.accounts if r.warning and r.action)
+		row.confirmed = 0
+		doc.save()
+		blocked = {b["account"] for b in coa_switch.build_plan(doc)["blockers"]}
+		self.assertEqual(blocked, {row.account})
 
 	def test_ready_mapping_has_no_blockers(self):
 		before = frappe.db.count("Account", {"company": COMPANY})
@@ -455,6 +490,7 @@ class StdCompanyCase(TestCase):
 		by_name["Service"].update({"action": "Map to Target", "target_account": "4400", "confirmed": 1})
 		by_name["Cash"].update({"action": "Map to Target", "target_account": "1600", "confirmed": 1})
 		doc.save()
+		accept_all(doc)
 		# unused accounts still referenced (Company defaults, templates) stay as they are
 		for blocker in coa_switch.build_plan(doc)["blockers"]:
 			row = next(r for r in doc.accounts if r.account == blocker["account"])

@@ -8,6 +8,12 @@ Start it from **DATEV Settings → Switch Chart of Accounts**. Only System Manag
 
 The switch is a wizard (GitLab #94): a row of steps above the table, each with its own rows and buttons. Back and Next move between them; a step's count shows the rows still open (orange: must be done, yellow: needs a look, blue: optional, ✓: done). The coloured counts below the steps open the step they belong to. The switch opens on the first step that still has open rows; nothing about the step is stored.
 
+Going back is always possible until the run. Going forward stops at a step that is not done (GitLab #97): *Next* stays disabled, with the reason, until
+- every row of *Accounts with bookings* and of *Warnings* has a confirmed decision, and
+- the last *Dry run* of the saved mapping shows no blockers (for *Run*).
+
+*Accept all in this step* confirms the rows of *Accounts with bookings* or *Unused accounts* that have an action. Rows without an action stay open. Rows with a warning are never accepted in bulk: each one is confirmed on its own, and confirming it acknowledges the warning. The server enforces this too: `accept_step` refuses the Warnings step, and the run refuses while a warning row is not confirmed.
+
 Every account row is in exactly one of the three row steps: a row with a warning in *Warnings*, any other row with ledger entries in *Accounts with bookings*, the rest in *Unused accounts*. Saving recomputes the warnings, so a row can move between steps after a save.
 
 1. **Setup.** Pick the target chart and save. Every ledger account of the company is loaded with its ledger entries, balance and a proposal. *Reload Accounts* brings in accounts created since; decisions already taken stay.
@@ -15,9 +21,9 @@ Every account row is in exactly one of the three row steps: a row with a warning
    - **Map to Target**: the account becomes an account of the target chart. One account is renumbered and renamed; further accounts with the same target are merged into it.
    - **Keep**: the account stays as it is, with number, name and group. Personenkonten (numbers longer than the target chart's) are proposed as Keep.
    - **Remove**: the account is deleted. Only for accounts without ledger entries.
-   - Every account with ledger entries needs a **confirmed** decision.
-3. **Warnings.** Rows whose decision needs a second look; the warning is shown as a column. Confirm each row or change it.
-4. **Unused accounts.** Accounts without ledger entries follow their proposal; change a row only where the proposal is wrong.
+   - Every account with ledger entries needs a **confirmed** decision. *Accept all in this step* confirms the proposals; rows without a proposal need a decision first.
+3. **Warnings.** Rows whose decision needs a second look; the warning is shown as a column. Confirm each row or change it; there is no bulk accept here.
+4. **Unused accounts.** Accounts without ledger entries follow their proposal; change a row only where the proposal is wrong. *Accept all in this step* marks them as checked; it is optional.
 5. **Steuerberater review** (optional). *Export to Excel* for the Steuerberater, *Import from Excel* after their changes (Action, Target Account, Confirmed).
 6. **Dry run.** Shows the plan: groups to create, accounts renumbered or merged, target accounts created empty, kept and removed accounts, the balance per root type before and after, and every blocker.
 7. **Run** after a backup of the site, at a time nobody posts entries. It runs in the background, in one transaction: if anything goes wrong, nothing is changed and the switch is marked *Failed* with the log.

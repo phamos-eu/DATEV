@@ -57,6 +57,16 @@ PROPOSAL_UNUSED = "Unused account"
 PROPOSAL_PARTY = "Personenkonto"
 PROPOSAL_MANUAL = "Manual"
 
+# Wizard steps that hold rows (GitLab #94). Every row is in exactly one: a row with a warning in
+# "warnings", any other row with ledger entries in "bookings", the rest in "unused". The form
+# script (`row_step` in chart_of_accounts_switch.js) uses the same rule.
+STEP_BOOKINGS = "bookings"
+STEP_WARNINGS = "warnings"
+STEP_UNUSED = "unused"
+ROW_STEPS = (STEP_BOOKINGS, STEP_WARNINGS, STEP_UNUSED)
+# a warning row is confirmed one by one: confirming it is acknowledging the warning
+BULK_STEPS = (STEP_BOOKINGS, STEP_UNUSED)
+
 SIMILAR_NAME_CUTOFF = 0.9
 # a target with the same number is only proposed when its name agrees at least this much
 SAME_NUMBER_CUTOFF = 0.5
@@ -446,6 +456,13 @@ def validate_rows(doc):
 		frappe.throw("<br>".join(errors[:20]), title=_("Mapping cannot be saved"))
 
 
+def row_step(row):
+	"""The wizard step a row belongs to; see ``ROW_STEPS``."""
+	if row.warning:
+		return STEP_WARNINGS
+	return STEP_BOOKINGS if row.gl_entries else STEP_UNUSED
+
+
 def get_summary(doc):
 	"""Counts for the overview at the top of the form."""
 	rows = doc.accounts
@@ -487,16 +504,24 @@ def reload_accounts(name):
 
 
 @frappe.whitelist()
-def accept_proposals(name):
-	"""Confirm every row that has a proposal and no confirmation yet."""
+def accept_step(name, step):
+	"""Confirm the decisions of one wizard step at once ("Accept all in this step").
+
+	Only for Accounts with bookings and Unused accounts: those rows have no warning. A row with a
+	warning is confirmed on its own, so nobody acknowledges a warning without reading it. Rows
+	without an action stay open; they need a decision first.
+	"""
+	if step not in BULK_STEPS:
+		frappe.throw(_("Rows with a warning are confirmed one by one."))
 	doc = _get_switch(name)
 	doc.check_editable()
 	count = 0
 	for row in doc.accounts:
-		if row.action and row.proposal and row.proposal != PROPOSAL_MANUAL and not row.confirmed:
+		if row_step(row) == step and row.action and not row.confirmed:
 			row.confirmed = 1
 			count += 1
-	doc.save()
+	if count:
+		doc.save()
 	return count
 
 
@@ -653,6 +678,10 @@ def build_plan(doc):
 
 		if row.gl_entries and not (row.action and row.confirmed):
 			block(row.account, _("Has ledger entries but no confirmed decision."))
+			continue
+		if row.warning and not (row.action and row.confirmed):
+			# the Warnings step of the wizard: every warning is acknowledged by confirming its row
+			block(row.account, _("Has a warning; check it and confirm the row."))
 			continue
 		if row.action == ACTION_MAP:
 			target = targets.get(parse_target_number(row.target_account))

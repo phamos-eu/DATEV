@@ -37,19 +37,13 @@ frappe.ui.form.on("Chart of Accounts Switch", {
 			// another switch, or the first load: start at the step the data points to
 			frm.wizard_doc = frm.doc.name;
 			frm.wizard_step = null;
+			frm.coa_dry_run = null;
 		}
 		if (!frm.wizard_step || is_locked_step(frm)) {
 			frm.wizard_step = current_step(frm);
 		}
 		if (["Queued", "Running"].includes(frm.doc.status)) {
 			setTimeout(() => frm.reload_doc(), 10000);
-		}
-		if (!frm.is_new() && ["Draft", "Failed"].includes(frm.doc.status)) {
-			frm.add_custom_button(
-				__("Accept Proposals"),
-				() => accept_proposals(frm),
-				__("Mapping")
-			);
 		}
 		show_step(frm, frm.wizard_step);
 	},
@@ -207,7 +201,44 @@ function available_steps(frm) {
 }
 
 function is_locked_step(frm) {
-	return !available_steps(frm).includes(frm.wizard_step);
+	return !reachable_steps(frm).includes(frm.wizard_step);
+}
+
+// why a step cannot be left forward yet, or "" (GitLab #97): the rows of Accounts with bookings
+// and Warnings must all be confirmed, and the switch runs only after a dry run without blockers
+function step_gate(frm, key) {
+	if (!["Draft", "Failed"].includes(frm.doc.status)) {
+		return "";
+	}
+	if (["bookings", "warnings"].includes(key)) {
+		const open = step_counts(frm)[key].open;
+		return open ? __("{0} rows in this step still need a confirmed decision.", [open]) : "";
+	}
+	if (key === "dry_run" && !dry_run_ok(frm)) {
+		return __("Run the dry run on the saved mapping; it must show no blockers.");
+	}
+	return "";
+}
+
+// the last dry run belongs to the saved mapping as it is now and found no blockers
+function dry_run_ok(frm) {
+	const last = frm.coa_dry_run;
+	return Boolean(
+		last && !last.blockers && last.modified === frm.doc.modified && !frm.is_dirty()
+	);
+}
+
+// the steps that can be opened now: going back is always possible, going forward stops at the
+// first step whose gate is closed
+function reachable_steps(frm) {
+	const reachable = [];
+	for (const key of available_steps(frm)) {
+		reachable.push(key);
+		if (step_gate(frm, key)) {
+			break;
+		}
+	}
+	return reachable;
 }
 
 // the step the data points to: the first step that still has open rows to decide
@@ -241,8 +272,9 @@ function setup_step_filter(frm) {
 }
 
 function show_step(frm, key) {
-	if (!available_steps(frm).includes(key)) {
-		return;
+	const reachable = reachable_steps(frm);
+	if (!reachable.includes(key)) {
+		key = reachable[reachable.length - 1];
 	}
 	const changed = frm.wizard_step !== key;
 	frm.wizard_step = key;
@@ -286,7 +318,7 @@ function step_status_message(frm, key) {
 	if (key === "run" && ["Queued", "Running"].includes(frm.doc.status)) {
 		return __("The switch is running in the background. This page reloads by itself.");
 	}
-	if (key === "run" && frm.doc.status === "Failed") {
+	if (frm.doc.status === "Failed") {
 		return __(
 			"The last run failed and was rolled back; nothing was changed. See the log, adjust the mapping and run again."
 		);
@@ -315,6 +347,12 @@ function step_actions(frm, key) {
 	if (frm.is_new() || !["Draft", "Failed"].includes(frm.doc.status)) {
 		return [];
 	}
+	const acceptable = (frm.doc.accounts || []).filter(
+		(r) => row_step(r) === key && r.action && !r.confirmed
+	).length;
+	if (["bookings", "unused"].includes(key) && acceptable) {
+		return [[__("Accept all in this step ({0})", [acceptable]), "accept_step", true]];
+	}
 	return (
 		{
 			setup: [[__("Reload Accounts"), "reload", false]],
@@ -329,6 +367,7 @@ function step_actions(frm, key) {
 }
 
 const STEP_ACTIONS = {
+	accept_step: (frm) => accept_step(frm, frm.wizard_step),
 	reload: (frm) => call_and_reload(frm, "reload_accounts"),
 	export: (frm) => export_mapping(frm),
 	import: (frm) => import_mapping(frm),
@@ -347,8 +386,10 @@ function render_wizard(frm) {
 	const esc = frappe.utils.escape_html;
 	const steps = get_steps();
 	const available = available_steps(frm);
+	const reachable = reachable_steps(frm);
 	const counts = frm.is_new() ? {} : step_counts(frm);
 	const key = frm.wizard_step;
+	const gate = step_gate(frm, key);
 	const step = steps.find((s) => s.key === key);
 
 	const bar = steps
@@ -363,7 +404,7 @@ function render_wizard(frm) {
 			const active = s.key === key;
 			return `<button type="button" class="btn btn-sm ${
 				active ? "btn-primary" : "btn-default"
-			}" data-step="${s.key}" ${available.includes(s.key) ? "" : "disabled"} ${
+			}" data-step="${s.key}" ${reachable.includes(s.key) ? "" : "disabled"} ${
 				active ? 'aria-current="step"' : ""
 			} style="margin: 0 var(--margin-xs) var(--margin-xs) 0">${index + 1}. ${esc(
 				s.label
@@ -407,9 +448,11 @@ function render_wizard(frm) {
 		}
 		${
 			next
-				? `<button type="button" class="btn btn-sm btn-default" data-step="${
-						next.key
-				  }" style="margin-left: var(--margin-xs)">${esc(__("Next"))}: ${esc(
+				? `<button type="button" class="btn btn-sm ${
+						gate ? "btn-default" : "btn-primary"
+				  }" data-step="${next.key}" ${
+						gate ? `disabled title="${esc(gate)}"` : ""
+				  } style="margin-left: var(--margin-xs)">${esc(__("Next"))}: ${esc(
 						next.label
 				  )} →</button>`
 				: ""
@@ -422,6 +465,7 @@ function render_wizard(frm) {
 			${status ? `<p><strong>${esc(status)}</strong></p>` : ""}
 			<p class="text-muted">${esc(step.help)}</p>
 			${progress}
+			${gate && next ? `<p class="text-muted small">${esc(__("To go on:"))} ${esc(gate)}</p>` : ""}
 			<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--margin-sm)">
 				<div>${actions}</div>
 				<div>${nav}</div>
@@ -476,20 +520,24 @@ function render_tiles(frm) {
 	return `<div class="row">${html}</div>`;
 }
 
-function accept_proposals(frm) {
-	frappe.confirm(
-		__("Confirm every proposal that is not confirmed yet? Check the warnings first."),
-		() =>
-			frappe
-				.xcall(`${SWITCH_METHOD}.accept_proposals`, { name: frm.doc.name })
-				.then((count) => {
-					frappe.show_alert({
-						message: __("{0} proposals confirmed", [count]),
-						indicator: "green",
-					});
-					frm.reload_doc();
-				})
-	);
+// "Accept all in this step" (GitLab #97): the server confirms the step's rows that have an action;
+// unsaved changes are saved first, so they are not lost when the form reloads
+function accept_step(frm, step) {
+	const accept = () =>
+		frappe
+			.xcall(`${SWITCH_METHOD}.accept_step`, { name: frm.doc.name, step })
+			.then((count) => {
+				frappe.show_alert({
+					message: __("{0} rows confirmed", [count]),
+					indicator: "green",
+				});
+				frm.reload_doc();
+			});
+	if (frm.is_dirty()) {
+		frm.save().then(accept);
+	} else {
+		accept();
+	}
 }
 
 function call_and_reload(frm, method) {
@@ -538,6 +586,9 @@ function show_dry_run(frm) {
 			freeze_message: __("Checking every account..."),
 		})
 		.then(({ message: plan }) => {
+			// the Run step opens only after a dry run of this saved mapping without blockers
+			frm.coa_dry_run = { modified: frm.doc.modified, blockers: plan.counts.blockers };
+			render_wizard(frm);
 			const dialog = new frappe.ui.Dialog({
 				title: __("Dry Run: what the switch would do"),
 				size: "extra-large",
