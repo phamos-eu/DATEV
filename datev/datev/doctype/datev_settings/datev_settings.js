@@ -20,6 +20,45 @@ frappe.ui.form.on("DATEV Settings", {
 		}
 		set_tax_id_field_options(frm);
 	},
+
+	belege_transfer(frm) {
+		add_default_belege_mappings(frm);
+	},
+});
+
+frappe.ui.form.on("DATEV DUO Document Mapping", {
+	document_type(frm, cdt, cdn) {
+		frappe.model.set_value(cdt, cdn, "print_format", "");
+	},
+});
+
+// Belege package (GitLab #36): a starting point when Belege Transfer is switched on.
+// Sales Invoices are printed when no PDF is attached; Purchase Invoices need the
+// supplier's original PDF. Everything stays editable.
+function add_default_belege_mappings(frm) {
+	if (!frm.doc.belege_transfer || (frm.doc.duo_document_mappings || []).length) return;
+
+	[
+		{
+			document_type: "Sales Invoice",
+			pdf_source: "Attached PDFs, else Print Format",
+			belegkreis: "Rechnungsausgang",
+		},
+		{
+			document_type: "Purchase Invoice",
+			pdf_source: "Attached PDFs",
+			belegkreis: "Rechnungseingang",
+		},
+	].forEach((values) => frm.add_child("duo_document_mappings", values));
+	frm.refresh_field("duo_document_mappings");
+}
+
+// Print Formats of the row's document type only
+frappe.ui.form.on("DATEV Settings", "onload", (frm) => {
+	frm.set_query("print_format", "duo_document_mappings", (doc, cdt, cdn) => {
+		const row = locals[cdt][cdn];
+		return { filters: { doc_type: row.document_type, disabled: 0 } };
+	});
 });
 
 // Fill DATEV fields on submitted records (GitLab #82). Preview and run are

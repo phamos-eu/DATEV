@@ -1,0 +1,86 @@
+{
+ "actions": [],
+ "creation": "2026-12-14 20:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "document_type",
+  "pdf_source",
+  "print_format",
+  "belegkreis",
+  "column_break_repository",
+  "repository_level_1",
+  "repository_level_2",
+  "repository_level_3"
+ ],
+ "fields": [
+  {
+   "fieldname": "document_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Document Type",
+   "reqd": 1,
+   "options": "\nSales Invoice\nPurchase Invoice\nJournal Entry\nPayment Entry",
+   "description": "Documents of this type in the exported period go into the Belege package."
+  },
+  {
+   "fieldname": "pdf_source",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "PDF Source",
+   "reqd": 1,
+   "default": "Attached PDFs",
+   "options": "Attached PDFs\nPrint Format\nAttached PDFs, else Print Format",
+   "description": "Attached PDFs: every PDF attached to the document, e.g. the supplier's original invoice. Print Format: the document printed with the Print Format below. A document without a PDF is listed in the export and gets no Beleglink."
+  },
+  {
+   "depends_on": "eval:doc.pdf_source != 'Attached PDFs'",
+   "fieldname": "print_format",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Print Format",
+   "options": "Print Format",
+   "description": "Empty: the default print format of the document type."
+  },
+  {
+   "fieldname": "belegkreis",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Belegkreis",
+   "options": "\nRechnungseingang\nRechnungsausgang",
+   "description": "Optional. Tells DATEV whether the document is an incoming or an outgoing invoice."
+  },
+  {
+   "fieldname": "column_break_repository",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "repository_level_1",
+   "fieldtype": "Data",
+   "label": "Kategorie",
+   "description": "Folder levels in DATEV Belege online (at most 30 characters each). Placeholders: {YYYY} year and {MM} month of the export period. Leave all three empty to let DATEV file the documents in its default folders."
+  },
+  {
+   "fieldname": "repository_level_2",
+   "fieldtype": "Data",
+   "label": "Ordner"
+  },
+  {
+   "fieldname": "repository_level_3",
+   "fieldtype": "Data",
+   "label": "Register"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-14 20:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DATEV",
+ "name": "DATEV DUO Document Mapping",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
