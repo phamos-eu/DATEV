@@ -105,6 +105,9 @@ function set_target_chart_options(frm) {
 			args: { country: message.country, with_standard: true },
 			callback: ({ message: charts }) => {
 				frm.set_df_property("target_chart", "options", charts || []);
+				// An Autocomplete reads df.options only when it is built; give the loaded
+				// list to the control as well, or the picker stays empty.
+				frm.get_field("target_chart").set_data(charts || []);
 			},
 		});
 	});
