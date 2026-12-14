@@ -18,6 +18,7 @@ from erpnext.stock.get_item_details import NOT_APPLICABLE_TAX
 from frappe import _
 from frappe.utils import cint, cstr, escape_html, flt
 
+from datev.datev.duo import enqueue_belege_package, link_belege, set_export_belege
 from datev.datev.master_data import is_party_tax_id_field
 from datev.datev.payment_entry import get_settings_bu_schluessel
 from datev.utils.datev_constants import (
@@ -275,6 +276,9 @@ def prepare_buchungsstapel_transactions(filters):
 	transactions = apply_payment_entry_belegfeld_1(transactions, filters)
 	# After grouping and mapping, so neither can bring the BU back
 	transactions = clear_automatic_account_bu_schluessel(transactions, filters)
+	# After mapping, which may set a Beleglink of its own; before the Storno rows,
+	# so a Storno links the same PDF (GitLab #38)
+	transactions = link_belege(transactions, filters)
 	# Last: a Storno mirrors the original's final row
 	return add_storno_rows(transactions, filters)
 
@@ -445,6 +449,8 @@ def get_datev_csv_files(filters):
 	return {
 		"transactions": transactions,
 		"master_data_warnings": used["warnings"],
+		# Set by link_belege when the DATEV export asks for GUIDs (GitLab #37)
+		"belege_plan": filters.pop("belege_plan", None),
 		"csv_files": [
 			{
 				"file_name": "EXTF_Buchungsstapel.csv",
@@ -474,6 +480,7 @@ def generate_datev_zip_payload(filters):
 		"zip_filename": zip_name,
 		"row_count": len(export_data["transactions"]),
 		"master_data_warnings": export_data["master_data_warnings"],
+		"belege_plan": export_data.get("belege_plan"),
 	}
 
 
@@ -678,6 +685,7 @@ def get_recent_datev_exports(company, limit=10):
 			"status",
 			"row_count",
 			"export_file",
+			"belege_status",
 		],
 		order_by="posting_date desc, creation desc",
 		limit=limit,
@@ -783,6 +791,8 @@ def create_datev_export(company, from_date, to_date, voucher_type=None, remarks=
 
 	try:
 		filters = build_datev_export_filters(company, from_date, to_date, voucher_type=voucher_type)
+		# Plan the Belege package and give its documents a GUID for the Beleglink (GitLab #37, #38)
+		filters["assign_datev_guids"] = 1
 		payload = generate_datev_zip_payload(filters)
 		file_doc = frappe.get_doc(
 			{
@@ -800,7 +810,12 @@ def create_datev_export(company, from_date, to_date, voucher_type=None, remarks=
 		export_doc.row_count = payload["row_count"]
 		export_doc.master_data_warnings = "\n".join(payload.get("master_data_warnings") or [])
 		export_doc.status = "Generated"
+		build_belege = payload.get("belege_plan") is not None and set_export_belege(
+			export_doc, payload["belege_plan"]
+		)
 		export_doc.save(ignore_permissions=True)
+		if build_belege:
+			enqueue_belege_package(export_doc.name)
 	except Exception as error:
 		export_doc.status = "Failed"
 		export_doc.error_message = frappe.as_unicode(error)
@@ -816,6 +831,7 @@ def create_datev_export(company, from_date, to_date, voucher_type=None, remarks=
 		"name": export_doc.name,
 		"export_file": export_doc.export_file,
 		"row_count": export_doc.row_count,
+		"belege_status": export_doc.get("belege_status") or "",
 	}
 
 

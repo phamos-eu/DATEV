@@ -1,0 +1,84 @@
+{
+ "actions": [],
+ "creation": "2026-12-14 20:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "reference_doctype",
+  "reference_name",
+  "status",
+  "file_count",
+  "package_no",
+  "guid",
+  "message"
+ ],
+ "fields": [
+  {
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Document Type",
+   "options": "DocType",
+   "read_only": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "reference_name",
+   "fieldtype": "Dynamic Link",
+   "in_list_view": 1,
+   "label": "Document",
+   "options": "reference_doctype",
+   "read_only": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Included\nNo PDF\nFailed",
+   "read_only": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "file_count",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "PDFs",
+   "read_only": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "package_no",
+   "fieldtype": "Int",
+   "label": "Package",
+   "read_only": 1
+  },
+  {
+   "fieldname": "guid",
+   "fieldtype": "Data",
+   "label": "DATEV GUID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Message",
+   "read_only": 1,
+   "columns": 3
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-14 20:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DATEV",
+ "name": "DATEV Export Beleg",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
