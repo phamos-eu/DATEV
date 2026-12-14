@@ -2769,3 +2769,83 @@ msgid ""
 msgstr ""
 "{0}: Der Bereich {1} bis {2} muss {3} Stellen haben (Kontonummernlänge"
 " + 1)."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Show as list"
+msgstr "Als Liste anzeigen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Show as table"
+msgstr "Als Tabelle anzeigen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "All ({0})"
+msgstr "Alle ({0})"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Open ({0})"
+msgstr "Offen ({0})"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Tab moves through the fields, Space ticks Confirmed, Ctrl+S saves."
+msgstr ""
+"Tab wechselt zwischen den Feldern, Leertaste setzt Bestätigt, Strg+S "
+"speichert."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Show {0} more"
+msgstr "{0} weitere anzeigen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "No rows to decide in this step."
+msgstr "In diesem Schritt ist nichts zu entscheiden."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "No decision"
+msgstr "Keine Entscheidung"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} ledger entries"
+msgstr "{0} Buchungen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "no ledger entries"
+msgstr "keine Buchungen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Target account: type a number or name"
+msgstr "Zielkonto: Nummer oder Name eingeben"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Map to {0}"
+msgstr "Zuordnen zu {0}"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "a target account"
+msgstr "ein Zielkonto"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Confirmed: {0}."
+msgstr "Bestätigt: {0}."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Check it, then confirm the row or change the decision."
+msgstr "Prüfen, dann die Zeile bestätigen oder die Entscheidung ändern."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "No proposal: pick Map to Target and a target account, or Keep."
+msgstr "Kein Vorschlag: Zuordnen und ein Zielkonto wählen, oder Behalten."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Confirm it or change it."
+msgstr "Bestätigen oder ändern."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Personenkonto: stays as it is (Keep)."
+msgstr "Personenkonto: bleibt, wie es ist (Behalten)."

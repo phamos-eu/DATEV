@@ -327,7 +327,10 @@ function show_step(frm, key) {
 	frm.wizard_step = key;
 	// Unused accounts is a summary line; its list opens on request (GitLab #98)
 	const with_rows = ROW_STEPS.includes(key) && (key !== "unused" || frm.coa_unused_list);
-	frm.toggle_display(["section_break_accounts", "accounts"], with_rows);
+	// the rows are a list of cards with their instruction (GitLab #94); the table is one click away
+	const with_table = with_rows && Boolean(frm.coa_table_view);
+	frm.coa_list = with_rows && !with_table ? build_decision_list(frm, key, changed) : null;
+	frm.toggle_display(["section_break_accounts", "accounts"], with_table);
 	// the Account Number Length section shows the fields of the open step only
 	const length_fields = LENGTH_FIELDS[key] || [];
 	frm.toggle_display(
@@ -337,7 +340,7 @@ function show_step(frm, key) {
 	for (const fields of Object.values(LENGTH_FIELDS)) {
 		frm.toggle_display(fields, fields === length_fields);
 	}
-	if (with_rows) {
+	if (with_table) {
 		const grid = frm.fields_dict.accounts.grid;
 		if (changed && grid.grid_pagination) {
 			grid.grid_pagination.page_index = 1;
@@ -411,6 +414,13 @@ function step_actions(frm, key) {
 			false,
 		]);
 	}
+	if (ROW_STEPS.includes(key) && (key !== "unused" || frm.coa_unused_list)) {
+		actions.push([
+			frm.coa_table_view ? __("Show as list") : __("Show as table"),
+			"toggle_table",
+			false,
+		]);
+	}
 	return actions.concat(
 		{
 			setup: [[__("Reload Accounts"), "reload", false]],
@@ -433,6 +443,10 @@ const STEP_ACTIONS = {
 	import: (frm) => import_mapping(frm),
 	dry_run: (frm) => run_dry_run(frm),
 	keep_in_use: (frm) => keep_accounts_in_use(frm),
+	toggle_table: (frm) => {
+		frm.coa_table_view = !frm.coa_table_view;
+		show_step(frm, frm.wizard_step);
+	},
 	toggle_unused: (frm) => {
 		frm.coa_unused_list = !frm.coa_unused_list;
 		show_step(frm, "unused");
@@ -524,6 +538,14 @@ function render_wizard(frm) {
 				: ""
 		}`;
 
+	// the decision list lives on between renders, so a field keeps its focus while counts update
+	const focused =
+		frm.coa_list && $.contains(frm.coa_list[0], document.activeElement)
+			? document.activeElement
+			: null;
+	if (frm.coa_list) {
+		frm.coa_list.detach();
+	}
 	field.$wrapper.html(`
 		<nav aria-label="${esc(__("Steps of the switch"))}">${bar}</nav>
 		<div style="margin-top: var(--margin-md); padding: var(--padding-md); border: 1px solid var(--border-color); border-radius: var(--border-radius-md)">
@@ -532,6 +554,7 @@ function render_wizard(frm) {
 			<p class="text-muted">${esc(step.help)}</p>
 			${progress}
 			${step_body(frm, key)}
+			${frm.coa_list ? '<div data-decisions style="margin-bottom: var(--margin-md)"></div>' : ""}
 			${gate && next ? `<p class="text-muted small">${esc(__("To go on:"))} ${esc(gate)}</p>` : ""}
 			<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--margin-sm)">
 				<div>${actions}</div>
@@ -540,6 +563,12 @@ function render_wizard(frm) {
 		</div>
 		${frm.is_new() ? "" : render_tiles(frm)}`);
 
+	if (frm.coa_list) {
+		field.$wrapper.find("[data-decisions]").append(frm.coa_list);
+		if (focused) {
+			focused.focus();
+		}
+	}
 	field.$wrapper
 		.off("click.coa_wizard")
 		.on("click.coa_wizard", "[data-step]", (event) => {
@@ -737,6 +766,240 @@ function numbers_table(plan) {
 		__("Now")
 	)}</th><th>${esc(__("After the switch"))}</th></tr></thead><tbody>${rows}</tbody></table>
 		</div></details>`;
+}
+
+// ---------------------------------------------------------------------------
+// Decision list: the rows of a step as cards with their instruction and controls, so no row has
+// to be opened to see what to do
+// ---------------------------------------------------------------------------
+
+const LIST_PAGE = 50;
+const ACTIONS = ["Map to Target", "Keep", "Remove"];
+// colours of the instruction box; Frappe's theme variables, so dark mode follows
+const INSTRUCTION_STYLE =
+	"margin: var(--margin-xs) 0; padding: var(--padding-xs) var(--padding-sm); border-radius: var(--border-radius-sm);";
+const TONES = {
+	yellow: "background: var(--bg-yellow); color: var(--text-on-yellow)",
+	orange: "background: var(--bg-orange); color: var(--text-on-orange)",
+	blue: "background: var(--bg-blue); color: var(--text-on-blue)",
+	green: "background: var(--bg-green); color: var(--text-on-green)",
+};
+
+function build_decision_list(frm, key, step_changed) {
+	if (step_changed || !frm.coa_list_state || frm.coa_list_state.key !== key) {
+		frm.coa_list_state = { key, shown: LIST_PAGE, open_only: false };
+	}
+	const state = frm.coa_list_state;
+	const all = (frm.doc.accounts || []).filter((r) => row_step(r) === key);
+	const open = all.filter(is_open);
+	// open rows first, so the work is at the top; the order stays while the step is open
+	const rows = (state.open_only ? open : [...open, ...all.filter((r) => !is_open(r))]).slice(
+		0,
+		state.shown
+	);
+	const total = state.open_only ? open.length : all.length;
+	const esc = frappe.utils.escape_html;
+	const chip = (label, active, value) =>
+		`<button type="button" class="btn btn-xs ${
+			active ? "btn-primary" : "btn-default"
+		}" data-open-only="${value}" aria-pressed="${active}">${esc(label)}</button>`;
+	const $list = $(`<div class="coa-decisions">
+		<div style="display: flex; gap: var(--margin-xs); align-items: center; margin-bottom: var(--margin-sm)">
+			${chip(__("All ({0})", [all.length]), !state.open_only, 0)}
+			${chip(__("Open ({0})", [open.length]), state.open_only, 1)}
+			<span class="text-muted small" style="margin-left: auto">${esc(
+				__("Tab moves through the fields, Space ticks Confirmed, Ctrl+S saves.")
+			)}</span>
+		</div>
+		<div data-cards>${rows.map((row) => decision_card(frm, row)).join("")}</div>
+		${
+			total > rows.length
+				? `<button type="button" class="btn btn-xs btn-default" data-more>${esc(
+						__("Show {0} more", [Math.min(LIST_PAGE, total - rows.length)])
+				  )}</button>`
+				: ""
+		}
+		${rows.length ? "" : `<p class="text-muted">${esc(__("No rows to decide in this step."))}</p>`}
+	</div>`);
+	bind_decision_list(frm, $list);
+	return $list;
+}
+
+function decision_card(frm, row) {
+	const esc = frappe.utils.escape_html;
+	const editable = ["Draft", "Failed"].includes(frm.doc.status);
+	const disabled = editable ? "" : "disabled";
+	const options = ["", ...ACTIONS]
+		.map(
+			(a) =>
+				`<option value="${esc(a)}" ${row.action === a ? "selected" : ""}>${esc(
+					a ? __(a) : __("No decision")
+				)}</option>`
+		)
+		.join("");
+	const facts = [
+		__(row.root_type || ""),
+		row.gl_entries ? __("{0} ledger entries", [row.gl_entries]) : __("no ledger entries"),
+		format_currency(row.balance || 0, row.account_currency),
+	].join(" · ");
+	return `<div class="coa-card" data-row="${esc(
+		row.name
+	)}" style="border: 1px solid var(--border-color); border-radius: var(--border-radius-md); padding: var(--padding-sm) var(--padding-md); margin-bottom: var(--margin-sm); background: var(--card-bg)">
+		<div style="display: flex; justify-content: space-between; gap: var(--margin-sm); flex-wrap: wrap">
+			<div><strong>${esc(row.account_number || "")}</strong> ${esc(
+		row.account_name || row.account
+	)}</div>
+			<div class="text-muted small">${esc(facts)}</div>
+		</div>
+		<div data-instruction></div>
+		<div style="display: flex; gap: var(--margin-sm); align-items: center; flex-wrap: wrap">
+			<select class="form-control input-xs" data-field="action" aria-label="${esc(
+				__("Action")
+			)}" style="width: auto" ${disabled}>${options}</select>
+			<input type="text" class="form-control input-xs" data-field="target_account" aria-label="${esc(
+				__("Target Account")
+			)}" placeholder="${esc(__("Target account: type a number or name"))}" value="${esc(
+		row.target_account || ""
+	)}" style="flex: 1; min-width: 240px" ${disabled}>
+			<label style="margin: 0; display: flex; gap: var(--margin-xs); align-items: center; white-space: nowrap">
+				<input type="checkbox" data-field="confirmed" ${row.confirmed ? "checked" : ""} ${disabled}>
+				${esc(__("Confirmed"))}
+			</label>
+		</div>
+	</div>`;
+}
+
+// what the row says and what the person has to do with it
+function row_instruction(row) {
+	const target = row.target_account || __("a target account");
+	const decision =
+		row.action === "Map to Target"
+			? __("Map to {0}", [target])
+			: row.action
+			? __(row.action)
+			: "";
+	if (row.confirmed && row.action) {
+		return {
+			tone: "green",
+			text: `${__("Confirmed: {0}.", [decision])} ${row.warning || ""}`.trim(),
+		};
+	}
+	if (row.warning) {
+		return {
+			tone: "yellow",
+			text: `${row.warning} ${__("Check it, then confirm the row or change the decision.")}`,
+		};
+	}
+	if (!row.action) {
+		return {
+			tone: "orange",
+			text: __("No proposal: pick Map to Target and a target account, or Keep."),
+		};
+	}
+	if (row.proposal === "Personenkonto" && row.action === "Keep") {
+		return {
+			tone: "blue",
+			text: `${__("Personenkonto: stays as it is (Keep).")} ${__(
+				"Confirm it or change it."
+			)}`,
+		};
+	}
+	const source = row.proposal ? `${__(row.proposal)}: ` : "";
+	return { tone: "blue", text: `${source}${decision}. ${__("Confirm it or change it.")}` };
+}
+
+// updates the parts of a card that follow its row, without touching the field being edited
+function update_card($card, row) {
+	const { tone, text } = row_instruction(row);
+	$card.find("[data-instruction]").attr("style", `${INSTRUCTION_STYLE} ${TONES[tone]}`);
+	$card.find("[data-instruction]").text(text);
+	$card.find('[data-field="action"]').val(row.action || "");
+	$card.find('[data-field="confirmed"]').prop("checked", Boolean(row.confirmed));
+	const $target = $card.find('[data-field="target_account"]');
+	if (!$target.is(":focus")) {
+		$target.val(row.target_account || "");
+	}
+	$target.toggle(row.action === "Map to Target");
+	$card.css("border-left", `3px solid var(--${tone === "green" ? "green" : tone}-500)`);
+}
+
+function bind_decision_list(frm, $list) {
+	const cdt = "Chart of Accounts Switch Account";
+	const row_of = (el) => locals[cdt][$(el).closest("[data-row]").attr("data-row")];
+	const after_change = (row) => {
+		update_card($list.find(`[data-row="${row.name}"]`), row);
+		render_wizard(frm);
+	};
+	$list.find("[data-row]").each(function () {
+		update_card($(this), locals[cdt][this.getAttribute("data-row")]);
+	});
+	$list
+		.on("change", '[data-field="action"]', function () {
+			const row = row_of(this);
+			frappe.model
+				.set_value(cdt, row.name, "action", this.value)
+				.then(() => after_change(row));
+		})
+		.on("change", '[data-field="confirmed"]', function () {
+			const row = row_of(this);
+			frappe.model
+				.set_value(cdt, row.name, "confirmed", this.checked ? 1 : 0)
+				.then(() => after_change(row));
+		})
+		.on("change", '[data-field="target_account"]', function () {
+			// typed without picking a suggestion; the server checks the target on save
+			const row = row_of(this);
+			if (this.value !== (row.target_account || "")) {
+				frappe.model
+					.set_value(cdt, row.name, "target_account", this.value)
+					.then(() => after_change(row));
+			}
+		})
+		.on("focus", '[data-field="target_account"]', function () {
+			setup_target_picker(frm, this, row_of(this), after_change);
+		})
+		.on("click", "[data-more]", () => {
+			frm.coa_list_state.shown += LIST_PAGE;
+			show_step(frm, frm.wizard_step);
+		})
+		.on("click", "[data-open-only]", function () {
+			frm.coa_list_state.open_only = this.getAttribute("data-open-only") === "1";
+			frm.coa_list_state.shown = LIST_PAGE;
+			show_step(frm, frm.wizard_step);
+		});
+}
+
+// the same suggestions as the table's Autocomplete: target accounts with the row's root type
+function setup_target_picker(frm, input, row, after_change) {
+	if (input.coa_picker) {
+		return;
+	}
+	const picker = new Awesomplete(input, {
+		minChars: 0,
+		maxItems: 30,
+		autoFirst: true,
+		list: [],
+	});
+	input.coa_picker = picker;
+	const load = frappe.utils.debounce(() => {
+		frappe
+			.xcall(`${SWITCH_METHOD}.get_target_account_labels`, {
+				switch: frm.doc.name,
+				txt: input.value,
+				root_type: row.root_type,
+			})
+			.then((labels) => {
+				picker.list = labels;
+				picker.evaluate();
+			});
+	}, 250);
+	input.addEventListener("input", load);
+	input.addEventListener("awesomplete-selectcomplete", () => {
+		frappe.model
+			.set_value("Chart of Accounts Switch Account", row.name, "target_account", input.value)
+			.then(() => after_change(row));
+	});
+	load();
 }
 
 // Unused accounts as one line: what happens to them, without listing a thousand rows

@@ -34,6 +34,8 @@ Every account row is in exactly one of the three row steps: a row with a warning
    - *Open DATEV Export*: export one month before and one after the switch and compare them.
    The last two points are ticked by hand; the ticks are kept in the browser.
 
+The rows of a step are shown as a list: every row with its facts (root type, ledger entries, balance), the instruction in colour (yellow: warning to check, orange: no decision yet, blue: proposal to confirm, green: confirmed) and Action, Target Account and Confirmed right there, so no row has to be opened. Open rows come first; *Open* shows only those. Tab moves through the fields, Space ticks Confirmed, Ctrl+S saves. *Show as table* brings back the table.
+
 ## Account number length
 
 DATEV has one length, the Sachkontenlänge (4 to 8 digits); a Personenkonto has one digit more. The switch can change it together with the chart (GitLab #99), because changing *Account Number Length* on DATEV Settings alone is refused once the company has bookings (#95): it would renumber nothing.
