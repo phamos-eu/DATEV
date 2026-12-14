@@ -38,6 +38,7 @@
   "section_break_personenkonten",
   "personenkonto_mode",
   "column_break_personenkonten",
+  "personenkonto_length",
   "section_break_debtors",
   "auto_create_debtor_account",
   "debtor_parent_account",
@@ -114,7 +115,8 @@
    "fieldname": "account_number_length",
    "fieldtype": "Int",
    "label": "Account Number Length",
-   "reqd": 1
+   "reqd": 1,
+   "description": "Sachkontenlänge in DATEV. Locked once the company has bookings: changing it alone would renumber no account."
   },
   {
    "allow_in_quick_entry": 1,
@@ -255,6 +257,14 @@
    "fieldtype": "Column Break"
   },
   {
+   "description": "Account Number Length + 1. DATEV gives a Debitor/Kreditor one digit more than a Sachkonto.",
+   "fieldname": "personenkonto_length",
+   "fieldtype": "Int",
+   "is_virtual": 1,
+   "label": "Personenkonto Length",
+   "read_only": 1
+  },
+  {
    "fieldname": "section_break_debtors",
    "fieldtype": "Section Break",
    "label": "Debitoren",
@@ -334,7 +344,7 @@
  ],
  "grid_page_length": 50,
  "links": [],
- "modified": "2026-12-09 12:00:00.000000",
+ "modified": "2026-12-14 18:30:00.000000",
  "modified_by": "Administrator",
  "module": "DATEV",
  "name": "DATEV Settings",

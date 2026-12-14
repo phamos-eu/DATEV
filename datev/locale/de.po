@@ -2518,3 +2518,67 @@ msgstr "{0} ungenutzte Konten:"
 #, python-brace-format
 msgid "{0} without a decision (they stay as they are)"
 msgstr "{0} ohne Entscheidung (sie bleiben, wie sie sind)"
+
+
+#. Label of the personenkonto_length (Int) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Personenkonto Length"
+msgstr "Länge der Personenkonten"
+
+#. Description of the personenkonto_length (Int) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid ""
+"Account Number Length + 1. DATEV gives a Debitor/Kreditor one digit more "
+"than a Sachkonto."
+msgstr ""
+"Kontonummerlänge + 1. DATEV gibt Debitoren und Kreditoren eine Stelle mehr "
+"als Sachkonten."
+
+#. Description of the account_number_length (Int) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid ""
+"Sachkontenlänge in DATEV. Locked once the company has bookings: changing it "
+"alone would renumber no account."
+msgstr ""
+"Sachkontenlänge in DATEV. Gesperrt, sobald das Unternehmen Buchungen hat: "
+"eine Änderung allein würde kein Konto umnummerieren."
+
+#: datev/datev/doctype/datev_settings/datev_settings.js
+msgid ""
+"Locked: {0} already has bookings. Changing the length alone would renumber "
+"no account, and the export would mix up Sachkonten and Personenkonten."
+msgstr ""
+"Gesperrt: {0} hat bereits Buchungen. Eine Änderung der Länge allein würde "
+"kein Konto umnummerieren, und der Export würde Sachkonten und Personenkonten "
+"verwechseln."
+
+#: datev/datev/doctype/datev_settings/datev_settings.py
+#, python-brace-format
+msgid ""
+"{0} already has bookings, so the Account Number Length stays {1}. Changing "
+"it alone would renumber no account, and the export would mix up Sachkonten "
+"and Personenkonten. The length can only change together with the accounts."
+msgstr ""
+"{0} hat bereits Buchungen, daher bleibt die Kontonummerlänge {1}. Eine "
+"Änderung allein würde kein Konto umnummerieren, und der Export würde "
+"Sachkonten und Personenkonten verwechseln. Die Länge kann sich nur zusammen "
+"mit den Konten ändern."
+
+#: datev/datev/doctype/datev_settings/datev_settings.py
+msgid "Account Number Length locked"
+msgstr "Kontonummerlänge gesperrt"
+
+#: datev/datev/report/datev/datev.py
+#, python-brace-format
+msgid ""
+"These account numbers have neither {0} digits (Sachkonto) nor {1} "
+"(Personenkonto), as the Account Number Length {0} requires: {2}"
+msgstr ""
+"Diese Kontonummern haben weder {0} Stellen (Sachkonto) noch {1} "
+"(Personenkonto), wie es die Kontonummerlänge {0} verlangt: {2}"
+
+#: datev/datev/report/datev/datev.py
+msgid "Account numbers don't fit"
+msgstr "Kontonummern passen nicht"

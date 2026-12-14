@@ -29,8 +29,30 @@ frappe.ui.form.on("DATEV Settings", {
 			);
 		}
 		set_tax_id_field_options(frm);
+		lock_account_number_length(frm);
+	},
+
+	account_number_length(frm) {
+		frm.set_value("personenkonto_length", cint(frm.doc.account_number_length) + 1);
 	},
 });
+
+// Once the company has bookings the length only changes together with the accounts (GitLab #95).
+// The server refuses the change as well; this only makes it visible.
+function lock_account_number_length(frm) {
+	const locked = Boolean(frm.doc.__onload && frm.doc.__onload.has_gl_entries);
+	frm.set_df_property("account_number_length", "read_only", locked ? 1 : 0);
+	if (locked) {
+		frm.set_df_property(
+			"account_number_length",
+			"description",
+			__(
+				"Locked: {0} already has bookings. Changing the length alone would renumber no account, and the export would mix up Sachkonten and Personenkonten.",
+				[frappe.utils.escape_html(frm.doc.client)]
+			)
+		);
+	}
+}
 
 // Fill DATEV fields on submitted records (GitLab #82). Preview and run are
 // background jobs; the dialog asks for the result until the job is done.
