@@ -80,6 +80,10 @@ class DATEVSettings(Document):
 		before = self.get_doc_before_save()
 		if not before or cint(before.account_number_length) == cint(self.account_number_length):
 			return
+		# the Chart of Accounts Switch changes the length together with every account and
+		# Personenkonto, in the same transaction (GitLab #99); the flag is only set by its run
+		if frappe.local.flags.coa_switch_running:
+			return
 		if company_has_gl_entries(self.client):
 			throw(
 				_(

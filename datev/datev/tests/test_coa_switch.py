@@ -1,7 +1,7 @@
 # Copyright (c) 2026, phamos GmbH and contributors
 # For license information, please see license.txt
 
-"""Chart of Accounts Switch (GitLab #84): mapping overview (#88)."""
+"""Chart of Accounts Switch (GitLab #84): mapping overview (#88), dry run, run, length (#99)."""
 
 import io
 from unittest import TestCase
@@ -9,7 +9,7 @@ from unittest import TestCase
 import frappe
 from frappe.utils import today
 
-from datev.datev import coa_switch
+from datev.datev import coa_switch, coa_switch_length
 from datev.datev.report.datev.test_datev import make_company, setup_fiscal_year
 
 
@@ -731,3 +731,154 @@ class TestAfterSteps(StdCompanyCase):
 			frappe.db.get_value("Company", STD_COMPANY, "default_receivable_account"),
 			f"1200 - Forderungen aus Lieferungen und Leistungen - {STD_ABBR}",
 		)
+
+
+# ---------------------------------------------------------------------------
+# Account number length (GitLab #99)
+# ---------------------------------------------------------------------------
+
+PARTY = "_Test CoA Switch Kunde"
+
+
+def datev_settings(company, length=4):
+	"""DATEV Settings with Personenkonten as numbers: Debitoren 10000-69999, Kreditoren 70000-99999."""
+	settings = (
+		frappe.get_doc("DATEV Settings", company)
+		if frappe.db.exists("DATEV Settings", company)
+		else frappe.new_doc("DATEV Settings")
+	)
+	settings.update(
+		{
+			"client": company,
+			"client_number": "10001",
+			"consultant_number": "1001",
+			"account_number_length": length,
+			"temporary_against_account_number": "9090".ljust(length, "0"),
+			"opening_against_account_number": "9000".ljust(length, "0"),
+			"personenkonto_mode": "number",
+			"debtor_number_start": int("1".ljust(length + 1, "0")),
+			"debtor_number_end": int("6".ljust(length + 1, "9")),
+			"creditor_number_start": int("7".ljust(length + 1, "0")),
+			"creditor_number_end": int("9" * (length + 1)),
+		}
+	)
+	settings.flags.ignore_permissions = True
+	settings.save()
+	return settings
+
+
+def customer_with_number(company, number):
+	customer = frappe.get_doc(
+		{
+			"doctype": "Customer",
+			"customer_name": PARTY,
+			"accounts": [{"company": company, "debtor_creditor_number": number}],
+		}
+	).insert()
+	return customer.accounts[0]
+
+
+class TestResize(TestCase):
+	def test_lengthen(self):
+		self.assertEqual(coa_switch_length.resize("1200", 5), "12000")
+		self.assertEqual(coa_switch_length.resize("10001", 6), "100010")
+		self.assertEqual(coa_switch_length.resize("10001", 7, coa_switch_length.RULE_AFTER_FIRST), "1000001")
+
+	def test_shorten_only_with_zeros(self):
+		self.assertEqual(coa_switch_length.resize("12000", 4), "1200")
+		self.assertIsNone(coa_switch_length.resize("12345", 4))
+		self.assertEqual(coa_switch_length.resize("100001", 5, coa_switch_length.RULE_AFTER_FIRST), "10001")
+		self.assertIsNone(coa_switch_length.resize("110001", 5, coa_switch_length.RULE_AFTER_FIRST))
+
+	def test_range_bounds_hold_every_converted_number(self):
+		self.assertEqual(coa_switch_length.resize_bound(69999, 6, coa_switch_length.RULE_END, True), 699999)
+		self.assertEqual(coa_switch_length.resize_bound(10000, 6, coa_switch_length.RULE_END, False), 100000)
+		self.assertEqual(
+			coa_switch_length.resize_bound(69999, 6, coa_switch_length.RULE_AFTER_FIRST, True), 609999
+		)
+
+	def test_converter_classifies_by_length(self):
+		convert = coa_switch_length.Converter(
+			frappe._dict(source_account_number_length=4, account_number_length=5, personenkonto_rule="")
+		)
+		self.assertEqual(convert.account("1200"), ("12000", None))
+		self.assertEqual(convert.account("10001"), ("100010", None))
+		self.assertIsNone(convert.account("123")[0])
+
+
+class TestLengthPlan(CoASwitchCase):
+	"""Dry run with a new account number length: every number, Personenkonto and range follows."""
+
+	ready_switch = TestDryRun.ready_switch
+
+	def setUp(self):
+		super().setUp()
+		datev_settings(COMPANY)
+		self.party_row = customer_with_number(COMPANY, "10001")
+
+	def longer_switch(self):
+		doc = self.ready_switch()
+		self.assertEqual(doc.source_account_number_length, 4)
+		doc.account_number_length = 5
+		doc.save()
+		return doc
+
+	def test_ranges_are_proposed_for_the_new_length(self):
+		doc = self.longer_switch()
+		self.assertEqual((doc.debtor_number_start, doc.debtor_number_end), (100000, 699999))
+		self.assertEqual((doc.creditor_number_start, doc.creditor_number_end), (700000, 999999))
+		self.assertEqual(doc.temporary_against_account_number, "90900")
+
+	def test_every_number_gets_the_new_length(self):
+		plan = coa_switch.build_plan(self.longer_switch())
+		self.assertEqual(plan["blockers"], [])
+		renumbered = {item["account"]: item["number"] for item in plan["renumber"]}
+		self.assertEqual(renumbered[account("4400")], "44000")
+		self.assertIn(account("4400"), {n["account"] for n in plan["numbers"]})
+		self.assertTrue(all(len(item["number"]) in (5, 6) for item in plan["rekey"]))
+		self.assertIn("44000", plan["totals"]["by_account"])
+		party = next(p for p in plan["party_numbers"] if p["name"] == self.party_row.name)
+		self.assertEqual((party["old"], party["new"]), ("10001", "100010"))
+		self.assertEqual(plan["settings"]["account_number_length"], 5)
+
+	def test_party_outside_the_new_range_blocks(self):
+		doc = self.longer_switch()
+		doc.debtor_number_start = 200000
+		doc.save()
+		messages = [b["message"] for b in coa_switch.build_plan(doc)["blockers"]]
+		self.assertTrue(any("100010" in m for m in messages), messages)
+
+	def test_same_length_changes_nothing(self):
+		plan = coa_switch.build_plan(self.ready_switch())
+		self.assertEqual((plan["rekey"], plan["numbers"], plan["settings"]), ([], [], {}))
+
+
+class TestRunWithLength(StdCompanyCase):
+	def test_switch_gives_accounts_personenkonten_and_settings_the_new_length(self):
+		datev_settings(STD_COMPANY)
+		party_row = customer_with_number(STD_COMPANY, "10001")
+		doc = self.ready_switch()
+		doc.account_number_length = 5
+		doc.save()
+		log = coa_switch.execute_switch(doc)
+
+		self.assertTrue(frappe.db.exists("Account", f"44000 - Erlöse 19 % USt - {STD_ABBR}"))
+		numbers = frappe.get_all(
+			"Account",
+			filters={"company": STD_COMPANY, "is_group": 0, "account_number": ("is", "set")},
+			pluck="account_number",
+		)
+		self.assertEqual({len(n) for n in numbers}, {5})
+		self.assertEqual(
+			frappe.db.get_value("Party Account", party_row.name, "debtor_creditor_number"), "100010"
+		)
+		settings = frappe.get_doc("DATEV Settings", STD_COMPANY)
+		self.assertEqual(settings.account_number_length, 5)
+		self.assertEqual(settings.debtor_number_end, 699999)
+		self.assertEqual(settings.temporary_against_account_number, "90900")
+		self.assertTrue(any("Balances checked" in line for line in log))
+
+	def test_length_stays_locked_outside_the_switch(self):
+		settings = datev_settings(STD_COMPANY)
+		settings.account_number_length = 5
+		self.assertRaises(frappe.ValidationError, settings.save)

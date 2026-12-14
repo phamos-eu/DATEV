@@ -13,6 +13,17 @@
   "source_chart",
   "section_break_overview",
   "overview",
+  "section_break_length",
+  "source_account_number_length",
+  "account_number_length",
+  "personenkonto_rule",
+  "column_break_length",
+  "debtor_number_start",
+  "debtor_number_end",
+  "creditor_number_start",
+  "creditor_number_end",
+  "temporary_against_account_number",
+  "opening_against_account_number",
   "section_break_run",
   "completed_on",
   "column_break_run",
@@ -74,6 +85,79 @@
    "label": "Overview"
   },
   {
+   "fieldname": "section_break_length",
+   "fieldtype": "Section Break",
+   "label": "Account Number Length",
+   "depends_on": "eval:doc.source_account_number_length"
+  },
+  {
+   "fieldname": "source_account_number_length",
+   "fieldtype": "Int",
+   "label": "Account Number Length Now",
+   "read_only": 1,
+   "description": "Sachkontenlänge on DATEV Settings when the switch was created. Personenkonten have one digit more."
+  },
+  {
+   "fieldname": "account_number_length",
+   "fieldtype": "Int",
+   "label": "Account Number Length After the Switch",
+   "read_only_depends_on": "eval:!['Draft', 'Failed'].includes(doc.status)",
+   "description": "Sachkontenlänge after the switch, 4 to 8 digits. Personenkonten get one digit more. Agree on it with the Steuerberater: DATEV expects the length the Mandant is set up with."
+  },
+  {
+   "fieldname": "personenkonto_rule",
+   "fieldtype": "Select",
+   "label": "Personenkonten Get Their New Length By",
+   "options": "Zeros at the end\nZeros after the first digit",
+   "default": "Zeros at the end",
+   "read_only_depends_on": "eval:!['Draft', 'Failed'].includes(doc.status)",
+   "description": "Only used when the length changes. Zeros at the end: 10001 becomes 100010. Zeros after the first digit: 10001 becomes 100001. Sachkonten always get zeros at the end (1200 becomes 12000)."
+  },
+  {
+   "fieldname": "column_break_length",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "debtor_number_start",
+   "fieldtype": "Int",
+   "label": "Debitoren Number From",
+   "read_only_depends_on": "eval:!['Draft', 'Failed'].includes(doc.status)",
+   "description": "Range for new Debitoren after the switch; Account Number Length + 1 digits. Proposed from DATEV Settings."
+  },
+  {
+   "fieldname": "debtor_number_end",
+   "fieldtype": "Int",
+   "label": "Debitoren Number To",
+   "read_only_depends_on": "eval:!['Draft', 'Failed'].includes(doc.status)"
+  },
+  {
+   "fieldname": "creditor_number_start",
+   "fieldtype": "Int",
+   "label": "Kreditoren Number From",
+   "read_only_depends_on": "eval:!['Draft', 'Failed'].includes(doc.status)",
+   "description": "Range for new Kreditoren after the switch; Account Number Length + 1 digits. Proposed from DATEV Settings."
+  },
+  {
+   "fieldname": "creditor_number_end",
+   "fieldtype": "Int",
+   "label": "Kreditoren Number To",
+   "read_only_depends_on": "eval:!['Draft', 'Failed'].includes(doc.status)"
+  },
+  {
+   "fieldname": "temporary_against_account_number",
+   "fieldtype": "Data",
+   "label": "Temporary Against Account Number",
+   "read_only_depends_on": "eval:!['Draft', 'Failed'].includes(doc.status)",
+   "description": "The 9090 account of DATEV Settings with the new length."
+  },
+  {
+   "fieldname": "opening_against_account_number",
+   "fieldtype": "Data",
+   "label": "Opening Against Account Number",
+   "read_only_depends_on": "eval:!['Draft', 'Failed'].includes(doc.status)",
+   "description": "The 9000 account of DATEV Settings with the new length."
+  },
+  {
    "fieldname": "section_break_run",
    "fieldtype": "Section Break",
    "label": "Run",
@@ -125,7 +209,7 @@
  "grid_page_length": 100,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-11 12:00:00.000000",
+ "modified": "2026-12-14 19:30:00.000000",
  "modified_by": "Administrator",
  "module": "DATEV",
  "name": "Chart of Accounts Switch",

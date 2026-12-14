@@ -16,7 +16,7 @@ Going back is always possible until the run. Going forward stops at a step that 
 
 Every account row is in exactly one of the three row steps: a row with a warning in *Warnings*, any other row with ledger entries in *Accounts with bookings*, the rest in *Unused accounts*. Saving recomputes the warnings, so a row can move between steps after a save.
 
-1. **Setup.** Pick the target chart and save. Every ledger account of the company is loaded with its ledger entries, balance and a proposal. *Reload Accounts* brings in accounts created since; decisions already taken stay.
+1. **Setup.** Pick the target chart and save. Every ledger account of the company is loaded with its ledger entries, balance and a proposal. *Reload Accounts* brings in accounts created since; decisions already taken stay. The account number length after the switch is set here too (see below); it starts at the current length from DATEV Settings.
 2. **Accounts with bookings.** Decide per account and confirm it.
    - **Map to Target**: the account becomes an account of the target chart. One account is renumbered and renamed; further accounts with the same target are merged into it.
    - **Keep**: the account stays as it is, with number, name and group. Personenkonten (numbers longer than the target chart's) are proposed as Keep.
@@ -24,6 +24,7 @@ Every account row is in exactly one of the three row steps: a row with a warning
    - Every account with ledger entries needs a **confirmed** decision. *Accept all in this step* confirms the proposals; rows without a proposal need a decision first.
 3. **Warnings.** Rows whose decision needs a second look; the warning is shown as a column. Confirm each row or change it; there is no bulk accept here.
 4. **Unused accounts.** One summary line ("957 unused accounts: 727 mapped, 0 kept, 230 removed"); *Show the list* opens the rows. They follow their proposal; change a row only where the proposal is wrong. *Accept all in this step* marks them as checked; it is optional.
+   *Number ranges* (only when the account number length changes): the Debitoren and Kreditoren ranges and the 9090 / 9000 accounts for the new length, proposed from DATEV Settings.
 5. **Steuerberater review** (optional). *Export to Excel* for the Steuerberater, *Import from Excel* after their changes (Action, Target Account, Confirmed).
 6. **Dry run.** Shows the plan in the step: blockers first (each with a button to the step its row is in), then groups to create, accounts renumbered or merged, target accounts created empty, kept and removed accounts, and the balance per root type before and after. Unused accounts set to Remove that a template or default still uses block the run; *Keep the n accounts that are used elsewhere* keeps them and runs the dry run again. Any change to the mapping makes the dry run stale.
 7. **Run** after a backup of the site (tick the box in the step), at a time nobody posts entries. It runs in the background, in one transaction: if anything goes wrong, nothing is changed and the switch is marked *Failed* with the log. While it runs, the wizard shows only this step and reloads by itself.
@@ -32,6 +33,19 @@ Every account row is in exactly one of the three row steps: a row with a warning
    - *Refresh DATEV Fields* opens Fill DATEV Fields with "refresh" ticked, because submitted documents still hold the old DATEV account numbers.
    - *Open DATEV Export*: export one month before and one after the switch and compare them.
    The last two points are ticked by hand; the ticks are kept in the browser.
+
+## Account number length
+
+DATEV has one length, the Sachkontenlänge (4 to 8 digits); a Personenkonto has one digit more. The switch can change it together with the chart (GitLab #99), because changing *Account Number Length* on DATEV Settings alone is refused once the company has bookings (#95): it would renumber nothing.
+
+- **Sachkonten** get zeros at the end: 1200 becomes 12000. Accounts of the new chart are created with the new length.
+- **Personenkonten** follow the rule picked on the switch: *Zeros at the end* (10001 → 100010) or *Zeros after the first digit* (10001 → 100001). Both the accounts (Personenkonto as account) and the Debtor/Creditor Numbers change.
+- **Numbered groups** that may stay, such as SKR04's 10000 Debitoren and 70000 Kreditoren, change the same way. Group numbers of other lengths (SKR04's 1, 2, … for structure) stay.
+- A number is a Sachkonto if it has the current length, a Personenkonto if it has one digit more; any other length blocks the dry run. SKR04 has a few 5-digit Sachkonten (70001 Wareneingangs-Verrechnungskonto); they are treated like Personenkonten, as the export does today.
+- **Shorter** numbers are possible only where the digits that go are zeros; otherwise the dry run lists the accounts as blockers.
+- The dry run lists every number that changes, old and new, and blocks numbers used twice, Personenkonten outside their new range, overlapping ranges, and ranges or 9090 / 9000 accounts of the wrong length.
+- The run renames the accounts, changes the Debtor/Creditor Numbers and saves DATEV Settings with the new values, all in the switch's one transaction.
+- Afterwards, *Refresh DATEV Fields* is required: submitted documents still hold the old numbers, and the export refuses numbers of the wrong length.
 
 ## Proposals
 

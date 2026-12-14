@@ -106,13 +106,34 @@ const ROW_STEPS = ["bookings", "warnings", "unused"];
 // blue is optional (unused accounts follow their proposal anyway)
 const STEP_COLORS = { bookings: "orange", warnings: "yellow", unused: "blue" };
 
-function get_steps() {
-	return [
+// the fields of the Account Number Length section, per step (GitLab #99)
+const LENGTH_FIELDS = {
+	setup: ["source_account_number_length", "account_number_length", "personenkonto_rule"],
+	numbers: [
+		"debtor_number_start",
+		"debtor_number_end",
+		"creditor_number_start",
+		"creditor_number_end",
+		"temporary_against_account_number",
+		"opening_against_account_number",
+	],
+};
+
+// the switch changes the account number length: then the Number ranges step is shown; its
+// ranges are proposed by the server when the switch is saved
+function length_changes(frm) {
+	const now = cint(frm.doc.source_account_number_length);
+	const after = cint(frm.doc.account_number_length);
+	return Boolean(now && after && now !== after);
+}
+
+function get_steps(frm) {
+	const steps = [
 		{
 			key: "setup",
 			label: __("Setup"),
 			help: __(
-				"Company and target chart. Reload Accounts brings in accounts created since this switch was saved; decisions already taken stay."
+				"Company, target chart and the account number length after the switch. Reload Accounts brings in accounts created since this switch was saved; decisions already taken stay."
 			),
 		},
 		{
@@ -134,6 +155,13 @@ function get_steps() {
 			label: __("Unused accounts"),
 			help: __(
 				"Accounts without ledger entries. They follow their proposal; change a row only where the proposal is wrong."
+			),
+		},
+		{
+			key: "numbers",
+			label: __("Number ranges"),
+			help: __(
+				"The account number length changes, so the Debitoren and Kreditoren ranges and the 9090 and 9000 accounts change with it. They are proposed from DATEV Settings; change them if the Steuerberater wants other ranges."
 			),
 		},
 		{
@@ -165,6 +193,7 @@ function get_steps() {
 			),
 		},
 	];
+	return steps.filter((s) => s.key !== "numbers" || (frm && length_changes(frm)));
 }
 
 function row_step(row) {
@@ -204,7 +233,14 @@ function available_steps(frm) {
 	if (frm.doc.status === "Completed") {
 		return ["run", "after"];
 	}
-	return ["setup", ...ROW_STEPS, "review", "dry_run", "run"];
+	return [
+		"setup",
+		...ROW_STEPS,
+		...(length_changes(frm) ? ["numbers"] : []),
+		"review",
+		"dry_run",
+		"run",
+	];
 }
 
 function is_locked_step(frm) {
@@ -292,6 +328,15 @@ function show_step(frm, key) {
 	// Unused accounts is a summary line; its list opens on request (GitLab #98)
 	const with_rows = ROW_STEPS.includes(key) && (key !== "unused" || frm.coa_unused_list);
 	frm.toggle_display(["section_break_accounts", "accounts"], with_rows);
+	// the Account Number Length section shows the fields of the open step only
+	const length_fields = LENGTH_FIELDS[key] || [];
+	frm.toggle_display(
+		"section_break_length",
+		Boolean(length_fields.length && frm.doc.source_account_number_length)
+	);
+	for (const fields of Object.values(LENGTH_FIELDS)) {
+		frm.toggle_display(fields, fields === length_fields);
+	}
 	if (with_rows) {
 		const grid = frm.fields_dict.accounts.grid;
 		if (changed && grid.grid_pagination) {
@@ -405,7 +450,7 @@ const STEP_ACTIONS = {
 function render_wizard(frm) {
 	const field = frm.get_field("overview");
 	const esc = frappe.utils.escape_html;
-	const steps = get_steps();
+	const steps = get_steps(frm);
 	const available = available_steps(frm);
 	const reachable = reachable_steps(frm);
 	const counts = frm.is_new() ? {} : step_counts(frm);
@@ -613,6 +658,9 @@ function step_body(frm, key) {
 	if (key === "unused") {
 		return unused_summary(frm);
 	}
+	if (key === "setup" || key === "numbers") {
+		return length_example(frm);
+	}
 	if (key === "dry_run") {
 		const plan = current_plan(frm);
 		if (plan) {
@@ -631,6 +679,64 @@ function step_body(frm, key) {
 		return after_body(frm);
 	}
 	return "";
+}
+
+// what the new length does to a number, with an example of each kind (GitLab #99)
+function length_example(frm) {
+	if (!length_changes(frm)) {
+		return "";
+	}
+	const now = cint(frm.doc.source_account_number_length);
+	const after = cint(frm.doc.account_number_length);
+	const person_at_end = frm.doc.personenkonto_rule !== "Zeros after the first digit";
+	// zeros at the end, or after the first digit; only used to make numbers longer here
+	const lengthen = (number, length, at_end) => {
+		const zeros = "0".repeat(length - number.length);
+		return at_end ? number + zeros : number[0] + zeros + number.slice(1);
+	};
+	// the shorter side of the example is the plain one: 1200 and 10001
+	const short = Math.min(now, after);
+	const long = Math.max(now, after);
+	const sachkonto = ["1" + "2".padEnd(short - 1, "0")];
+	sachkonto.push(lengthen(sachkonto[0], long, true));
+	const person = ["1" + "1".padStart(short, "0")];
+	person.push(lengthen(person[0], long + 1, person_at_end));
+	if (after < now) {
+		sachkonto.reverse();
+		person.reverse();
+	}
+	const text = __("Sachkonto {0} becomes {1}; Personenkonto {2} becomes {3}.", [
+		...sachkonto,
+		...person,
+	]);
+	const note =
+		after < now
+			? __(
+					"Shorter numbers need zeros at those places; numbers without them block the dry run."
+			  )
+			: "";
+	return `<p>${frappe.utils.escape_html(text)} ${frappe.utils.escape_html(note)}</p>`;
+}
+
+// old and new number of every account and Personenkonto whose number changes
+function numbers_table(plan) {
+	const esc = frappe.utils.escape_html;
+	const numbers = plan.numbers || [];
+	if (!numbers.length) {
+		return "";
+	}
+	const rows = numbers
+		.map(
+			(n) =>
+				`<tr><td>${esc(n.account)}</td><td>${esc(n.old)}</td><td>${esc(n.new)}</td></tr>`
+		)
+		.join("");
+	return `<details><summary>${esc(__("{0} numbers change", [numbers.length]))}</summary>
+		<div style="max-height: 320px; overflow: auto">
+		<table class="table table-sm"><thead><tr><th>${esc(__("Account"))}</th><th>${esc(
+		__("Now")
+	)}</th><th>${esc(__("After the switch"))}</th></tr></thead><tbody>${rows}</tbody></table>
+		</div></details>`;
 }
 
 // Unused accounts as one line: what happens to them, without listing a thousand rows
@@ -698,6 +804,12 @@ function render_plan(frm, plan) {
 		[__("Target accounts created empty"), c.create],
 		[__("Accounts kept as they are"), c.keep],
 		[__("Unused accounts removed"), c.remove],
+		...(c.numbers
+			? [
+					[__("Kept accounts that get the new length"), c.rekey],
+					[__("Debtor/Creditor Numbers"), c.party_numbers],
+			  ]
+			: []),
 	];
 	const status = c.blockers
 		? `<p class="indicator-pill red">${esc(
@@ -706,7 +818,7 @@ function render_plan(frm, plan) {
 		: `<p class="indicator-pill green">${esc(__("No blockers: the switch can run."))}</p>`;
 
 	// a blocker on a row links to the step the row is in
-	const steps_by_key = Object.fromEntries(get_steps().map((s) => [s.key, s.label]));
+	const steps_by_key = Object.fromEntries(get_steps(frm).map((s) => [s.key, s.label]));
 	const row_of = Object.fromEntries((frm.doc.accounts || []).map((r) => [r.account, r]));
 	const list = (items, empty, with_step) =>
 		items.length
@@ -763,6 +875,7 @@ function render_plan(frm, plan) {
 					`<tr><td>${esc(label)}</td><td class="text-right">${value || 0}</td></tr>`
 			)
 			.join("")}</table>
+		${numbers_table(plan)}
 		<h5>${esc(__("Warnings"))}</h5>${list(plan.warnings.slice(0, 100), __("None."), false)}
 		<h5>${esc(__("Balance per root type"))}</h5>
 		<table class="table table-sm"><thead><tr><th>${esc(

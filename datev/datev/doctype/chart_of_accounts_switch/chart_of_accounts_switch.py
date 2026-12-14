@@ -12,6 +12,7 @@ from datev.datev.coa_switch import (
 	get_target_accounts,
 	validate_rows,
 )
+from datev.datev.coa_switch_length import set_defaults, validate_length
 
 
 class ChartofAccountsSwitch(Document):
@@ -26,10 +27,16 @@ class ChartofAccountsSwitch(Document):
 		get_target_accounts(self.target_chart)  # raises when the template does not exist
 		build_rows(self)
 
+	def onload(self):
+		# switches made before GitLab #99 get the current account number length shown
+		if self.status in EDITABLE_STATUSES:
+			set_defaults(self)
+
 	def validate(self):
 		self.validate_one_open_switch()
 		if self.status in EDITABLE_STATUSES:
 			validate_rows(self)
+			validate_length(self)
 
 	def validate_one_open_switch(self):
 		other = frappe.db.get_value(

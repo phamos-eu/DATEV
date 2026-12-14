@@ -2335,15 +2335,6 @@ msgstr "{0} von {1} Zeilen brauchen noch eine bestätigte Entscheidung."
 
 #: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
 msgid ""
-"Company and target chart. Reload Accounts brings in accounts created "
-"since this switch was saved; decisions already taken stay."
-msgstr ""
-"Unternehmen und Ziel-Kontenrahmen. Konten neu laden holt Konten, die "
-"seit dem Speichern dieser Umstellung angelegt wurden; getroffene "
-"Entscheidungen bleiben."
-
-#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
-msgid ""
 "These accounts have ledger entries. Each one needs a decision (Map to "
 "Target or Keep) and a confirmation."
 msgstr ""
@@ -2519,7 +2510,6 @@ msgstr "{0} ungenutzte Konten:"
 msgid "{0} without a decision (they stay as they are)"
 msgstr "{0} ohne Entscheidung (sie bleiben, wie sie sind)"
 
-
 #. Label of the personenkonto_length (Int) field in DocType 'DATEV Settings'
 #: datev/datev/doctype/datev_settings/datev_settings.json
 msgid "Personenkonto Length"
@@ -2582,3 +2572,200 @@ msgstr ""
 #: datev/datev/report/datev/datev.py
 msgid "Account numbers don't fit"
 msgstr "Kontonummern passen nicht"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid "Account Number Length After the Switch"
+msgstr "Kontonummernlänge nach der Umstellung"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid "Account Number Length Now"
+msgstr "Kontonummernlänge jetzt"
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid ""
+"Cannot be shortened to {0} digits without losing digits other than "
+"zeros."
+msgstr ""
+"Kann nicht auf {0} Stellen gekürzt werden, ohne andere Ziffern als "
+"Nullen zu verlieren."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Company, target chart and the account number length after the switch. "
+"Reload Accounts brings in accounts created since this switch was "
+"saved; decisions already taken stay."
+msgstr ""
+"Unternehmen, Ziel-Kontenrahmen und die Kontonummernlänge nach der "
+"Umstellung. Konten neu laden holt Konten, die seit dem Speichern "
+"dieser Umstellung angelegt wurden; getroffene Entscheidungen bleiben."
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "DATEV Settings: Account Number Length {0}, Personenkonten {1} digits."
+msgstr ""
+"DATEV-Einstellungen: Kontonummernlänge {0}, Personenkonten "
+"{1}-stellig."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Debtor/Creditor Numbers"
+msgstr "Debitoren-/Kreditorennummern"
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "Has {0} digits: neither a Sachkonto ({1}) nor a Personenkonto ({2})."
+msgstr "Hat {0} Stellen: weder Sachkonto ({1}) noch Personenkonto ({2})."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Kept accounts that get the new length"
+msgstr "Behaltene Konten, die die neue Länge erhalten"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Now"
+msgstr "Jetzt"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Number ranges"
+msgstr "Nummernkreise"
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "Number {0} is outside the range {1} to {2}."
+msgstr "Nummer {0} liegt außerhalb des Bereichs {1} bis {2}."
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "Number {0} would also be used by {1}."
+msgstr "Nummer {0} würde auch von {1} verwendet."
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "Number {0} would be used by {1} accounts after the switch: {2}."
+msgstr "Nummer {0} würde nach der Umstellung von {1} Konten verwendet: {2}."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid ""
+"Only used when the length changes. Zeros at the end: 10001 becomes "
+"100010. Zeros after the first digit: 10001 becomes 100001. Sachkonten "
+"always get zeros at the end (1200 becomes 12000)."
+msgstr ""
+"Nur relevant, wenn sich die Länge ändert. Nullen am Ende: aus 10001 "
+"wird 100010. Nullen nach der ersten Ziffer: aus 10001 wird 100001. "
+"Sachkonten erhalten immer Nullen am Ende (aus 1200 wird 12000)."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid "Personenkonten Get Their New Length By"
+msgstr "Personenkonten erhalten ihre neue Länge durch"
+
+#: datev/datev/coa_switch_length.py
+msgid "Pick how Personenkonten get their new length."
+msgstr "Bitte wählen, wie Personenkonten ihre neue Länge erhalten."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid ""
+"Range for new Debitoren after the switch; Account Number Length + 1 "
+"digits. Proposed from DATEV Settings."
+msgstr ""
+"Bereich für neue Debitoren nach der Umstellung; Kontonummernlänge + 1 "
+"Stellen. Vorschlag aus den DATEV-Einstellungen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid ""
+"Range for new Kreditoren after the switch; Account Number Length + 1 "
+"digits. Proposed from DATEV Settings."
+msgstr ""
+"Bereich für neue Kreditoren nach der Umstellung; Kontonummernlänge + 1"
+" Stellen. Vorschlag aus den DATEV-Einstellungen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid ""
+"Sachkontenlänge after the switch, 4 to 8 digits. Personenkonten get "
+"one digit more. Agree on it with the Steuerberater: DATEV expects the "
+"length the Mandant is set up with."
+msgstr ""
+"Sachkontenlänge nach der Umstellung, 4 bis 8 Stellen. Personenkonten "
+"erhalten eine Stelle mehr. Mit dem Steuerberater abstimmen: DATEV "
+"erwartet die Länge, mit der der Mandant angelegt ist."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid ""
+"Sachkontenlänge on DATEV Settings when the switch was created. "
+"Personenkonten have one digit more."
+msgstr ""
+"Sachkontenlänge in den DATEV-Einstellungen beim Anlegen der "
+"Umstellung. Personenkonten haben eine Stelle mehr."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Sachkonto {0} becomes {1}; Personenkonto {2} becomes {3}."
+msgstr "Aus Sachkonto {0} wird {1}, aus Personenkonto {2} wird {3}."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Shorter numbers need zeros at those places; numbers without them block"
+" the dry run."
+msgstr ""
+"Kürzere Nummern brauchen an diesen Stellen Nullen; Nummern ohne sie "
+"blockieren den Probelauf."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid "The 9000 account of DATEV Settings with the new length."
+msgstr "Das 9000er-Konto der DATEV-Einstellungen in der neuen Länge."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid "The 9090 account of DATEV Settings with the new length."
+msgstr "Das 9090er-Konto der DATEV-Einstellungen in der neuen Länge."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"The account number length changes, so the Debitoren and Kreditoren "
+"ranges and the 9090 and 9000 accounts change with it. They are "
+"proposed from DATEV Settings; change them if the Steuerberater wants "
+"other ranges."
+msgstr ""
+"Die Kontonummernlänge ändert sich, daher ändern sich auch die "
+"Debitoren- und Kreditorenbereiche sowie die Konten 9090 und 9000. Sie "
+"sind aus den DATEV-Einstellungen vorgeschlagen; ändern Sie sie, wenn "
+"der Steuerberater andere Bereiche wünscht."
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "The account number length must be between {0} and {1}."
+msgstr "Die Kontonummernlänge muss zwischen {0} und {1} liegen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid "Zeros after the first digit"
+msgstr "Nullen nach der ersten Ziffer"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid "Zeros at the end"
+msgstr "Nullen am Ende"
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "{0} Debtor/Creditor Numbers changed."
+msgstr "{0} Debitoren-/Kreditorennummern geändert."
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "{0} kept accounts got the new account number length."
+msgstr "{0} behaltene Konten haben die neue Kontonummernlänge erhalten."
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "{0} must have {1} digits."
+msgstr "{0} muss {1} Stellen haben."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} numbers change"
+msgstr "{0} Nummern ändern sich"
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid ""
+"{0}: the range {1} to {2} must have {3} digits (Account Number Length "
+"+ 1)."
+msgstr ""
+"{0}: Der Bereich {1} bis {2} muss {3} Stellen haben (Kontonummernlänge"
+" + 1)."

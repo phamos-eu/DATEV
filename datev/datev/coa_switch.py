@@ -36,6 +36,7 @@ from frappe import _
 from frappe.utils import cint, cstr, flt
 
 from datev.datev.chart_of_accounts import get_chart
+from datev.datev.coa_switch_length import apply_after_accounts, apply_length_to_plan
 
 
 # account types ERPNext does not let change once the account has ledger entries
@@ -818,6 +819,8 @@ def build_plan(doc):
 		plan["totals"]["by_account"][number] = sum(flt(row.balance) for row in sources)
 
 	plan["groups"] = _groups_to_create(doc.company, targets, block)
+	# a new account number length gives every account and Personenkonto its new number (GitLab #99)
+	apply_length_to_plan(doc, plan, block)
 	_mark_temporary_numbers(doc.company, plan)
 
 	after = plan["totals"]["after"]
@@ -837,9 +840,12 @@ def build_plan(doc):
 			"keep",
 			"remove",
 			"replace",
+			"rekey",
+			"party_numbers",
 		)
 	}
-	plan["counts"]["temporary"] = len([r for r in plan["renumber"] if r["temporary"]])
+	plan["counts"]["temporary"] = len([r for r in plan["renumber"] + plan["rekey"] if r["temporary"]])
+	plan["counts"]["numbers"] = len(plan["numbers"])
 	return plan
 
 
@@ -953,17 +959,17 @@ def _mark_temporary_numbers(company, plan):
 
 	Account numbers are unique per company. When source A gets number 4400 while source B still has
 	4400 (and moves on to another number), A first gets a temporary number; the run gives it the
-	final number once B has moved.
+	final number once B has moved. Kept accounts that only get a new length (``rekey``, GitLab #99)
+	take part the same way: 1234 becoming 12340 waits while the Personenkonto 12340 still has it.
 	"""
 	current_number = {
 		row.name: (row.account_number or "")
 		for row in frappe.get_all("Account", filters={"company": company}, fields=["name", "account_number"])
 	}
-	moving = (
-		{r["account"] for r in plan["renumber"]} | {m["account"] for m in plan["merge"]} | set(plan["remove"])
-	)
+	renamed = plan["renumber"] + plan.get("rekey", [])
+	moving = {r["account"] for r in renamed} | {m["account"] for m in plan["merge"]} | set(plan["remove"])
 	holder = {number: name for name, number in current_number.items() if number}
-	for item in plan["renumber"]:
+	for item in renamed:
 		owner = holder.get(item["number"])
 		if owner and owner != item["account"] and owner in moving:
 			item["temporary"] = 1
@@ -1124,11 +1130,14 @@ def _execute_plan(doc, plan):
 		)
 	)
 
+	# accounts that only get a new length (GitLab #99) are renamed together with the renumbered
+	# ones, so a number one of them gives up is free for the other
+	renamed = plan["renumber"] + plan["rekey"]
 	current = {}  # source account -> its document name right now
-	for index, item in enumerate(plan["renumber"]):
+	for index, item in enumerate(renamed):
 		if item["temporary"]:
 			current[item["account"]] = rename_account(company, item["account"], f"TMP{index}", item["name"])
-	for item in plan["renumber"]:
+	for item in renamed:
 		if not item["temporary"]:
 			current[item["account"]] = rename_account(company, item["account"], item["number"], item["name"])
 	step(
@@ -1136,13 +1145,15 @@ def _execute_plan(doc, plan):
 			len(plan["renumber"]), plan["counts"]["temporary"]
 		)
 	)
+	if plan["rekey"]:
+		step(_("{0} kept accounts got the new account number length.").format(len(plan["rekey"])))
 
 	main_by_number = {item["number"]: item["account"] for item in plan["renumber"]}
 	for merge in plan["merge"]:
 		merge_into(merge["account"], current[main_by_number[merge["number"]]])
 	step(_("{0} accounts merged.").format(len(plan["merge"])))
 
-	for item in plan["renumber"]:
+	for item in renamed:
 		if item["temporary"]:
 			current[item["account"]] = rename_account(
 				company, current[item["account"]], item["number"], item["name"]
@@ -1164,7 +1175,7 @@ def _execute_plan(doc, plan):
 			{
 				"doctype": "Account",
 				"company": company,
-				"account_number": number,
+				"account_number": plan["target_numbers"].get(number, number),
 				"account_name": target["name"],
 				"parent_account": group_names[target["groups"][-1]],
 				"account_type": target["account_type"],
@@ -1186,6 +1197,7 @@ def _execute_plan(doc, plan):
 	step(_("Account tree rebuilt."))
 
 	_check_balances(company, plan, before, step)
+	apply_after_accounts(doc, plan, step)
 	frappe.db.set_value("Company", company, "chart_of_accounts", doc.target_chart)
 	step(_("Company {0} now uses {1}.").format(company, doc.target_chart))
 	return log
