@@ -39,8 +39,11 @@ Switching Belege Transfer on suggests rows for Sales Invoice (attached PDF, else
 - **Cancelled documents** get no new GUID. A Storno row links the same PDF as the original if the original has one.
 - **Preview**: the DATEV report shows the Beleglink of documents that already have a GUID; it never creates one.
 
+## Validation
+
+The tests validate every generated `document.xml` against DATEV's official `Document_v060.xsd` (version 6.0), stored unchanged in `datev/datev/tests/fixtures/datev_xsd`. A valid file is not yet proof that DUO accepts the package: only a test upload shows that.
+
 ## Open points for the first customer
 
 - Test upload of one month into a **test client** via Belegtransfer: are the documents in the expected folders?
 - Steuerberater test import: does the Beleglink open the PDF, and does it work when the Buchungsstapel is imported **before** the package has been processed?
-- Validate `document.xml` against DATEV's official XSD (`Document_v060.xsd`) and add it to the tests. It is not stored in the app yet.

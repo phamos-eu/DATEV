@@ -3,6 +3,7 @@
 
 """Belege package for DATEV Unternehmen online and the Beleglink (GitLab #36, #37, #38)."""
 
+import os
 import re
 import uuid
 import xml.etree.ElementTree as ET
@@ -52,7 +53,10 @@ TINY_PDF = make_pdf()
 def document(guid=None, type=None, file_names=None, repository=None):
 	guid = guid or str(uuid.uuid4())
 	return frappe._dict(
-		guid=guid, type=type, file_names=file_names or [f"{guid}.pdf"], repository=repository or []
+		guid=guid,
+		type=type,
+		file_names=[f"{guid}.pdf"] if file_names is None else file_names,
+		repository=repository or [],
 	)
 
 
@@ -120,6 +124,83 @@ class TestDocumentXml(TestCase):
 		self.assertIn("Müller &amp; Söhne".encode(), xml)
 		self.assertIn(b"ERP &lt;Next&gt;", xml)
 		ET.fromstring(xml)
+
+
+XSD_DIR = os.path.join(os.path.dirname(__file__), "fixtures", "datev_xsd")
+DOCUMENT_XSD = os.path.join(XSD_DIR, "Document_v060.xsd")
+
+
+def get_document_schema():
+	"""DATEV's Document_v060.xsd (official, stored unchanged in the test fixtures)."""
+	from lxml import etree
+
+	return etree.XMLSchema(etree.parse(DOCUMENT_XSD))
+
+
+def assert_valid_document_xml(test, xml):
+	from lxml import etree
+
+	schema = get_document_schema()
+	valid = schema.validate(etree.fromstring(xml))
+	test.assertTrue(valid, [f"{error.line}: {error.message}" for error in schema.error_log])
+
+
+class TestDocumentXmlSchema(TestCase):
+	"""document.xml against DATEV's official XSD, version 6.0 (GitLab #37)."""
+
+	def build(self, documents, generating_system="ERPNext"):
+		return duo.build_document_xml(documents, generating_system, created=datetime(2026, 2, 2, 10, 15))
+
+	def test_minimal_document(self):
+		assert_valid_document_xml(self, self.build([document()]))
+
+	def test_document_with_belegkreis_files_and_folders(self):
+		guid = str(uuid.uuid4())
+		xml = self.build(
+			[
+				document(
+					guid=guid,
+					type=duo.BELEGKREIS_TYPES["Rechnungseingang"],
+					file_names=[duo.get_pdf_file_name(guid, index) for index in range(3)],
+					repository=["ERPNext", "Eingangsrechnungen 2026", "02"],
+				),
+				document(type=duo.BELEGKREIS_TYPES["Rechnungsausgang"], repository=["ERPNext"]),
+			]
+		)
+		assert_valid_document_xml(self, xml)
+
+	def test_umlauts_and_escaped_characters(self):
+		xml = self.build([document(repository=["Müller & Söhne", "Größe <30>"])], "ERPNext für Ä&Ö")
+		assert_valid_document_xml(self, xml)
+
+	def test_longest_allowed_values(self):
+		xml = self.build(
+			[document(repository=["x" * duo.REPOSITORY_LEVEL_MAX_LENGTH] * 3)],
+			"y" * duo.GENERATING_SYSTEM_MAX_LENGTH,
+		)
+		assert_valid_document_xml(self, xml)
+
+	def test_most_documents_and_files_per_package(self):
+		documents = [document() for _ in range(duo.MAX_DOCUMENTS_PER_PACKAGE)]
+		guid = documents[0].guid
+		documents[0].file_names = [
+			duo.get_pdf_file_name(guid, index) for index in range(duo.MAX_FILES_PER_DOCUMENT)
+		]
+		assert_valid_document_xml(self, self.build(documents))
+
+	def test_schema_rejects_what_the_builder_must_avoid(self):
+		"""The XSD check itself works: these are the mistakes the builder must not make."""
+		schema = get_document_schema()
+		from lxml import etree
+
+		def is_valid(xml):
+			return schema.validate(etree.fromstring(xml))
+
+		self.assertFalse(is_valid(self.build([document(guid="not-a-guid")])))
+		self.assertFalse(is_valid(self.build([document(repository=["x" * 31])])))
+		self.assertFalse(is_valid(self.build([document(file_names=[])])))
+		self.assertFalse(is_valid(self.build([document() for _ in range(duo.MAX_DOCUMENTS_PER_PACKAGE + 1)])))
+		self.assertFalse(is_valid(self.build([document(type="3")])))
 
 
 class TestHelpers(TestCase):
@@ -403,6 +484,7 @@ class TestBelegePackageJob(BelegeCase):
 		xml = ET.fromstring(package.read("document.xml"))
 		element = xml.find("d:content/d:document", NS)
 		self.assertEqual((element.get("guid"), element.get("type")), (guid, "2"))
+		assert_valid_document_xml(self, package.read("document.xml"))
 
 		# Only the packaged document is marked
 		packaged = frappe.db.get_value(
