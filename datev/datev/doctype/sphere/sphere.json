@@ -1,0 +1,92 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:sphere_name",
+ "creation": "2026-12-15 19:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "sphere_number",
+  "sphere_name",
+  "column_break_sphere",
+  "disabled",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "sphere_number",
+   "fieldtype": "Data",
+   "label": "Sphere Number",
+   "length": 36,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "unique": 1,
+   "description": "The DATEV Kostenstelle of this sphere, written to KOST1 in the DATEV export. DATEV's SKR42 uses 1 Ideeller Bereich, 2 Vermögensverwaltung, 3 Zweckbetrieb, 4 Wirtschaftlicher Geschäftsbetrieb, 9 Sammelposten; 11–19, 21–29, 31–39 and 41–49 for subdivisions."
+  },
+  {
+   "fieldname": "sphere_name",
+   "fieldtype": "Data",
+   "label": "Sphere Name",
+   "in_list_view": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "column_break_sphere",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Disabled"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description",
+   "description": "Optional: which bookings belong to this sphere, as agreed with the Steuerberater."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-15 19:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DATEV",
+ "name": "Sphere",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User"
+  }
+ ],
+ "search_fields": "sphere_number",
+ "show_title_field_in_link": 0,
+ "sort_field": "sphere_number",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "sphere_name"
+}

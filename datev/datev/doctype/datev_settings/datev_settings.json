@@ -18,6 +18,12 @@
   "column_break_6",
   "temporary_against_account_number",
   "opening_against_account_number",
+  "section_break_kost",
+  "kost1_source",
+  "column_break_kost",
+  "kost2_source",
+  "section_break_kost_codes",
+  "kost_codes",
   "section_break_bu_schluessel",
   "receive_bu_schluessel",
   "column_break_bu_schluessel",
@@ -141,6 +147,40 @@
    "fieldname": "opening_against_account_number",
    "fieldtype": "Data",
    "label": "Opening Against Account Number"
+  },
+  {
+   "fieldname": "section_break_kost",
+   "fieldtype": "Section Break",
+   "label": "Cost Accounting (KOST1/KOST2)",
+   "description": "Fill the DATEV columns KOST1 and KOST2 from a booking dimension. On SKR42 KOST1 holds the Sphäre (DATEV's KOST system Nr. 9), set up automatically for companies created with the SKR42 chart. Leave both empty if your Steuerberater does not use KOST."
+  },
+  {
+   "fieldname": "kost1_source",
+   "fieldtype": "Autocomplete",
+   "label": "KOST1 from",
+   "description": "Cost Center, Project or an Accounting Dimension such as Sphere. Each export row gets the number of the value booked on its line (Sphere Number, Cost Center Number), a code from the table below, or else its name."
+  },
+  {
+   "fieldname": "column_break_kost",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "kost2_source",
+   "fieldtype": "Autocomplete",
+   "label": "KOST2 from",
+   "description": "Optional second dimension. Must differ from KOST1 from."
+  },
+  {
+   "fieldname": "section_break_kost_codes",
+   "fieldtype": "Section Break",
+   "depends_on": "eval:doc.kost1_source || doc.kost2_source"
+  },
+  {
+   "fieldname": "kost_codes",
+   "fieldtype": "Table",
+   "options": "DATEV KOST Code",
+   "label": "KOST Codes",
+   "description": "Optional, overrides the number. A value with neither a row nor a number is exported by its name, with characters DATEV does not accept removed (\"Haupt - ZAM\" becomes \"Haupt  ZAM\")."
   },
   {
    "fieldname": "section_break_bu_schluessel",
@@ -402,7 +442,7 @@
  ],
  "grid_page_length": 50,
  "links": [],
- "modified": "2026-12-15 13:00:00.000000",
+ "modified": "2026-12-15 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "DATEV",
  "name": "DATEV Settings",

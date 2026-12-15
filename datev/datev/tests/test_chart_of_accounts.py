@@ -1,4 +1,5 @@
 from unittest import TestCase
+from unittest.mock import patch
 
 import frappe
 from erpnext.accounts.doctype.account.chart_of_accounts import chart_of_accounts as erpnext_charts
@@ -33,6 +34,11 @@ class TestCompanyWithSKR42(TestCase):
 
 	def setUp(self):
 		frappe.db.rollback()
+		# Creating the sphere dimension adds columns (DDL), which would commit the company;
+		# the sphere setup has its own tests in test_sphere.py
+		patcher = patch("datev.datev.sphere.setup_spheres_for_company")
+		self.setup_spheres = patcher.start()
+		self.addCleanup(patcher.stop)
 		self.company = frappe.get_doc(
 			{
 				"doctype": "Company",
@@ -50,6 +56,9 @@ class TestCompanyWithSKR42(TestCase):
 
 	def account(self, number):
 		return frappe.get_doc("Account", {"company": COMPANY, "account_number": number})
+
+	def test_spheres_are_set_up_for_the_new_company(self):
+		self.setup_spheres.assert_called_once_with(COMPANY)
 
 	def test_validate_hook_installs_the_loader(self):
 		self.assertIs(erpnext_charts.get_chart, get_chart)
