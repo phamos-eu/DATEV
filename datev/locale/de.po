@@ -3063,3 +3063,25 @@ msgstr "Steuer"
 msgctxt "Account Type"
 msgid "Temporary"
 msgstr "Interimskonto"
+
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Wording"
+msgstr "Formulierungen"
+
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Accounting Terms for Account Types"
+msgstr "Buchhalterische Namen für Kontotypen"
+
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid ""
+"Name account types in accounting terms in the messages of this app, "
+"e.g. Debitoren, Kreditoren, Kasse and Rundungsdifferenzen in German "
+"instead of ERPNext's Forderung, Zahlbar, Bargeld and Abschliessen. "
+"Used in the warnings of the Chart of Accounts Switch. ERPNext's own "
+"forms and lists always keep ERPNext's names."
+msgstr ""
+"Kontotypen in den Meldungen dieser App buchhalterisch benennen, z. B. "
+"Debitoren, Kreditoren, Kasse und Rundungsdifferenzen statt ERPNexts "
+"Forderung, Zahlbar, Bargeld und Abschliessen. Gilt für die Warnungen "
+"des Kontenrahmenwechsels. ERPNexts eigene Formulare und Listen "
+"behalten immer die Namen von ERPNext."

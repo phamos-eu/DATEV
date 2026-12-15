@@ -5,6 +5,7 @@
 
 import io
 from unittest import TestCase
+from unittest.mock import patch
 
 import frappe
 from frappe.utils import today
@@ -206,8 +207,15 @@ class TestMappingOverview(CoASwitchCase):
 			self.assertNotIn("<", row.warning)
 			translated = coa_switch.translated_warnings(doc)[row.name]
 			self.assertTrue(translated.startswith("Kontotyp ändert sich"), translated)
-			self.assertEqual(coa_switch.account_type_label("Payable"), "Kreditoren")
-			self.assertEqual(coa_switch.account_type_label(""), "ohne")
+			# ERPNext's names unless DATEV Settings asks for the accounting terms
+			self.assertEqual(coa_switch.account_type_label("Payable"), frappe._("Payable"))
+			self.assertEqual(coa_switch.account_type_label("Payable", accounting_terms=True), "Kreditoren")
+			self.assertEqual(coa_switch.account_type_label("", accounting_terms=True), "ohne")
+			typed = next(r for r in doc.accounts if r.account_type and r.warning.startswith("Account type"))
+			for accounting_terms in (False, True):
+				with patch.object(coa_switch, "uses_accounting_terms", return_value=accounting_terms):
+					label = coa_switch.account_type_label(typed.account_type, frappe._, accounting_terms)
+					self.assertIn(label, coa_switch.translated_warnings(doc)[typed.name])
 		finally:
 			frappe.local.lang = "en"
 		self.assertEqual(coa_switch.translated_warnings(doc), {})

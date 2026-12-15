@@ -441,20 +441,30 @@ def _as_is(message, context=None):
 
 # Translation context of the account type names in the warnings. ERPNext's own German for the
 # Account Type options is written for a select box and reads oddly in a sentence ("Zahlbar",
-# "Abschliessen"); the context gives them accounting terms here without changing ERPNext's form.
+# "Abschliessen"). With "Accounting Terms for Account Types" on DATEV Settings, the warnings ask
+# for the name with this context, which the app translates in accounting terms (Kreditoren,
+# Rundungsdifferenzen); without it they use ERPNext's names. ERPNext's forms are never affected.
 ACCOUNT_TYPE_CONTEXT = "Account Type"
 
 
-def account_type_label(account_type, _=_):
+def account_type_label(account_type, _=_, accounting_terms=False):
 	"""An account type's name for a warning; "none" for an account without type."""
-	return _(account_type or "none", context=ACCOUNT_TYPE_CONTEXT)
+	if accounting_terms:
+		return _(account_type or "none", context=ACCOUNT_TYPE_CONTEXT)
+	return _(account_type or "none")
 
 
-def row_warnings(row, targets, _=_):
+def uses_accounting_terms(company):
+	"""Whether DATEV Settings of the company asks for the accounting terms of account types."""
+	return bool(company and frappe.db.get_value("DATEV Settings", company, "accounting_account_type_names"))
+
+
+def row_warnings(row, targets, _=_, accounting_terms=False):
 	"""The warnings of a row after `validate_rows` resolved its target; plain text, no HTML.
 
 	``_`` is the translation function: `_as_is` for the stored English text, Frappe's ``_`` for the
 	reader's language. Named ``_`` so the messages stay marked for translation.
+	``accounting_terms``: name account types as `account_type_label` does with that setting.
 	"""
 	warnings = []
 	target = targets.get(row.target_number) if row.action == ACTION_MAP else None
@@ -463,13 +473,13 @@ def row_warnings(row, targets, _=_):
 			warnings.append(
 				_(
 					"Keeps account type {0}: ERPNext does not change it on accounts with ledger entries."
-				).format(account_type_label(row.account_type, _))
+				).format(account_type_label(row.account_type, _, accounting_terms))
 			)
 		else:
 			warnings.append(
 				_("Account type changes from {0} to {1}.").format(
-					account_type_label(row.account_type, _),
-					account_type_label(target["account_type"], _),
+					account_type_label(row.account_type, _, accounting_terms),
+					account_type_label(target["account_type"], _, accounting_terms),
 				)
 			)
 	elif row.action == ACTION_KEEP and row.account_number in targets:
@@ -492,7 +502,12 @@ def translated_warnings(doc):
 	if (frappe.local.lang or "en") == "en":
 		return {}
 	targets = get_target_accounts(doc.target_chart)
-	return {row.name: "\n".join(row_warnings(row, targets)) for row in doc.accounts if row.warning}
+	accounting_terms = uses_accounting_terms(doc.company)
+	return {
+		row.name: "\n".join(row_warnings(row, targets, accounting_terms=accounting_terms))
+		for row in doc.accounts
+		if row.warning
+	}
 
 
 def row_step(row):

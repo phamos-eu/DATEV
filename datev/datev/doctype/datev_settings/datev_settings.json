@@ -50,7 +50,9 @@
   "creditor_parent_account",
   "column_break_creditors",
   "creditor_number_start",
-  "creditor_number_end"
+  "creditor_number_end",
+  "section_break_wording",
+  "accounting_account_type_names"
  ],
  "fields": [
   {
@@ -340,11 +342,23 @@
    "fieldname": "creditor_number_end",
    "fieldtype": "Int",
    "label": "Kreditoren Number To"
+  },
+  {
+   "fieldname": "section_break_wording",
+   "fieldtype": "Section Break",
+   "label": "Wording"
+  },
+  {
+   "default": "0",
+   "description": "Name account types in accounting terms in the messages of this app, e.g. Debitoren, Kreditoren, Kasse and Rundungsdifferenzen in German instead of ERPNext's Forderung, Zahlbar, Bargeld and Abschliessen. Used in the warnings of the Chart of Accounts Switch. ERPNext's own forms and lists always keep ERPNext's names.",
+   "fieldname": "accounting_account_type_names",
+   "fieldtype": "Check",
+   "label": "Accounting Terms for Account Types"
   }
  ],
  "grid_page_length": 50,
  "links": [],
- "modified": "2026-12-14 18:30:00.000000",
+ "modified": "2026-12-15 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "DATEV",
  "name": "DATEV Settings",
