@@ -434,9 +434,20 @@ def validate_rows(doc):
 		frappe.throw("<br>".join(errors[:20]), title=_("Mapping cannot be saved"))
 
 
-def _as_is(message):
+def _as_is(message, context=None):
 	"""Marks nothing and translates nothing: the warnings are stored in English."""
 	return message
+
+
+# Translation context of the account type names in the warnings. ERPNext's own German for the
+# Account Type options is written for a select box and reads oddly in a sentence ("Zahlbar",
+# "Abschliessen"); the context gives them accounting terms here without changing ERPNext's form.
+ACCOUNT_TYPE_CONTEXT = "Account Type"
+
+
+def account_type_label(account_type, _=_):
+	"""An account type's name for a warning; "none" for an account without type."""
+	return _(account_type or "none", context=ACCOUNT_TYPE_CONTEXT)
 
 
 def row_warnings(row, targets, _=_):
@@ -452,13 +463,13 @@ def row_warnings(row, targets, _=_):
 			warnings.append(
 				_(
 					"Keeps account type {0}: ERPNext does not change it on accounts with ledger entries."
-				).format(_(row.account_type))
+				).format(account_type_label(row.account_type, _))
 			)
 		else:
 			warnings.append(
 				_("Account type changes from {0} to {1}.").format(
-					_(row.account_type) if row.account_type else _("none"),
-					_(target["account_type"]) if target["account_type"] else _("none"),
+					account_type_label(row.account_type, _),
+					account_type_label(target["account_type"], _),
 				)
 			)
 	elif row.action == ACTION_KEEP and row.account_number in targets:

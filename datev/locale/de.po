@@ -2871,3 +2871,195 @@ msgstr "{0} Zeilen"
 #, python-brace-format
 msgid "Confirm these {0} rows"
 msgstr "Diese {0} Zeilen bestätigen"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "none"
+msgstr "ohne"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Accumulated Depreciation"
+msgstr "Kumulierte Abschreibungen"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Asset Received But Not Billed"
+msgstr "Erhaltene, nicht berechnete Anlagen"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Bank"
+msgstr "Bank"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Cash"
+msgstr "Kasse"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Chargeable"
+msgstr "Weiterberechenbar"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Capital Work in Progress"
+msgstr "Anlagen im Bau"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Cost of Goods Sold"
+msgstr "Wareneinsatz"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Current Asset"
+msgstr "Umlaufvermögen"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Current Liability"
+msgstr "Kurzfristige Verbindlichkeiten"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Depreciation"
+msgstr "Abschreibungen"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Direct Expense"
+msgstr "Direkter Aufwand"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Direct Income"
+msgstr "Direkter Ertrag"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Equity"
+msgstr "Eigenkapital"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Expense Account"
+msgstr "Aufwand"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Expenses Included In Asset Valuation"
+msgstr "Aktivierte Aufwendungen (Anlagen)"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Expenses Included In Valuation"
+msgstr "Aktivierte Aufwendungen (Bestand)"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Fixed Asset"
+msgstr "Anlagevermögen"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Income Account"
+msgstr "Ertrag"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Indirect Expense"
+msgstr "Indirekter Aufwand"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Indirect Income"
+msgstr "Indirekter Ertrag"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Liability"
+msgstr "Verbindlichkeiten"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Payable"
+msgstr "Kreditoren"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Receivable"
+msgstr "Debitoren"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Round Off"
+msgstr "Rundungsdifferenzen"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Round Off for Opening"
+msgstr "Rundungsdifferenzen Eröffnung"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Stock"
+msgstr "Vorräte"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Stock Adjustment"
+msgstr "Bestandsveränderung"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Stock Received But Not Billed"
+msgstr "Erhaltene, nicht berechnete Ware"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Service Received But Not Billed"
+msgstr "Erhaltene, nicht berechnete Leistungen"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Tax"
+msgstr "Steuer"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Temporary"
+msgstr "Interimskonto"

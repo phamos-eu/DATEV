@@ -206,6 +206,8 @@ class TestMappingOverview(CoASwitchCase):
 			self.assertNotIn("<", row.warning)
 			translated = coa_switch.translated_warnings(doc)[row.name]
 			self.assertTrue(translated.startswith("Kontotyp ändert sich"), translated)
+			self.assertEqual(coa_switch.account_type_label("Payable"), "Kreditoren")
+			self.assertEqual(coa_switch.account_type_label(""), "ohne")
 		finally:
 			frappe.local.lang = "en"
 		self.assertEqual(coa_switch.translated_warnings(doc), {})
