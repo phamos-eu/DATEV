@@ -11,6 +11,7 @@ from datev.datev.duo import validate_belege_settings
 from datev.datev.kost import validate_kost_settings
 from datev.datev.master_data import is_party_tax_id_field
 from datev.datev.party_account import validate_personenkonto_settings
+from datev.datev.sphere import default_kost1_for_new_settings
 
 
 class DATEVSettings(Document):
@@ -18,6 +19,9 @@ class DATEVSettings(Document):
 	def personenkonto_length(self):
 		"""DATEV gives a Personenkonto one digit more than a Sachkonto (GitLab #95)."""
 		return cint(self.account_number_length) + 1
+
+	def before_insert(self):
+		default_kost1_for_new_settings(self)
 
 	def onload(self):
 		self.set_onload("has_gl_entries", company_has_gl_entries(self.client))

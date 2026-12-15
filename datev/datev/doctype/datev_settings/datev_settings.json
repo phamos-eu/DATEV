@@ -150,13 +150,13 @@
    "fieldname": "section_break_kost",
    "fieldtype": "Section Break",
    "label": "Cost Accounting (KOST1/KOST2)",
-   "description": "Fill the DATEV columns KOST1 and KOST2 from a booking dimension, e.g. the Sphäre of a non-profit on SKR42. Leave both empty if your Steuerberater does not use KOST."
+   "description": "Fill the DATEV columns KOST1 and KOST2 from a booking dimension. On SKR42 KOST1 holds the Sphäre (DATEV's KOST system Nr. 9), set up automatically for companies created with the SKR42 chart. Leave both empty if your Steuerberater does not use KOST."
   },
   {
    "fieldname": "kost1_source",
    "fieldtype": "Autocomplete",
    "label": "KOST1 from",
-   "description": "Cost Center, Project or an Accounting Dimension. Each export row gets the value booked on its line, or its code from the table below."
+   "description": "Cost Center, Project or an Accounting Dimension such as Sphere. Each export row gets the number of the value booked on its line (Sphere Number, Cost Center Number), a code from the table below, or else its name."
   },
   {
    "fieldname": "column_break_kost",
@@ -178,7 +178,7 @@
    "fieldtype": "Table",
    "options": "DATEV KOST Code",
    "label": "KOST Codes",
-   "description": "Optional. A value without a row is exported by its name, with characters DATEV does not accept removed (\"Haupt - ZAM\" becomes \"Haupt  ZAM\")."
+   "description": "Optional, overrides the number. A value with neither a row nor a number is exported by its name, with characters DATEV does not accept removed (\"Haupt - ZAM\" becomes \"Haupt  ZAM\")."
   },
   {
    "fieldname": "section_break_bu_schluessel",

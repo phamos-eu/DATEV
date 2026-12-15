@@ -2069,8 +2069,6 @@ msgstr "DATEV Export {0} erstellt. Das Belegpaket wird im Hintergrund erstellt; 
 msgid "Cost Accounting (KOST1/KOST2)"
 msgstr "Kostenrechnung (KOST1/KOST2)"
 
-msgid "Fill the DATEV columns KOST1 and KOST2 from a booking dimension, e.g. the Sphäre of a non-profit on SKR42. Leave both empty if your Steuerberater does not use KOST."
-msgstr "Füllt die DATEV-Spalten KOST1 und KOST2 aus einer Buchungsdimension, z. B. der Sphäre eines gemeinnützigen Vereins im SKR42. Beide leer lassen, wenn Ihre Steuerberatung KOST nicht nutzt."
 
 msgid "KOST1 from"
 msgstr "KOST1 aus"
@@ -2078,8 +2076,6 @@ msgstr "KOST1 aus"
 msgid "KOST2 from"
 msgstr "KOST2 aus"
 
-msgid "Cost Center, Project or an Accounting Dimension. Each export row gets the value booked on its line, or its code from the table below."
-msgstr "Kostenstelle, Projekt oder eine Buchhaltungsdimension. Jede Exportzeile erhält den auf ihrer Position gebuchten Wert oder dessen Code aus der Tabelle unten."
 
 msgid "Optional second dimension. Must differ from KOST1 from."
 msgstr "Optionale zweite Dimension. Muss sich von „KOST1 aus“ unterscheiden."
@@ -2087,8 +2083,6 @@ msgstr "Optionale zweite Dimension. Muss sich von „KOST1 aus“ unterscheiden.
 msgid "KOST Codes"
 msgstr "KOST-Codes"
 
-msgid "Optional. A value without a row is exported by its name, with characters DATEV does not accept removed (\"Haupt - ZAM\" becomes \"Haupt  ZAM\")."
-msgstr "Optional. Ein Wert ohne Zeile wird mit seinem Namen exportiert; Zeichen, die DATEV nicht annimmt, werden entfernt (aus „Haupt - ZAM“ wird „Haupt  ZAM“)."
 
 msgid "DATEV KOST Code"
 msgstr "DATEV KOST-Code"
@@ -2125,3 +2119,36 @@ msgstr "Zeile {0} der KOST-Codes: DATEV-Code {1} darf nur Buchstaben, Ziffern, U
 
 msgid "Row {0} of KOST Codes: {1} {2} appears twice."
 msgstr "Zeile {0} der KOST-Codes: {1} {2} kommt doppelt vor."
+
+msgid "Fill the DATEV columns KOST1 and KOST2 from a booking dimension. On SKR42 KOST1 holds the Sphäre (DATEV's KOST system Nr. 9), set up automatically for companies created with the SKR42 chart. Leave both empty if your Steuerberater does not use KOST."
+msgstr "Füllt die DATEV-Spalten KOST1 und KOST2 aus einer Buchungsdimension. Im SKR42 enthält KOST1 die Sphäre (DATEV-KOST-System Nr. 9); für Unternehmen, die mit dem SKR42 angelegt werden, wird das automatisch eingerichtet. Beide leer lassen, wenn Ihre Steuerberatung KOST nicht nutzt."
+
+msgid "Cost Center, Project or an Accounting Dimension such as Sphere. Each export row gets the number of the value booked on its line (Sphere Number, Cost Center Number), a code from the table below, or else its name."
+msgstr "Kostenstelle, Projekt oder eine Buchhaltungsdimension wie Sphäre. Jede Exportzeile erhält die Nummer des auf ihrer Position gebuchten Werts (Sphärennummer, Kostenstellennummer), einen Code aus der Tabelle unten oder sonst dessen Namen."
+
+msgid "Optional, overrides the number. A value with neither a row nor a number is exported by its name, with characters DATEV does not accept removed (\"Haupt - ZAM\" becomes \"Haupt  ZAM\")."
+msgstr "Optional, hat Vorrang vor der Nummer. Ein Wert ohne Zeile und ohne Nummer wird mit seinem Namen exportiert; Zeichen, die DATEV nicht annimmt, werden entfernt (aus „Haupt - ZAM“ wird „Haupt  ZAM“)."
+
+msgid "Sphere"
+msgstr "Sphäre"
+
+msgid "Sphere Number"
+msgstr "Sphärennummer"
+
+msgid "Sphere Name"
+msgstr "Sphärenname"
+
+msgid "The DATEV Kostenstelle of this sphere, written to KOST1 in the DATEV export. DATEV's SKR42 uses 1 Ideeller Bereich, 2 Vermögensverwaltung, 3 Zweckbetrieb, 4 Wirtschaftlicher Geschäftsbetrieb, 9 Sammelposten; 11–19, 21–29, 31–39 and 41–49 for subdivisions."
+msgstr "Die DATEV-Kostenstelle dieser Sphäre; der DATEV-Export schreibt sie in KOST1. Der SKR42 von DATEV nutzt 1 Ideeller Bereich, 2 Vermögensverwaltung, 3 Zweckbetrieb, 4 Wirtschaftlicher Geschäftsbetrieb, 9 Sammelposten; 11–19, 21–29, 31–39 und 41–49 für Unterteilungen."
+
+msgid "Optional: which bookings belong to this sphere, as agreed with the Steuerberater."
+msgstr "Optional: welche Buchungen zu dieser Sphäre gehören, wie mit der Steuerberatung abgestimmt."
+
+msgid "Set Up SKR42 Spheres"
+msgstr "SKR42-Sphären einrichten"
+
+msgid "Create the DATEV spheres 1–4 and 9, the Accounting Dimension Sphere with Sammelposten as default for {0}, and fill KOST1 from the sphere number?"
+msgstr "Die DATEV-Sphären 1–4 und 9 anlegen, die Buchhaltungsdimension Sphäre mit Sammelposten als Standard für {0} einrichten und KOST1 aus der Sphärennummer füllen?"
+
+msgid "Spheres are set up for {0}: KOST1 is filled from the sphere number."
+msgstr "Die Sphären sind für {0} eingerichtet: KOST1 wird aus der Sphärennummer gefüllt."

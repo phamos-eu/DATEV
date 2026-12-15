@@ -6,8 +6,9 @@ KOST1 / KOST2 in the Buchungsstapel from a booking dimension (GitLab #83).
 
 DATEV Settings name a GL Entry field per KOST column: Cost Center, Project or
 any Accounting Dimension, e.g. the Sphäre of a non-profit on SKR42. The export
-writes the row's value into that column, or its DATEV code from the KOST code
-table. Nothing is set up by default, so the export stays as it was.
+writes the row's DATEV code into that column: a row of the KOST Codes table,
+else the record's number (Sphere number, Cost Center number), else its name.
+Nothing is set up by default, except for SKR42 companies (see datev.datev.sphere).
 """
 
 import re
@@ -32,6 +33,13 @@ KOST_ROW_KEYS = {
 KOST_MAX_LENGTH = 36
 KOST_CODE_PATTERN = re.compile(r"^[\w ]{1,36}$")
 KOST_INVALID_CHARACTERS = re.compile(r"[^\w ]")
+
+# Number field of a source doctype: DATEV Kostenstellen are numbers, and ERPNext
+# keeps one on Cost Center; the Sphere of SKR42 carries DATEV's sphere number
+KOST_NUMBER_FIELDS = {
+	"Cost Center": "cost_center_number",
+	"Sphere": "sphere_number",
+}
 
 STANDARD_KOST_SOURCES = {
 	"cost_center": "Cost Center",
@@ -147,13 +155,31 @@ def build_kost_config(settings):
 			continue
 
 		link_doctype = sources[source]
-		codes = {
-			row.link_name: row.kost_code
-			for row in settings.get("kost_codes") or []
-			if row.link_doctype == link_doctype and row.link_name and row.kost_code
-		}
+		codes = get_kost_numbers(link_doctype)
+		# A row in KOST Codes overrides the number
+		codes.update(
+			{
+				row.link_name: row.kost_code
+				for row in settings.get("kost_codes") or []
+				if row.link_doctype == link_doctype and row.link_name and row.kost_code
+			}
+		)
 		config[column] = (source, codes)
 	return config
+
+
+def get_kost_numbers(link_doctype):
+	"""{record name: number} of a source doctype that keeps a DATEV number, e.g. Sphere 3 Zweckbetrieb."""
+	number_field = KOST_NUMBER_FIELDS.get(link_doctype)
+	if not number_field or not frappe.get_meta(link_doctype).has_field(number_field):
+		return {}
+	return {
+		row.name: row.get(number_field)
+		for row in frappe.get_all(
+			link_doctype, filters={number_field: ("is", "set")}, fields=["name", number_field]
+		)
+		if KOST_CODE_PATTERN.match(row.get(number_field) or "")
+	}
 
 
 def get_kost_config_from_filters(filters):
@@ -183,7 +209,7 @@ def get_kost_grouping_key(source_row, filters):
 
 
 def to_kost_code(value, codes):
-	"""DATEV code of a dimension value: from the code table, else the value made DATEV-safe."""
+	"""DATEV code of a dimension value: KOST Codes row or the record's number, else the value made DATEV-safe."""
 	if not value:
 		return ""
 	if value in codes:

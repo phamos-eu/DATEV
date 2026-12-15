@@ -194,6 +194,8 @@ doc_events = {
 	# Company.on_update creates the accounts; see datev.datev.chart_of_accounts
 	"Company": {
 		"validate": "datev.datev.chart_of_accounts.install_chart_loader",
+		# Sphären for a company on the SKR42 chart (GitLab #83)
+		"after_insert": "datev.datev.sphere.setup_spheres_on_company_insert",
 	},
 }
 
