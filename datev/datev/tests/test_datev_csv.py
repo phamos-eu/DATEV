@@ -7,6 +7,7 @@ import csv
 import io
 import re
 from csv import QUOTE_NONNUMERIC
+from datetime import date, datetime
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -215,6 +216,50 @@ class TestNumericFieldsUnquoted(TestCase):
 		csv.writer(buffer, delimiter=";", quoting=QUOTE_NONNUMERIC).writerow([DatevNumber("0135"), "text"])
 		self.assertEqual(buffer.getvalue(), '0135;"text"\r\n')
 		self.assertEqual(float(DatevNumber("0135")), 135.0)
+
+
+class TestDateColumns(TestCase):
+	"""GitLab #105: every 8-digit date column is TTMMJJJJ, also when a DATEV Mapping sets it."""
+
+	DATE_COLUMNS = (
+		"Leistungsdatum",
+		"Datum Zuord. Steuerperiode",
+		"Fälligkeit",
+		"Zugeordnete Fälligkeit",
+		"KOST-Datum",
+		"Postensperre bis",
+	)
+
+	def test_date_values_are_ttmmjjjj_and_unquoted(self):
+		(fields,) = data_lines(
+			render_transactions([booking(**dict.fromkeys(self.DATE_COLUMNS, date(2026, 7, 5)))])
+		)
+		for name in self.DATE_COLUMNS:
+			self.assertEqual(fields[column(name)], "05072026", name)
+
+	def test_mapped_date_text_is_ttmmjjjj(self):
+		# A Mapping on a Data field gives text, on a Date field a date
+		rows = [
+			booking(**{"KOST-Datum": "2026-08-31", "Leistungsdatum": datetime(2026, 8, 30, 12, 0)}),
+			booking(**{"KOST-Datum": "31082026", "Leistungsdatum": "2026-08-29"}),
+		]
+		lines = data_lines(render_transactions(rows))
+		self.assertEqual([fields[column("KOST-Datum")] for fields in lines], ["31082026", "31082026"])
+		self.assertEqual([fields[column("Leistungsdatum")] for fields in lines], ["30082026", "29082026"])
+
+	def test_empty_dates_stay_empty(self):
+		rows = [booking(Leistungsdatum=None), booking(Leistungsdatum=""), booking()]
+		self.assertEqual(
+			[fields[column("Leistungsdatum")] for fields in data_lines(render_transactions(rows))],
+			["", "", ""],
+		)
+
+	def test_belegdatum_stays_ttmm(self):
+		(fields,) = data_lines(
+			render_transactions([booking(Belegdatum="2026-08-01", Leistungsdatum="2026-07-15")])
+		)
+		self.assertEqual(fields[column("Belegdatum")], "0108")
+		self.assertEqual(fields[column("Leistungsdatum")], "15072026")
 
 
 def render_stammdaten(rows, csv_class):

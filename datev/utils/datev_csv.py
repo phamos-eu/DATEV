@@ -20,8 +20,19 @@ UMSATZ_COLUMN = "Umsatz (ohne Soll/Haben-Kz)"
 DATEV_ENCODING = "cp1252"
 
 # Digits-only Buchungsstapel fields that DATEV wants as unquoted numbers.
-# Belegdatum (#10) and Fälligkeit (#117) get the same treatment after formatting.
+# Belegdatum (#10) and the DATE_COLUMNS get the same treatment after formatting.
 UNQUOTED_ACCOUNT_COLUMNS = ("Konto", "Gegenkonto (ohne BU-Schlüssel)")
+
+# Buchungsstapel date fields in the spec format TTMMJJJJ, written as unquoted numbers
+# like Belegdatum (TTMM). A DATEV Mapping may put a date into any of them (GitLab #105).
+DATE_COLUMNS = (
+	"Zugeordnete Fälligkeit",
+	"KOST-Datum",
+	"Postensperre bis",
+	"Leistungsdatum",
+	"Datum Zuord. Steuerperiode",
+	"Fälligkeit",
+)
 
 # Debitoren/Kreditoren and Kontenbeschriftungen: Konto #1 is an unquoted number too.
 STAMMDATEN_CATEGORIES = (DataCategory.DEBTORS_CREDITORS, DataCategory.ACCOUNT_NAMES)
@@ -67,6 +78,24 @@ def as_datev_number(value):
 		value = int(value)
 
 	return DatevNumber(str(value).strip())
+
+
+def format_datev_date(value):
+	"""Return a date as TTMMJJJJ DatevNumber; empty values become an empty, unquoted field.
+
+	Takes date, datetime, Timestamp or a date text such as "2026-08-31". A text
+	that already has eight digits is taken as TTMMJJJJ.
+	"""
+	if value is None or (not isinstance(value, str) and pd.isna(value)):
+		return DatevNumber("")
+
+	if isinstance(value, str):
+		value = value.strip()
+		if not value or re.fullmatch(r"\d{8}", value):
+			return DatevNumber(value)
+		value = frappe.utils.getdate(value)
+
+	return DatevNumber(value.strftime("%d%m%Y"))
 
 
 def clean_datev_user_name(name):
@@ -144,8 +173,8 @@ def get_datev_csv(data, filters, csv_class):
 		result["Beleginfo - Inhalt 6"] = pd.to_datetime(result["Beleginfo - Inhalt 6"])
 		result["Beleginfo - Inhalt 6"] = result["Beleginfo - Inhalt 6"].dt.strftime("%d%m%Y")
 
-		result["Fälligkeit"] = pd.to_datetime(result["Fälligkeit"])
-		result["Fälligkeit"] = result["Fälligkeit"].dt.strftime("%d%m%Y").map(as_datev_number)
+		for column in DATE_COLUMNS:
+			result[column] = result[column].map(format_datev_date).astype(object)
 
 		result = result.sort_values(by="Belegdatum", kind="stable", ignore_index=True)
 
