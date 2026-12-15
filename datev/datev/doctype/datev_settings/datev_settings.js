@@ -19,6 +19,8 @@ frappe.ui.form.on("DATEV Settings", {
 			);
 		}
 		set_tax_id_field_options(frm);
+		set_kost_source_options(frm);
+		add_setup_spheres_button(frm);
 		lock_account_number_length(frm);
 	},
 
@@ -527,4 +529,44 @@ function set_tax_id_field_options(frm) {
 			}
 		});
 	});
+}
+
+// KOST1/KOST2 (GitLab #83): Cost Center, Project and the enabled Accounting Dimensions.
+// The code table offers only the doctypes chosen as a KOST source.
+function set_kost_source_options(frm) {
+	frappe.call("datev.datev.kost.get_kost_source_options").then((r) => {
+		const options = r.message || [];
+		frm.kost_source_doctypes = Object.fromEntries(options.map((o) => [o.value, o.doctype]));
+		["kost1_source", "kost2_source"].forEach((fieldname) =>
+			frm.set_df_property(
+				fieldname,
+				"options",
+				options.map((o) => ({ value: o.value, label: o.label }))
+			)
+		);
+	});
+	frm.set_query("link_doctype", "kost_codes", () => {
+		const doctypes = ["kost1_source", "kost2_source"]
+			.map((fieldname) => (frm.kost_source_doctypes || {})[frm.doc[fieldname]])
+			.filter(Boolean);
+		return { filters: { name: ["in", doctypes] } };
+	});
+}
+
+// SKR42 (GitLab #83): spheres as KOST1, e.g. for a company switched to SKR42 after it was created.
+// A new SKR42 company gets them on creation; the button is only shown while KOST is empty.
+function add_setup_spheres_button(frm) {
+	if (frm.is_new() || frm.doc.kost1_source || frm.doc.kost2_source) return;
+	frm.add_custom_button(__("Set Up SKR42 Spheres"), () =>
+		frappe.confirm(
+			__(
+				"Create the DATEV spheres 1–4 and 9, the Accounting Dimension Sphere with Sammelposten as default for {0}, and fill KOST1 from the sphere number?",
+				[frappe.utils.escape_html(frm.doc.client)]
+			),
+			() =>
+				frappe
+					.call("datev.datev.sphere.setup_spheres", { company: frm.doc.client })
+					.then(() => frm.reload_doc())
+		)
+	);
 }
