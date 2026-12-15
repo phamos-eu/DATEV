@@ -34,7 +34,7 @@ Every account row is in exactly one of the three row steps: a row with a warning
    - *Open DATEV Export*: export one month before and one after the switch and compare them.
    The last two points are ticked by hand; the ticks are kept in the browser.
 
-The rows of a step are shown as a list: every row with its facts (root type, ledger entries, balance), the instruction in colour (yellow: warning to check, orange: no decision yet, blue: proposal to confirm, green: confirmed) and Action, Target Account and Confirmed right there, so no row has to be opened. Open rows come first; *Open* shows only those. Tab moves through the fields, Space ticks Confirmed, Ctrl+S saves. *Show as table* brings back the table.
+The rows of a step are shown as a list: every row with its facts (root type, ledger entries, balance), the instruction in colour (yellow: warning to check, orange: no decision yet, blue: proposal to confirm, green: confirmed) and Action and Target Account right there, so no row has to be opened. The list shows the open rows (*All* shows the confirmed ones too). *Confirm* takes a row off the list: the next row moves into its place, with its *Confirm* button at the same spot and focused, so a click or Enter handles the next row. *Undo last*, right next to it, brings the last confirmed rows back one by one (as long as the form is open). Under *All*, a confirmed row has *Reopen*. Ctrl+S saves. *Show as table* brings back the table.
 
 ## Account number length
 

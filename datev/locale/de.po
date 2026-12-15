@@ -2786,12 +2786,6 @@ msgid "Open ({0})"
 msgstr "Offen ({0})"
 
 #: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
-msgid "Tab moves through the fields, Space ticks Confirmed, Ctrl+S saves."
-msgstr ""
-"Tab wechselt zwischen den Feldern, Leertaste setzt Bestätigt, Strg+S "
-"speichert."
-
-#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
 #, python-brace-format
 msgid "Show {0} more"
 msgstr "{0} weitere anzeigen"
@@ -3280,3 +3274,24 @@ msgstr "{0}: {1} kommt doppelt vor."
 
 msgid "DATEV Export {0} created. The Belege package is being built in the background; download both from the export record."
 msgstr "DATEV Export {0} erstellt. Das Belegpaket wird im Hintergrund erstellt; beides im Export-Datensatz herunterladen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Undo last"
+msgstr "Letzte rückgängig"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Pick a decision first."
+msgstr "Zuerst eine Entscheidung wählen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Reopen {0}"
+msgstr "{0} wieder öffnen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Confirm takes the row off the list and puts the next one in its place;"
+" Undo last brings it back. Ctrl+S saves."
+msgstr ""
+"Bestätigen nimmt die Zeile aus der Liste, die nächste rückt an ihre "
+"Stelle; Letzte rückgängig holt sie zurück. Strg+S speichert."

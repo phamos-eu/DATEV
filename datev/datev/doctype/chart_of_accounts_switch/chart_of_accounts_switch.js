@@ -861,7 +861,8 @@ const TONES = {
 
 function build_decision_list(frm, key, step_changed) {
 	if (step_changed || !frm.coa_list_state || frm.coa_list_state.key !== key) {
-		frm.coa_list_state = { key, shown: LIST_PAGE, open_only: false };
+		// open rows only by default: a confirmed row leaves the list, the next one takes its place
+		frm.coa_list_state = { key, shown: LIST_PAGE, open_only: true };
 	}
 	const state = frm.coa_list_state;
 	const all = (frm.doc.accounts || []).filter((r) => row_step(r) === key);
@@ -882,7 +883,9 @@ function build_decision_list(frm, key, step_changed) {
 			${chip(__("All ({0})", [all.length]), !state.open_only, 0)}
 			${chip(__("Open ({0})", [open.length]), state.open_only, 1)}
 			<span class="text-muted small" style="margin-left: auto">${esc(
-				__("Tab moves through the fields, Space ticks Confirmed, Ctrl+S saves.")
+				__(
+					"Confirm takes the row off the list and puts the next one in its place; Undo last brings it back. Ctrl+S saves."
+				)
 			)}</span>
 		</div>
 		<div data-cards>${rows.map((row) => decision_card(frm, row)).join("")}</div>
@@ -919,11 +922,19 @@ function decision_card(frm, row) {
 	return `<div class="coa-card" data-row="${esc(
 		row.name
 	)}" style="border: 1px solid var(--border-color); border-radius: var(--border-radius-md); padding: var(--padding-sm) var(--padding-md); margin-bottom: var(--margin-sm); background: var(--card-bg)">
-		<div style="display: flex; justify-content: space-between; gap: var(--margin-sm); flex-wrap: wrap">
-			<div><strong>${esc(row.account_number || "")}</strong> ${esc(
+		<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: var(--margin-sm)">
+			<div style="flex: 1; min-width: 0; overflow-wrap: anywhere">
+				<div><strong>${esc(row.account_number || "")}</strong> ${esc(
 		row.account_name || row.account
 	)}</div>
-			<div class="text-muted small">${esc(facts)}</div>
+				<div class="text-muted small">${esc(facts)}</div>
+			</div>
+			<div style="display: flex; gap: var(--margin-xs); flex-shrink: 0">
+				<button type="button" class="btn btn-xs btn-default" data-undo ${disabled}>${esc(
+		__("Undo last")
+	)}</button>
+				<button type="button" class="btn btn-xs btn-primary" data-confirm ${disabled}></button>
+			</div>
 		</div>
 		<div data-instruction></div>
 		<div style="display: flex; gap: var(--margin-sm); align-items: center; flex-wrap: wrap">
@@ -935,10 +946,6 @@ function decision_card(frm, row) {
 			)}" placeholder="${esc(__("Target account: type a number or name"))}" value="${esc(
 		row.target_account || ""
 	)}" style="flex: 1; min-width: 240px" ${disabled}>
-			<label style="margin: 0; display: flex; gap: var(--margin-xs); align-items: center; white-space: nowrap">
-				<input type="checkbox" data-field="confirmed" ${row.confirmed ? "checked" : ""} ${disabled}>
-				${esc(__("Confirmed"))}
-			</label>
 		</div>
 	</div>`;
 }
@@ -1016,7 +1023,15 @@ function update_card(frm, $card, row) {
 	$card.find("[data-instruction]").attr("style", `${INSTRUCTION_STYLE} ${TONES[tone]}`);
 	$card.find("[data-instruction]").text(text);
 	$card.find('[data-field="action"]').val(row.action || "");
-	$card.find('[data-field="confirmed"]').prop("checked", Boolean(row.confirmed));
+	const editable = ["Draft", "Failed"].includes(frm.doc.status);
+	// an open row is confirmed with the button; a confirmed one (shown under All) can be reopened
+	$card
+		.find("[data-confirm]")
+		.text(row.confirmed ? __("Reopen") : __("Confirm"))
+		.toggleClass("btn-primary", !row.confirmed)
+		.toggleClass("btn-default", Boolean(row.confirmed))
+		.prop("disabled", !editable || (!row.confirmed && !row.action))
+		.attr("title", !row.confirmed && !row.action ? __("Pick a decision first.") : "");
 	const $target = $card.find('[data-field="target_account"]');
 	if (!$target.is(":focus")) {
 		$target.val(row.target_account || "");
@@ -1030,11 +1045,13 @@ function bind_decision_list(frm, $list) {
 	const row_of = (el) => locals[cdt][$(el).closest("[data-row]").attr("data-row")];
 	const after_change = (row) => {
 		update_card(frm, $list.find(`[data-row="${row.name}"]`), row);
+		refresh_undo_buttons(frm, $list);
 		render_wizard(frm);
 	};
 	$list.find("[data-row]").each(function () {
 		update_card(frm, $(this), locals[cdt][this.getAttribute("data-row")]);
 	});
+	refresh_undo_buttons(frm, $list);
 	$list
 		.on("change", '[data-field="action"]', function () {
 			const row = row_of(this);
@@ -1042,11 +1059,43 @@ function bind_decision_list(frm, $list) {
 				.set_value(cdt, row.name, "action", this.value)
 				.then(() => after_change(row));
 		})
-		.on("change", '[data-field="confirmed"]', function () {
+		.on("click", "[data-confirm]", function () {
 			const row = row_of(this);
-			frappe.model
-				.set_value(cdt, row.name, "confirmed", this.checked ? 1 : 0)
-				.then(() => after_change(row));
+			if (row.confirmed) {
+				frappe.model
+					.set_value(cdt, row.name, "confirmed", 0)
+					.then(() => after_change(row));
+				return;
+			}
+			const $card = $(this).closest("[data-row]");
+			// the focus goes to the next card's button, so Enter or a click on the same spot
+			// handles the next row
+			const $next = $card.nextAll("[data-row]").first();
+			undo_stack(frm).push(row.name);
+			frappe.model.set_value(cdt, row.name, "confirmed", 1).then(() => {
+				if (frm.coa_list_state.open_only) {
+					$card.remove();
+				} else {
+					update_card(frm, $card, row);
+				}
+				refresh_undo_buttons(frm, $list);
+				render_wizard(frm);
+				($next.length
+					? $next.find("[data-confirm]")
+					: $list.find("[data-undo]").first()
+				).trigger("focus");
+			});
+		})
+		.on("click", "[data-undo]", function () {
+			const name = undo_stack(frm).pop();
+			if (!name || !locals[cdt][name]) {
+				return;
+			}
+			// the row comes back where it was: the list keeps the rows in their order
+			frappe.model.set_value(cdt, name, "confirmed", 0).then(() => {
+				show_step(frm, frm.wizard_step);
+				frm.coa_list.find(`[data-row="${name}"] [data-confirm]`).trigger("focus");
+			});
 		})
 		.on("change", '[data-field="target_account"]', function () {
 			// typed without picking a suggestion; the server checks the target on save
@@ -1069,6 +1118,32 @@ function bind_decision_list(frm, $list) {
 			frm.coa_list_state.shown = LIST_PAGE;
 			show_step(frm, frm.wizard_step);
 		});
+}
+
+// rows confirmed with the button in this step, last one on top; "Undo last" reopens them in turn.
+// Kept per step and only while the form is open; a row confirmed otherwise since is skipped.
+function undo_stack(frm) {
+	frm.coa_undo = frm.coa_undo || {};
+	const key = frm.coa_list_state && frm.coa_list_state.key;
+	return (frm.coa_undo[key] = frm.coa_undo[key] || []);
+}
+
+function last_confirmed(frm) {
+	const stack = undo_stack(frm);
+	const cdt = "Chart of Accounts Switch Account";
+	while (stack.length && !(locals[cdt][stack[stack.length - 1]] || {}).confirmed) {
+		stack.pop();
+	}
+	return stack.length ? locals[cdt][stack[stack.length - 1]] : null;
+}
+
+function refresh_undo_buttons(frm, $list) {
+	const last = last_confirmed(frm);
+	const editable = ["Draft", "Failed"].includes(frm.doc.status);
+	$list
+		.find("[data-undo]")
+		.prop("disabled", !editable || !last)
+		.attr("title", last ? __("Reopen {0}", [last.account_number || last.account]) : "");
 }
 
 // the same suggestions as the table's Autocomplete: target accounts with the row's root type
