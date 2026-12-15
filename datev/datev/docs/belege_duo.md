@@ -37,6 +37,7 @@ Switching Belege Transfer on suggests rows for Sales Invoice (attached PDF, else
 - **Failed**: if a PDF cannot be read or printed while the package is built, the row shows *Failed*. Its booking already carries the link, so fix the cause and use **Rebuild Belege Package**.
 - **Limits** (DATEV): at most 20 MB per PDF, 50 PDFs per document, 4,999 documents per package. File names are ASCII (the GUID).
 - **Cancelled documents** get no new GUID. A Storno row links the same PDF as the original if the original has one.
+- **Payments link the invoice**: a payment row (Payment Entry or Journal Entry against an invoice) without a Beleg of its own carries the Beleglink of the invoice it settles, as DATEV's own exports do. The invoice needs its GUID first: exported with its PDF in the same or an earlier period. A net payment line for several invoices (Payment lines = per payment) gets no link; choose *per invoice* to link each line. Credit notes and Storno rows keep their own rules. (GitLab #110)
 - **Preview**: the DATEV report shows the Beleglink of documents that already have a GUID; it never creates one.
 
 ## Validation
