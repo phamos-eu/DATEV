@@ -16,6 +16,7 @@ frappe.ui.form.on("Chart of Accounts Switch", {
 				params: { switch: doc.name, root_type: row.root_type },
 			};
 		});
+		set_warning_formatter();
 	},
 
 	onload(frm) {
@@ -946,6 +947,27 @@ function decision_card(frm, row) {
 function row_warning(frm, row) {
 	const translated = (frm.doc.__onload || {}).warnings || {};
 	return translated[row.name] || row.warning || "";
+}
+
+// the table (and the opened row) show the warning in the reader's language too. Frappe calls a
+// formatter set on the doctype's docfield for every display of the field (`frappe.format`); the
+// stored value stays English, so grouping and confirming are not affected.
+function set_warning_formatter() {
+	const df = frappe.meta.get_docfield("Chart of Accounts Switch Account", "warning");
+	if (!df || df.formatter) {
+		return;
+	}
+	df.formatter = (value, field, options, row) => {
+		const parent = row && row.parent && locals["Chart of Accounts Switch"]?.[row.parent];
+		const translated = parent && ((parent.__onload || {}).warnings || {})[row.name];
+		// the grid passes the value already escaped; the translation comes unescaped from the server
+		return frappe.form.formatters.SmallText(
+			translated ? frappe.utils.escape_html(translated) : value,
+			field,
+			options,
+			row
+		);
+	};
 }
 
 // what the row says and what the person has to do with it
