@@ -2152,3 +2152,6 @@ msgstr "Die DATEV-Sphären 1–4 und 9 anlegen, die Buchhaltungsdimension Sphär
 
 msgid "Spheres are set up for {0}: KOST1 is filled from the sphere number."
 msgstr "Die Sphären sind für {0} eingerichtet: KOST1 wird aus der Sphärennummer gefüllt."
+
+msgid "VAT row {0} could not be matched to a revenue or expense row"
+msgstr "Steuerzeile {0} konnte keiner Erlös- oder Aufwandszeile zugeordnet werden"
