@@ -126,6 +126,45 @@ class TestExportedBy(TestCase):
 			)
 
 
+class TestHeaderSkr(TestCase):
+	"""GitLab #109: header #27 SKR from DATEV Settings, else from the company's chart."""
+
+	def skr_field(self, skr_setting, chart):
+		values = {"default_currency": "EUR", "chart_of_accounts": chart}
+		with (
+			patch("datev.utils.datev_csv.frappe.get_doc", return_value=frappe._dict(skr=skr_setting)),
+			patch(
+				"datev.utils.datev_csv.frappe.get_value",
+				side_effect=lambda doctype, name, field: values[field],
+			),
+			patch("datev.utils.datev_csv.frappe.utils.get_fullname", return_value="Administrator"),
+		):
+			header = get_header(
+				{
+					"company": "_Test GmbH",
+					"fiscal_year_start": "2026-01-01",
+					"from_date": "2026-08-01",
+					"to_date": "2026-08-31",
+				},
+				Transactions,
+			)
+		# Field 27, counted from 1
+		return header[26]
+
+	def test_setting_wins_over_the_company_chart(self):
+		self.assertEqual(self.skr_field("SKR42", "SKR04 mit Kontonummern"), '"42"')
+
+	def test_setting_without_company_chart(self):
+		self.assertEqual(self.skr_field("SKR03", None), '"03"')
+
+	def test_empty_setting_takes_the_company_chart(self):
+		self.assertEqual(self.skr_field("", "SKR04 mit Kontonummern"), '"04"')
+		self.assertEqual(self.skr_field(None, "SKR42 mit Kontonummern"), '"42"')
+
+	def test_empty_setting_and_no_company_chart_leave_it_empty(self):
+		self.assertEqual(self.skr_field("", None), '""')
+
+
 class TestFormatVersion(TestCase):
 	"""Item 2: Buchungsstapel format version 13 has 125 fields in spec order."""
 

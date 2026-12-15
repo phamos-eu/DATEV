@@ -213,12 +213,17 @@ def get_company_skr_code(company):
 	return next((code for name, code in SKR_CODES.items() if name in chart), "")
 
 
+def get_skr_code(datev_settings, company):
+	"""Header #27 SKR: the DATEV Settings value when set, else from the company's chart (GitLab #109)."""
+	return SKR_CODES.get(datev_settings.get("skr") or "") or get_company_skr_code(company)
+
+
 def get_header(filters, csv_class):
 	description = filters.get("voucher_type", csv_class.FORMAT_NAME)
 	company = filters.get("company")
 	datev_settings = frappe.get_doc("DATEV Settings", {"client": company})
 	default_currency = frappe.get_value("Company", company, "default_currency")
-	coa_short_code = get_company_skr_code(company)
+	coa_short_code = get_skr_code(datev_settings, company)
 
 	header = [
 		# DATEV format
