@@ -445,6 +445,97 @@ class TestBeleglink(BelegeCase):
 		self.assertRegex(fields[19], r'^".{0,210}"$')
 
 
+class TestPaymentBeleglink(BelegeCase):
+	"""Payment rows link the Beleg of the invoice they settle (GitLab #110)."""
+
+	def make_payment(self, invoice, attach_pdf=False):
+		from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+
+		bank = frappe.db.get_value(
+			"Account", {"account_number": "1800", "company": self.company.name}, "name"
+		)
+		payment = get_payment_entry("Sales Invoice", invoice.name, bank_account=bank)
+		payment.posting_date = today()
+		payment.reference_no = "_Test #110"
+		payment.reference_date = today()
+		payment.insert()
+		payment.submit()
+		if attach_pdf:
+			frappe.get_doc(
+				{
+					"doctype": "File",
+					"file_name": f"{payment.name}.pdf",
+					"attached_to_doctype": "Payment Entry",
+					"attached_to_name": payment.name,
+					"content": TINY_PDF,
+					"is_private": 1,
+				}
+			).save()
+		return payment
+
+	def test_payment_row_links_the_invoice(self):
+		invoice = self.make_invoice(attach_pdf=True)
+		payment = self.make_payment(invoice)
+
+		rows, plan = self.export()
+
+		guid = self.guid_of(invoice)
+		payment_rows = self.rows_of(rows, payment)
+		self.assertTrue(payment_rows)
+		self.assertTrue(all(row["Beleglink"] == f'BEDI "{guid}"' for row in payment_rows), payment_rows)
+		# The payment borrows the link: it gets no GUID and is no document of the package
+		self.assertFalse(frappe.db.get_value("Payment Entry", payment.name, duo.GUID_FIELD))
+		self.assertFalse(any(entry.reference_name == payment.name for entry in plan))
+
+	def test_payment_of_an_invoice_without_pdf_has_no_link(self):
+		invoice = self.make_invoice()
+		payment = self.make_payment(invoice)
+
+		rows, _plan = self.export()
+
+		self.assertTrue(all(not row.get("Beleglink") for row in self.rows_of(rows, payment)))
+
+	def test_payment_with_its_own_pdf_keeps_its_own_link(self):
+		self.set_belege_transfer(
+			[
+				{"document_type": "Sales Invoice", "pdf_source": duo.PDF_SOURCE_ATTACHED},
+				{"document_type": "Payment Entry", "pdf_source": duo.PDF_SOURCE_ATTACHED},
+			]
+		)
+		invoice = self.make_invoice(attach_pdf=True)
+		payment = self.make_payment(invoice, attach_pdf=True)
+
+		rows, _plan = self.export()
+
+		own = frappe.db.get_value("Payment Entry", payment.name, duo.GUID_FIELD)
+		self.assertRegex(own, GUID_PATTERN)
+		self.assertNotEqual(own, self.guid_of(invoice))
+		self.assertTrue(all(row["Beleglink"] == f'BEDI "{own}"' for row in self.rows_of(rows, payment)))
+
+	def test_preview_shows_the_link_of_an_exported_invoice(self):
+		invoice = self.make_invoice(attach_pdf=True)
+		self.export()
+		payment = self.make_payment(invoice)
+
+		rows, _plan = self.export(assign=False)
+
+		guid = self.guid_of(invoice)
+		self.assertTrue(all(row["Beleglink"] == f'BEDI "{guid}"' for row in self.rows_of(rows, payment)))
+
+	def test_credit_note_and_other_rows_do_not_borrow_a_link(self):
+		row = {
+			"Beleginfo - Art 1": "Sales Invoice",
+			"Beleginfo - Inhalt 1": "SINV-RET-1",
+			"Beleginfo - Art 2": "Sales Invoice",
+			"Beleginfo - Inhalt 2": "SINV-1",
+		}
+		self.assertIsNone(duo.get_settled_document(row))
+		row["Beleginfo - Art 1"] = "Payment Entry"
+		self.assertEqual(duo.get_settled_document(row), ("Sales Invoice", "SINV-1"))
+		row["Beleginfo - Inhalt 2"] = None
+		self.assertIsNone(duo.get_settled_document(row))
+
+
 class TestBelegePackageJob(BelegeCase):
 	def make_export(self, plan):
 		export_doc = frappe.get_doc(
