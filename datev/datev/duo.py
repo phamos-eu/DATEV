@@ -29,6 +29,9 @@ BELEGE_TRANSFER_PACKAGE = "Document Package"
 
 # Document types the Buchungsstapel exports with their own query (see get_transactions).
 BELEGE_DOCUMENT_TYPES = ("Sales Invoice", "Purchase Invoice", "Journal Entry", "Payment Entry")
+# Payment rows of these vouchers link the Beleg of the invoice they settle (#110)
+PAYMENT_VOUCHER_TYPES = ("Payment Entry", "Journal Entry")
+SETTLED_DOCUMENT_TYPES = ("Sales Invoice", "Purchase Invoice")
 
 GUID_FIELD = "custom_datev_guid"
 PACKAGE_FIELD = "custom_duo_package"
@@ -173,6 +176,10 @@ def link_belege(transactions, filters):
 	a PDF get a GUID, the plan goes to filters["belege_plan"]. A document without
 	a PDF gets no GUID and therefore no link, so DATEV never points to a missing
 	file.
+
+	A payment row without a Beleg of its own links the Beleg of the invoice it
+	settles (Beleginfo - Art 2 / Inhalt 2), as DATEV exports do: the Steuerberater
+	opens the invoice from the payment (GitLab #110).
 	"""
 	belege_settings = get_belege_settings(filters.get("company"))
 	if not belege_settings:
@@ -190,17 +197,48 @@ def link_belege(transactions, filters):
 			]
 		)
 
-	guids = get_guids(documents)
+	guids = get_guids(documents + get_settled_documents(transactions))
 	if plan is not None:
 		for entry in plan:
 			entry.guid = guids.get((entry.reference_doctype, entry.reference_name)) or ""
 		filters["belege_plan"] = plan
 
 	for row in transactions:
-		guid = guids.get(get_row_document(row))
+		guid = guids.get(get_row_document(row)) or guids.get(get_settled_document(row))
 		if guid and not row.get("Beleglink"):
 			row["Beleglink"] = make_beleglink(guid)
 	return transactions
+
+
+def get_settled_document(row):
+	"""
+	The invoice a payment row settles, or None.
+
+	Only payment vouchers borrow the invoice's link. A credit note or a Storno
+	row also carries the original in Beleginfo - Art 2, but is a Beleg of its own.
+	A net payment line for several invoices has no reference, so it gets no link.
+	"""
+	if row.get("Beleginfo - Art 1") not in PAYMENT_VOUCHER_TYPES:
+		return None
+	settled = (row.get("Beleginfo - Art 2"), row.get("Beleginfo - Inhalt 2"))
+	if settled[0] not in SETTLED_DOCUMENT_TYPES or not settled[1]:
+		return None
+	return settled
+
+
+def get_settled_documents(transactions):
+	"""
+	Invoices settled by the batch's payment rows, once each.
+
+	Their GUIDs are only read, never created: an invoice gets its GUID when its
+	own period is exported with its PDF.
+	"""
+	settled = {}
+	for row in transactions:
+		document = get_settled_document(row)
+		if document:
+			settled[document] = None
+	return list(settled)
 
 
 def make_beleglink(guid):
