@@ -1,0 +1,250 @@
+{
+ "actions": [],
+ "autoname": "format:CoA-{company}-{###}",
+ "creation": "2026-12-11 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "target_chart",
+  "column_break_1",
+  "status",
+  "source_chart",
+  "section_break_overview",
+  "overview",
+  "section_break_length",
+  "source_account_number_length",
+  "account_number_length",
+  "personenkonto_rule",
+  "column_break_length",
+  "debtor_number_start",
+  "debtor_number_end",
+  "creditor_number_start",
+  "creditor_number_end",
+  "temporary_against_account_number",
+  "opening_against_account_number",
+  "section_break_run",
+  "completed_on",
+  "column_break_run",
+  "completed_by",
+  "section_break_log",
+  "log",
+  "section_break_accounts",
+  "accounts"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "set_only_once": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Company whose chart of accounts is switched."
+  },
+  {
+   "fieldname": "target_chart",
+   "fieldtype": "Autocomplete",
+   "label": "Target Chart of Accounts",
+   "reqd": 1,
+   "set_only_once": 1,
+   "in_list_view": 1,
+   "description": "Chart of accounts template the company switches to, for example SKR42 mit Kontonummern."
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nQueued\nRunning\nCompleted\nFailed",
+   "default": "Draft",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "source_chart",
+   "fieldtype": "Data",
+   "label": "Current Chart of Accounts",
+   "read_only": 1,
+   "description": "Template the company was created with. Used to find a mapping shipped with the app."
+  },
+  {
+   "fieldname": "section_break_overview",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "overview",
+   "fieldtype": "HTML",
+   "label": "Overview"
+  },
+  {
+   "fieldname": "section_break_length",
+   "fieldtype": "Section Break",
+   "label": "Account Number Length",
+   "depends_on": "eval:doc.source_account_number_length"
+  },
+  {
+   "fieldname": "source_account_number_length",
+   "fieldtype": "Int",
+   "label": "Account Number Length Now",
+   "read_only": 1,
+   "description": "Sachkontenlänge on DATEV Settings when the switch was created. Personenkonten have one digit more."
+  },
+  {
+   "fieldname": "account_number_length",
+   "fieldtype": "Int",
+   "label": "Account Number Length After the Switch",
+   "read_only_depends_on": "eval:!['Draft', 'Failed'].includes(doc.status)",
+   "description": "Sachkontenlänge after the switch, 4 to 8 digits. Personenkonten get one digit more. Agree on it with the Steuerberater: DATEV expects the length the Mandant is set up with."
+  },
+  {
+   "fieldname": "personenkonto_rule",
+   "fieldtype": "Select",
+   "label": "Personenkonten Get Their New Length By",
+   "options": "Zeros at the end\nZeros after the first digit",
+   "default": "Zeros at the end",
+   "read_only_depends_on": "eval:!['Draft', 'Failed'].includes(doc.status)",
+   "description": "Only used when the length changes. Zeros at the end: 10001 becomes 100010. Zeros after the first digit: 10001 becomes 100001. Sachkonten always get zeros at the end (1200 becomes 12000)."
+  },
+  {
+   "fieldname": "column_break_length",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "debtor_number_start",
+   "fieldtype": "Int",
+   "label": "Debitoren Number From",
+   "read_only_depends_on": "eval:!['Draft', 'Failed'].includes(doc.status)",
+   "description": "Range for new Debitoren after the switch; Account Number Length + 1 digits. Proposed from DATEV Settings."
+  },
+  {
+   "fieldname": "debtor_number_end",
+   "fieldtype": "Int",
+   "label": "Debitoren Number To",
+   "read_only_depends_on": "eval:!['Draft', 'Failed'].includes(doc.status)"
+  },
+  {
+   "fieldname": "creditor_number_start",
+   "fieldtype": "Int",
+   "label": "Kreditoren Number From",
+   "read_only_depends_on": "eval:!['Draft', 'Failed'].includes(doc.status)",
+   "description": "Range for new Kreditoren after the switch; Account Number Length + 1 digits. Proposed from DATEV Settings."
+  },
+  {
+   "fieldname": "creditor_number_end",
+   "fieldtype": "Int",
+   "label": "Kreditoren Number To",
+   "read_only_depends_on": "eval:!['Draft', 'Failed'].includes(doc.status)"
+  },
+  {
+   "fieldname": "temporary_against_account_number",
+   "fieldtype": "Data",
+   "label": "Temporary Against Account Number",
+   "read_only_depends_on": "eval:!['Draft', 'Failed'].includes(doc.status)",
+   "description": "The 9090 account of DATEV Settings with the new length."
+  },
+  {
+   "fieldname": "opening_against_account_number",
+   "fieldtype": "Data",
+   "label": "Opening Against Account Number",
+   "read_only_depends_on": "eval:!['Draft', 'Failed'].includes(doc.status)",
+   "description": "The 9000 account of DATEV Settings with the new length."
+  },
+  {
+   "fieldname": "section_break_run",
+   "fieldtype": "Section Break",
+   "label": "Run",
+   "collapsible": 1,
+   "depends_on": "eval:!['Draft'].includes(doc.status)"
+  },
+  {
+   "fieldname": "completed_on",
+   "fieldtype": "Datetime",
+   "label": "Completed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_run",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "completed_by",
+   "fieldtype": "Link",
+   "label": "Completed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_log",
+   "fieldtype": "Section Break",
+   "depends_on": "eval:doc.log"
+  },
+  {
+   "fieldname": "log",
+   "fieldtype": "Code",
+   "label": "Log",
+   "read_only": 1,
+   "description": "What the run did, or why it failed. A failed run is rolled back completely."
+  },
+  {
+   "fieldname": "section_break_accounts",
+   "fieldtype": "Section Break",
+   "label": "Ledger Accounts"
+  },
+  {
+   "fieldname": "accounts",
+   "fieldtype": "Table",
+   "label": "Ledger Accounts",
+   "options": "Chart of Accounts Switch Account",
+   "description": "One row per ledger account of the company. Work through the rows that need a decision; use the filter row above the table to find them."
+  }
+ ],
+ "grid_page_length": 100,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-14 19:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "DATEV",
+ "name": "Chart of Accounts Switch",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "System Manager"
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "Accounts Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "company",
+ "track_changes": 1
+}

@@ -62,7 +62,9 @@
   "column_break_duo",
   "duo_generating_system",
   "section_break_duo_mapping",
-  "duo_document_mappings"
+  "duo_document_mappings",
+  "section_break_wording",
+  "accounting_account_type_names"
  ],
  "fields": [
   {
@@ -424,6 +426,18 @@
    "fieldtype": "Table",
    "label": "Belege per Document Type",
    "options": "DATEV DUO Document Mapping"
+  },
+  {
+   "fieldname": "section_break_wording",
+   "fieldtype": "Section Break",
+   "label": "Wording"
+  },
+  {
+   "default": "0",
+   "description": "Name account types in accounting terms in the messages of this app, e.g. Debitoren, Kreditoren, Kasse and Rundungsdifferenzen in German instead of ERPNext's Forderung, Zahlbar, Bargeld and Abschliessen. Used in the warnings of the Chart of Accounts Switch. ERPNext's own forms and lists always keep ERPNext's names.",
+   "fieldname": "accounting_account_type_names",
+   "fieldtype": "Check",
+   "label": "Accounting Terms for Account Types"
   }
  ],
  "grid_page_length": 50,
