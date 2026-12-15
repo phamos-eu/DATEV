@@ -13,6 +13,7 @@ Requires Frappe and ERPNext **v16** (branch `develop`). The v15 version lives on
 - **Master data**: the Debitoren/Kreditoren file holds only the parties that appear in the exported bookings, with the Steuernummer / USt-IdNr taken from the Customer or Supplier field chosen in DATEV Settings. The export stops until those fields are set.
 - **Cancelled vouchers** export with a Storno row. Accounts marked as **DATEV Automatikkonto** get no BU-Schlüssel.
 - **Tax Category Type** (Sales / Purchase) limits which Tax Categories the sales and purchase forms offer.
+- **Belege for DATEV Unternehmen online** (optional, per company): the export also builds a Belege package (PDFs + `document.xml`) to upload with DATEV Belegtransfer, and every booking links to its PDF via the Beleglink. See [belege_duo.md](datev/datev/docs/belege_duo.md).
 
 ## Chart of accounts SKR42
 
@@ -70,6 +71,7 @@ The layout is meant to survive ERPNext updates: each tab is anchored on a field 
 | Party Account | Debtor/Creditor Number |
 | Account | DATEV Automatikkonto |
 | Tax Category | Tax Category Type |
+| Sales Invoice, Purchase Invoice, Journal Entry, Payment Entry | DATEV GUID, Belege Package, Belege Package Date (section DATEV Unternehmen online) |
 
 The field name `debtor_creditor_number` on Party Account has no `custom_` prefix for historical reasons; keep it, the export and existing sites rely on it.
 

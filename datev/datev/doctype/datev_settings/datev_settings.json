@@ -51,6 +51,12 @@
   "column_break_creditors",
   "creditor_number_start",
   "creditor_number_end",
+  "section_break_duo",
+  "belege_transfer",
+  "column_break_duo",
+  "duo_generating_system",
+  "section_break_duo_mapping",
+  "duo_document_mappings",
   "section_break_wording",
   "accounting_account_type_names"
  ],
@@ -342,6 +348,44 @@
    "fieldname": "creditor_number_end",
    "fieldtype": "Int",
    "label": "Kreditoren Number To"
+  },
+  {
+   "fieldname": "section_break_duo",
+   "fieldtype": "Section Break",
+   "label": "DATEV Unternehmen online (Belege)"
+  },
+  {
+   "fieldname": "belege_transfer",
+   "fieldtype": "Select",
+   "label": "Belege Transfer",
+   "options": "\nDocument Package",
+   "description": "Document Package: each DATEV export also builds a Belege package (ZIP with the PDFs and a document.xml) to upload with DATEV Belegtransfer, and the Buchungsstapel links every booking to its PDF (Beleglink). Agree with the Steuerberater first: the client needs DATEV Unternehmen online with Belege online."
+  },
+  {
+   "fieldname": "column_break_duo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "ERPNext",
+   "depends_on": "belege_transfer",
+   "fieldname": "duo_generating_system",
+   "fieldtype": "Data",
+   "label": "Generating System",
+   "length": 40,
+   "description": "Software name shown in DATEV for the uploaded packages."
+  },
+  {
+   "depends_on": "belege_transfer",
+   "fieldname": "section_break_duo_mapping",
+   "fieldtype": "Section Break"
+  },
+  {
+   "depends_on": "belege_transfer",
+   "mandatory_depends_on": "belege_transfer",
+   "fieldname": "duo_document_mappings",
+   "fieldtype": "Table",
+   "label": "Belege per Document Type",
+   "options": "DATEV DUO Document Mapping"
   },
   {
    "fieldname": "section_break_wording",

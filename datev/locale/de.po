@@ -2289,6 +2289,7 @@ msgid "Before the switch"
 msgstr "Vor dem Wechsel"
 
 #: datev/datev/coa_switch.py
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
 msgid "After the switch"
 msgstr "Nach dem Wechsel"
 
@@ -2311,10 +2312,6 @@ msgstr "Prüfung durch Steuerberater"
 #: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
 msgid "Dry run"
 msgstr "Probelauf"
-
-#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
-msgid "After the switch"
-msgstr "Nach der Umstellung"
 
 #: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
 msgid "Steps of the switch"
@@ -3085,3 +3082,201 @@ msgstr ""
 "Forderung, Zahlbar, Bargeld und Abschliessen. Gilt für die Warnungen "
 "des Kontenrahmenwechsels. ERPNexts eigene Formulare und Listen "
 "behalten immer die Namen von ERPNext."
+
+msgid "A PDF is larger than 20 MB, the DATEV limit per file."
+msgstr "Eine PDF ist größer als 20 MB, die DATEV-Grenze je Datei."
+
+msgid "Attached PDFs"
+msgstr "Angehängte PDFs"
+
+msgid "Attached PDFs, else Print Format"
+msgstr "Angehängte PDFs, sonst Druckformat"
+
+msgid "Attached PDFs: every PDF attached to the document, e.g. the supplier's original invoice. Print Format: the document printed with the Print Format below. A document without a PDF is listed in the export and gets no Beleglink."
+msgstr "Angehängte PDFs: jede an den Beleg angehängte PDF, z. B. die Originalrechnung des Lieferanten. Druckformat: der Beleg, gedruckt mit dem Druckformat unten. Ein Beleg ohne PDF wird im Export aufgelistet und bekommt keinen Beleglink."
+
+msgid "Belege"
+msgstr "Belege"
+
+msgid "Belege Documents"
+msgstr "Belege-Dokumente"
+
+msgid "Belege Error"
+msgstr "Belege-Fehler"
+
+msgid "Belege Package"
+msgstr "Belegpaket"
+
+msgid "Belege Package Date"
+msgstr "Belegpaket-Datum"
+
+msgid "Belege Packages"
+msgstr "Belegpakete"
+
+msgid "Belege Status"
+msgstr "Belege-Status"
+
+msgid "Belege Transfer"
+msgstr "Belegübertragung"
+
+msgid "Belege Transfer is off in the DATEV Settings of {0}."
+msgstr "Die Belegübertragung ist in den DATEV-Einstellungen von {0} ausgeschaltet."
+
+msgid "Belege Transfer {0} needs at least one row in {1}."
+msgstr "Belegübertragung {0} braucht mindestens eine Zeile in {1}."
+
+msgid "Belege ZIP"
+msgstr "Belege-ZIP"
+
+msgid "Belege ZIP {0} of {1}"
+msgstr "Belege-ZIP {0} von {1}"
+
+msgid "Belege per Document Type"
+msgstr "Belege je Belegart"
+
+msgid "Belege per Document Type, row {0}"
+msgstr "Belege je Belegart, Zeile {0}"
+
+msgid "Belegkreis"
+msgstr "Belegkreis"
+
+msgid "Buchungsstapel ZIP"
+msgstr "Buchungsstapel-ZIP"
+
+msgid "DATEV Belege package failed"
+msgstr "DATEV-Belegpaket fehlgeschlagen"
+
+msgid "DATEV DUO Document Mapping"
+msgstr "DATEV DUO Belegzuordnung"
+
+msgid "DATEV Export Beleg"
+msgstr "DATEV Export Beleg"
+
+msgid "DATEV Export whose Belege package last contained this document."
+msgstr "DATEV Export, dessen Belegpaket diesen Beleg zuletzt enthielt."
+
+msgid "DATEV GUID"
+msgstr "DATEV-GUID"
+
+msgid "DATEV Unternehmen online"
+msgstr "DATEV Unternehmen online"
+
+msgid "DATEV Unternehmen online (Belege)"
+msgstr "DATEV Unternehmen online (Belege)"
+
+msgid "Document Package"
+msgstr "Belegpaket"
+
+msgid "Document Package: each DATEV export also builds a Belege package (ZIP with the PDFs and a document.xml) to upload with DATEV Belegtransfer, and the Buchungsstapel links every booking to its PDF (Beleglink). Agree with the Steuerberater first: the client needs DATEV Unternehmen online with Belege online."
+msgstr "Belegpaket: Jeder DATEV-Export erstellt zusätzlich ein Belegpaket (ZIP mit den PDFs und einer document.xml) zum Hochladen mit DATEV Belegtransfer, und der Buchungsstapel verknüpft jede Buchung mit ihrer PDF (Beleglink). Vorher mit dem Steuerberater abstimmen: Der Mandant braucht DATEV Unternehmen online mit Belege online."
+
+msgid "Documents of this type in the exported period go into the Belege package."
+msgstr "Belege dieser Art aus dem exportierten Zeitraum kommen ins Belegpaket."
+
+msgid "Documents with PDF"
+msgstr "Belege mit PDF"
+
+msgid "Documents without PDF"
+msgstr "Belege ohne PDF"
+
+msgid "Empty: the default print format of the document type."
+msgstr "Leer: das Standard-Druckformat der Belegart."
+
+msgid "Folder levels in DATEV Belege online (at most 30 characters each). Placeholders: {YYYY} year and {MM} month of the export period. Leave all three empty to let DATEV file the documents in its default folders."
+msgstr "Ablageebenen in DATEV Belege online (je höchstens 30 Zeichen). Platzhalter: {YYYY} Jahr und {MM} Monat des Exportzeitraums. Alle drei leer lassen, damit DATEV die Belege in seinen Standardordnern ablegt."
+
+msgid "Generating System"
+msgstr "Erzeugendes System"
+
+msgid "ID of this document in DATEV Unternehmen online. Created once when the document first goes into a Belege package and never changed; the DATEV export writes it into the Beleglink so DATEV shows this PDF next to the booking."
+msgstr "ID dieses Belegs in DATEV Unternehmen online. Wird einmal erzeugt, wenn der Beleg zum ersten Mal in ein Belegpaket kommt, und nie geändert; der DATEV-Export schreibt sie in den Beleglink, damit DATEV diese PDF neben der Buchung zeigt."
+
+msgid "Included"
+msgstr "Enthalten"
+
+msgid "Kategorie"
+msgstr "Kategorie"
+
+msgid "No PDF"
+msgstr "Keine PDF"
+
+msgid "No PDF attached"
+msgstr "Keine PDF angehängt"
+
+msgid "One ZIP per package. Upload each one with DATEV Belegtransfer."
+msgstr "Eine ZIP je Paket. Jede mit DATEV Belegtransfer hochladen."
+
+msgid "Optional. Tells DATEV whether the document is an incoming or an outgoing invoice."
+msgstr "Optional. Sagt DATEV, ob der Beleg eine Eingangs- oder Ausgangsrechnung ist."
+
+msgid "Ordner"
+msgstr "Ordner"
+
+msgid "PDF Source"
+msgstr "PDF-Quelle"
+
+msgid "PDFs"
+msgstr "PDFs"
+
+msgid "Printing failed: {0}"
+msgstr "Drucken fehlgeschlagen: {0}"
+
+msgid "Rebuild Belege Package"
+msgstr "Belegpaket neu erstellen"
+
+msgid "Rechnungsausgang"
+msgstr "Rechnungsausgang"
+
+msgid "Rechnungseingang"
+msgstr "Rechnungseingang"
+
+msgid "Software name shown in DATEV for the uploaded packages."
+msgstr "Softwarename, den DATEV für die hochgeladenen Pakete anzeigt."
+
+msgid "The Belege package failed: {0}"
+msgstr "Das Belegpaket ist fehlgeschlagen: {0}"
+
+msgid "The Belege package is being built in the background. This page updates when it is ready."
+msgstr "Das Belegpaket wird im Hintergrund erstellt. Diese Seite aktualisiert sich, sobald es fertig ist."
+
+msgid "The Belege package of {0} is being built already."
+msgstr "Das Belegpaket von {0} wird bereits erstellt."
+
+msgid "The PDFs together are larger than 100 MB, the size of one package."
+msgstr "Die PDFs sind zusammen größer als 100 MB, die Größe eines Pakets."
+
+msgid "The document has no DATEV GUID."
+msgstr "Der Beleg hat keine DATEV-GUID."
+
+msgid "Upload the Belege ZIP with DATEV Belegtransfer before the Steuerberater imports the Buchungsstapel."
+msgstr "Die Belege-ZIP mit DATEV Belegtransfer hochladen, bevor der Steuerberater den Buchungsstapel importiert."
+
+msgid "When that Belege package was created. Uploading it to DATEV (Belegtransfer) is a separate step."
+msgstr "Wann dieses Belegpaket erstellt wurde. Das Hochladen zu DATEV (Belegtransfer) ist ein eigener Schritt."
+
+msgid "{0} documents could not go into the Belege package, although their bookings in the Buchungsstapel link to them. See Belege Documents, fix the cause and rebuild the package."
+msgstr "{0} Belege konnten nicht ins Belegpaket, obwohl ihre Buchungen im Buchungsstapel auf sie verweisen. Siehe Belege-Dokumente, Ursache beheben und das Paket neu erstellen."
+
+msgid "{0} documents have no PDF, so DATEV gets no Beleg and no Beleglink for them. Attach the PDFs and create the export again if DATEV should show them."
+msgstr "{0} Belege haben keine PDF, daher bekommt DATEV für sie weder Beleg noch Beleglink. PDFs anhängen und den Export neu erstellen, wenn DATEV sie zeigen soll."
+
+msgid "{0} is no longer in Belege per Document Type."
+msgstr "{0} steht nicht mehr in Belege je Belegart."
+
+msgid "{0}: Print Format {1} is for {2}, not for {3}."
+msgstr "{0}: Druckformat {1} ist für {2}, nicht für {3}."
+
+msgid "{0}: fill the folder levels from Kategorie downwards, without gaps."
+msgstr "{0}: die Ablageebenen ab Kategorie abwärts ohne Lücken füllen."
+
+msgid "{0}: the folder name {1} is longer than {2} characters."
+msgstr "{0}: der Ordnername {1} ist länger als {2} Zeichen."
+
+msgid "{0}: the folder name {1} may only hold letters, digits, spaces and . , & ( ) + - /"
+msgstr "{0}: der Ordnername {1} darf nur Buchstaben, Ziffern, Leerzeichen und . , & ( ) + - / enthalten."
+
+msgid "{0}: {1} appears twice."
+msgstr "{0}: {1} kommt doppelt vor."
+
+msgid "DATEV Export {0} created. The Belege package is being built in the background; download both from the export record."
+msgstr "DATEV Export {0} erstellt. Das Belegpaket wird im Hintergrund erstellt; beides im Export-Datensatz herunterladen."

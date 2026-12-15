@@ -282,10 +282,16 @@ datev.DatevPage = class DatevPage {
 				// No window.open here: browsers block pop-ups after an async call.
 				// The DATEV Export form has the Download ZIP button.
 				frappe.show_alert({
-					message: __(
-						"DATEV Export {0} created. Download the ZIP from the export record.",
-						[message.name]
-					),
+					message:
+						message.belege_status === "Queued"
+							? __(
+									"DATEV Export {0} created. The Belege package is being built in the background; download both from the export record.",
+									[message.name]
+							  )
+							: __(
+									"DATEV Export {0} created. Download the ZIP from the export record.",
+									[message.name]
+							  ),
 					indicator: "green",
 				});
 				this.refresh_company_data();
@@ -333,6 +339,7 @@ datev.DatevPage = class DatevPage {
 						<th>${__("Exported By")}</th>
 						<th>${__("Rows")}</th>
 						<th>${__("Status")}</th>
+						<th>${__("Belege")}</th>
 					</tr>
 				</thead>
 				<tbody></tbody>
@@ -354,6 +361,7 @@ datev.DatevPage = class DatevPage {
 					<td>${frappe.utils.escape_html(frappe.user.full_name(row.exported_by) || "")}</td>
 					<td>${row.row_count || 0}</td>
 					<td>${frappe.utils.escape_html(__(row.status || ""))}</td>
+					<td>${frappe.utils.escape_html(__(row.belege_status || ""))}</td>
 				</tr>
 			`).appendTo(tbody);
 		});
