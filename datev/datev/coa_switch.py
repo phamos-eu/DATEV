@@ -664,9 +664,24 @@ def export_mapping(name):
 	from frappe.utils.xlsxutils import make_xlsx
 
 	doc = _get_switch(name, "read")
+	targets = get_target_accounts(doc.target_chart)
+	accounting_terms = uses_accounting_terms(doc.company)
 	data = [[_(label) for _fieldname, label in EXPORT_COLUMNS]]
 	for row in doc.accounts:
-		data.append([row.get(fieldname) for fieldname, _label in EXPORT_COLUMNS])
+		# the columns are written in the reader's language; Action is read back by `import_mapping`,
+		# which accepts it translated as well as in English
+		values = {
+			"root_type": _(row.root_type) if row.root_type else "",
+			"account_type": account_type_label(row.account_type, _, accounting_terms)
+			if row.account_type
+			else "",
+			"action": _(row.action) if row.action else "",
+			"proposal": _(row.proposal) if row.proposal else "",
+			"warning": "\n".join(row_warnings(row, targets, accounting_terms=accounting_terms))
+			if row.warning
+			else "",
+		}
+		data.append([values.get(fieldname, row.get(fieldname)) for fieldname, _label in EXPORT_COLUMNS])
 	xlsx = make_xlsx(data, _("Mapping"))
 	frappe.response["filename"] = f"{frappe.scrub(doc.name)}.xlsx"
 	frappe.response["filecontent"] = xlsx.getvalue()
@@ -697,6 +712,12 @@ def import_mapping(name, file_url):
 	if "account" not in columns:
 		frappe.throw(_("The file has no {0} column.").format(frappe.bold(_("Account"))))
 
+	# Action as exported: in English, the importing user's language or the system language (a file
+	# exported by a colleague with another language)
+	languages = {frappe.local.lang, frappe.db.get_default("lang")} - {None, "en"}
+	actions = {action: action for action in (ACTION_MAP, ACTION_KEEP, ACTION_REMOVE)}
+	for lang in languages:
+		actions.update({_(action, lang=lang): action for action in (ACTION_MAP, ACTION_KEEP, ACTION_REMOVE)})
 	by_account = {row.account: row for row in doc.accounts}
 	changed = 0
 	for values in rows[1:]:
@@ -708,6 +729,8 @@ def import_mapping(name, file_url):
 			if fieldname in columns:
 				value = values[columns[fieldname]]
 				new[fieldname] = cint(value) if fieldname == "confirmed" else str(value or "").strip()
+		if new.get("action") in actions:
+			new["action"] = actions[new["action"]]
 		if any(str(row.get(k) or "") != str(v or "") for k, v in new.items()):
 			row.update(new)
 			if "action" in new or "target_account" in new:

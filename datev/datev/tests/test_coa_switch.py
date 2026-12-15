@@ -243,6 +243,47 @@ class TestMappingOverview(CoASwitchCase):
 		row = self.row(doc, ODD_ACCOUNT[0])
 		self.assertEqual((row.target_account, row.confirmed, row.proposal), ("4200 - Erlöse", 1, "Manual"))
 
+	def test_export_in_german_imports_again(self):
+		from openpyxl import Workbook, load_workbook
+
+		doc = make_switch()
+		frappe.local.lang = "de"
+		try:
+			coa_switch.export_mapping(doc.name)
+			rows = list(
+				load_workbook(io.BytesIO(frappe.response["filecontent"])).active.iter_rows(values_only=True)
+			)
+			header = list(rows[0])
+			warnings = [v[header.index("Warnung")] for v in rows[1:] if v[header.index("Warnung")]]
+			self.assertTrue(any(w.startswith("Kontotyp ändert sich") for w in warnings), warnings[:3])
+			self.assertFalse(any(w.startswith("Account type") for w in warnings))
+
+			# the Steuerberater writes the action as the German file shows it
+			out = Workbook()
+			out.active.append(header)
+			for values in rows[1:]:
+				values = list(values)
+				if values[header.index("Nummer")] == ODD_ACCOUNT[0]:
+					values[header.index("Aktion")] = frappe._(coa_switch.ACTION_MAP)
+					values[header.index("Zielkonto")] = "4200"
+				out.active.append(values)
+			buffer = io.BytesIO()
+			out.save(buffer)
+			file = frappe.get_doc(
+				{
+					"doctype": "File",
+					"file_name": "zuordnung.xlsx",
+					"content": buffer.getvalue(),
+					"is_private": 1,
+				}
+			).insert()
+			coa_switch.import_mapping(doc.name, file.file_url)
+		finally:
+			frappe.local.lang = "en"
+		doc.reload()
+		row = self.row(doc, ODD_ACCOUNT[0])
+		self.assertEqual((row.action, row.target_account), (coa_switch.ACTION_MAP, "4200 - Erlöse"))
+
 	def test_one_open_switch_per_company(self):
 		make_switch()
 		with self.assertRaises(frappe.ValidationError):
@@ -332,6 +373,47 @@ class TestExcel(CoASwitchCase):
 		doc.reload()
 		row = self.row(doc, ODD_ACCOUNT[0])
 		self.assertEqual((row.target_account, row.confirmed, row.proposal), ("4200 - Erlöse", 1, "Manual"))
+
+	def test_export_in_german_imports_again(self):
+		from openpyxl import Workbook, load_workbook
+
+		doc = make_switch()
+		frappe.local.lang = "de"
+		try:
+			coa_switch.export_mapping(doc.name)
+			rows = list(
+				load_workbook(io.BytesIO(frappe.response["filecontent"])).active.iter_rows(values_only=True)
+			)
+			header = list(rows[0])
+			warnings = [v[header.index("Warnung")] for v in rows[1:] if v[header.index("Warnung")]]
+			self.assertTrue(any(w.startswith("Kontotyp ändert sich") for w in warnings), warnings[:3])
+			self.assertFalse(any(w.startswith("Account type") for w in warnings))
+
+			# the Steuerberater writes the action as the German file shows it
+			out = Workbook()
+			out.active.append(header)
+			for values in rows[1:]:
+				values = list(values)
+				if values[header.index("Nummer")] == ODD_ACCOUNT[0]:
+					values[header.index("Aktion")] = frappe._(coa_switch.ACTION_MAP)
+					values[header.index("Zielkonto")] = "4200"
+				out.active.append(values)
+			buffer = io.BytesIO()
+			out.save(buffer)
+			file = frappe.get_doc(
+				{
+					"doctype": "File",
+					"file_name": "zuordnung.xlsx",
+					"content": buffer.getvalue(),
+					"is_private": 1,
+				}
+			).insert()
+			coa_switch.import_mapping(doc.name, file.file_url)
+		finally:
+			frappe.local.lang = "en"
+		doc.reload()
+		row = self.row(doc, ODD_ACCOUNT[0])
+		self.assertEqual((row.action, row.target_account), (coa_switch.ACTION_MAP, "4200 - Erlöse"))
 
 
 class TestPermissions(CoASwitchCase):
