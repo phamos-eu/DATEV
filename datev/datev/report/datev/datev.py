@@ -310,6 +310,8 @@ def prepare_buchungsstapel_transactions(filters):
 	transactions = group_sales_invoice_buchungsstapel(transactions, filters)
 	transactions = group_payment_entry_buchungsstapel(transactions, filters)
 	transactions = group_journal_entry_buchungsstapel(transactions, filters)
+	# Before mapping, so a DATEV Mapping on the same column still wins
+	transactions = set_eu_vat_id_on_invoice_rows(transactions, filters)
 	transactions = apply_buchungsstapel_mapping(transactions, filters)
 	transactions = keep_soll_haben_with_personenkonto(transactions)
 	# After mapping and the S/H follow-up, so the final S/H decides
@@ -1115,6 +1117,90 @@ def get_grouped_invoice_rows(voucher_type, voucher_no, voucher_rows, filters):
 		return rows
 
 	return voucher_rows
+
+
+# DATEV Buchungsstapel field 40 "EU-Land u. UStID (Bestimmung)"
+EU_VAT_ID_COLUMN = "EU-Mitgliedstaat u. USt-IdNr."
+
+# VAT ID prefixes of the other EU member states, as DATEV and VIES write them:
+# Greece is EL, Northern Ireland XI (goods only). DE is left out: the field is
+# for the customer's country of destination, not a domestic sale.
+EU_VAT_ID_PREFIXES = frozenset(
+	("AT BE BG CY CZ DK EE EL ES FI FR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK XI").split()
+)
+
+
+def set_eu_vat_id_on_invoice_rows(transactions, filters):
+	"""
+	Customer VAT ID on each EU Sales Invoice item row, field 40 (GitLab #101).
+
+	DATEV builds the Zusammenfassende Meldung from the income account and this
+	VAT ID. The invoice's own tax_id comes first, so a later change on the
+	Customer does not rewrite old invoices; the Customer's VAT ID field from
+	DATEV Settings is the fallback. Settlement rows (paid, write-off) are no
+	sale and stay empty, as do German and non-EU VAT IDs.
+	"""
+	invoice_nos = {
+		row.get("Belegfeld 1")
+		for row in transactions
+		if row.get("_datev_invoice_row") and row.get("Beleginfo - Art 1") == "Sales Invoice"
+	}
+	if not invoice_nos:
+		return transactions
+
+	vat_ids = get_sales_invoice_eu_vat_ids(invoice_nos, (filters or {}).get("ust_idnr_field"))
+	for row in transactions:
+		if not row.get("_datev_invoice_row") or row.get("Beleginfo - Art 1") != "Sales Invoice":
+			continue
+		vat_id = vat_ids.get(row.get("Belegfeld 1"))
+		if vat_id:
+			row[EU_VAT_ID_COLUMN] = vat_id
+
+	return transactions
+
+
+def get_sales_invoice_eu_vat_ids(invoice_nos, customer_vat_id_field=None):
+	"""{invoice: EU VAT ID} for invoices whose customer has one of another EU country."""
+	invoices = frappe.get_all(
+		"Sales Invoice",
+		filters={"name": ["in", list(invoice_nos)]},
+		fields=["name", "customer", "tax_id"],
+	)
+
+	customer_vat_ids = {}
+	if customer_vat_id_field and frappe.get_meta("Customer").has_field(customer_vat_id_field):
+		customers = {inv.customer for inv in invoices if not cstr(inv.tax_id).strip() and inv.customer}
+		if customers:
+			customer_vat_ids = {
+				c.name: c.get(customer_vat_id_field)
+				for c in frappe.get_all(
+					"Customer",
+					filters={"name": ["in", list(customers)]},
+					fields=["name", customer_vat_id_field],
+				)
+			}
+
+	result = {}
+	for inv in invoices:
+		vat_id = normalize_eu_vat_id(inv.tax_id or customer_vat_ids.get(inv.customer))
+		if vat_id:
+			result[inv.name] = vat_id
+	return result
+
+
+def normalize_eu_vat_id(value):
+	"""
+	"ATU 1234 5678" -> "ATU12345678"; None for German, non-EU or empty IDs.
+
+	GR becomes EL, the code DATEV and VIES use for Greece.
+	"""
+	number = re.sub(r"[\s.\-]+", "", cstr(value)).upper()
+	if number.startswith("GR"):
+		number = "EL" + number[2:]
+	if len(number) < 4 or number[:2] not in EU_VAT_ID_PREFIXES:
+		return None
+	# DATEV field 40 takes at most 15 characters
+	return number[:15]
 
 
 def get_invoice_base_row(voucher_rows):
