@@ -95,7 +95,7 @@ def validate_kost_settings(settings):
 				_("{0}: DATEV allows at most {1} characters, {2} has {3}.").format(
 					_(settings.meta.get_label(label_field)),
 					ZUSATZINFO_ART_MAX_LENGTH,
-					frappe.bold(label),
+					frappe.bold(frappe.utils.escape_html(label)),
 					len(label),
 				)
 			)
