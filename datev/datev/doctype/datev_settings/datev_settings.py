@@ -8,6 +8,7 @@ from frappe.utils import cint
 
 from datev.datev.account import has_automatic_accounts, msgprint_net_amount_basis_warning
 from datev.datev.duo import validate_belege_settings
+from datev.datev.kost import validate_kost_settings
 from datev.datev.master_data import is_party_tax_id_field
 from datev.datev.party_account import validate_personenkonto_settings
 
@@ -67,6 +68,7 @@ class DATEVSettings(Document):
 
 		validate_personenkonto_settings(self)
 		validate_belege_settings(self)
+		validate_kost_settings(self)
 
 		if self.invoice_amount_basis != "gross" and has_automatic_accounts(self.client):
 			msgprint_net_amount_basis_warning()

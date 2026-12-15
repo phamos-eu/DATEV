@@ -19,6 +19,12 @@ from frappe import _
 from frappe.utils import cint, cstr, escape_html, flt
 
 from datev.datev.duo import enqueue_belege_package, link_belege, set_export_belege
+from datev.datev.kost import (
+	apply_kost_columns,
+	get_kost_grouping_key,
+	get_kost_query_fields,
+	set_kost_values,
+)
 from datev.datev.master_data import is_party_tax_id_field
 from datev.datev.payment_entry import get_settings_bu_schluessel
 from datev.utils.datev_constants import (
@@ -312,6 +318,8 @@ def prepare_buchungsstapel_transactions(filters):
 	transactions = group_journal_entry_buchungsstapel(transactions, filters)
 	# Before mapping, so a DATEV Mapping on the same column still wins
 	transactions = set_eu_vat_id_on_invoice_rows(transactions, filters)
+	# Before mapping too: a DATEV Mapping on a KOST column still wins (GitLab #83)
+	transactions = apply_kost_columns(transactions, filters)
 	transactions = apply_buchungsstapel_mapping(transactions, filters)
 	transactions = keep_soll_haben_with_personenkonto(transactions)
 	# After mapping and the S/H follow-up, so the final S/H decides
@@ -1082,7 +1090,8 @@ def get_grouped_invoice_rows(voucher_type, voucher_no, voucher_rows, filters):
 
 		bu_schluessel = item.get("custom_bu_schlussel") or ""
 		tax_grouping_key = get_invoice_item_tax_grouping_key(item)
-		group_key = (item_konto, tax_grouping_key)
+		# Items of different spheres (or other KOST values) stay apart (GitLab #83)
+		group_key = (item_konto, tax_grouping_key, get_kost_grouping_key(item, filters))
 		# The grouping key holds the item tax rate, so one group has one rate
 		group_tax_rates.setdefault(group_key, get_invoice_item_tax_rate_total(item, tax_accounts))
 
@@ -1095,6 +1104,7 @@ def get_grouped_invoice_rows(voucher_type, voucher_no, voucher_rows, filters):
 				bu_schluessel=bu_schluessel,
 				amount=amount,
 			)
+			set_kost_values(grouped_rows[group_key], item, filters)
 			continue
 
 		existing_amount = Decimal(str(grouped_rows[group_key]["Umsatz (ohne Soll/Haben-Kz)"]))
@@ -1694,7 +1704,7 @@ def get_grouped_journal_entry_rows(voucher_no, voucher_rows, filters):
 
 	soll_row, haben_row = get_journal_entry_transfer_rows(voucher_doc)
 	if soll_row:
-		return get_grouped_journal_entry_transfer_rows(voucher_rows, soll_row, haben_row)
+		return get_grouped_journal_entry_transfer_rows(voucher_rows, soll_row, haben_row, filters)
 
 	party_row, counter_row = get_journal_entry_party_pair_rows(voucher_doc)
 	if party_row:
@@ -1741,6 +1751,7 @@ def get_grouped_journal_entry_rows(voucher_no, voucher_rows, filters):
 		grouped_row["Konto"] = konto
 		grouped_row["Gegenkonto (ohne BU-Schlüssel)"] = gegenkonto
 		grouped_row["BU-Schlüssel"] = get_business_row_bu_schluessel(business_row, tax_row)
+		set_kost_values(grouped_row, business_row, filters)
 		grouped_row["_datev_party_no"] = party_no
 		grouped_row["_datev_party_column"] = "Gegenkonto (ohne BU-Schlüssel)"
 		grouped_rows.append(grouped_row)
@@ -1748,7 +1759,7 @@ def get_grouped_journal_entry_rows(voucher_no, voucher_rows, filters):
 	return merge_journal_entry_datev_rows(grouped_rows)
 
 
-def get_grouped_journal_entry_transfer_rows(voucher_rows, soll_row, haben_row):
+def get_grouped_journal_entry_transfer_rows(voucher_rows, soll_row, haben_row, filters=None):
 	"""
 	Collapse a party-less two-row transfer (e.g. Bank an Kasse) into one row.
 
@@ -1778,7 +1789,18 @@ def get_grouped_journal_entry_transfer_rows(voucher_rows, soll_row, haben_row):
 	grouped_row["Konto"] = konto
 	grouped_row["Gegenkonto (ohne BU-Schlüssel)"] = gegenkonto
 	grouped_row["BU-Schlüssel"] = get_journal_entry_transfer_bu_schluessel(soll_row, haben_row)
+	# A cash booking (Kasse an Erlöse) takes the KOST of its Erlös/Aufwand row
+	profit_and_loss_row = get_journal_entry_profit_and_loss_row(soll_row, haben_row)
+	if profit_and_loss_row:
+		set_kost_values(grouped_row, profit_and_loss_row, filters)
 	return [grouped_row]
+
+
+def get_journal_entry_profit_and_loss_row(soll_row, haben_row):
+	for row in (soll_row, haben_row):
+		if get_journal_entry_account_root_type(row.get("account")) in PROFIT_AND_LOSS_ROOT_TYPES:
+			return row
+	return None
 
 
 def get_journal_entry_party_pair_rows(voucher_doc):
@@ -1998,6 +2020,8 @@ def merge_journal_entry_datev_rows(grouped_rows):
 			row.get("BU-Schlüssel") or "",
 			row.get("Soll/Haben-Kennzeichen") or "",
 			row.get("Gegenkonto (ohne BU-Schlüssel)") or "",
+			row.get("_datev_kost1") or "",
+			row.get("_datev_kost2") or "",
 		)
 		if group_key not in merged:
 			merged[group_key] = dict(row)
@@ -2513,6 +2537,7 @@ def run_query(filters, extra_fields, extra_joins, extra_filters, as_dict=1):
 			par.debtor_creditor_number as 'Beleginfo - Inhalt 4'
 
 			{cancelled_fields}
+			{kost_fields}
 			{extra_fields}
 
 		FROM `tabGL Entry` gl
@@ -2537,6 +2562,7 @@ def run_query(filters, extra_fields, extra_joins, extra_filters, as_dict=1):
 
 		ORDER BY gl.posting_date, gl.voucher_no""".format(
 		cancelled_fields=cancelled_fields,
+		kost_fields=get_kost_query_fields(filters),
 		cancelled_filter=cancelled_filter,
 		extra_fields=extra_fields,
 		extra_joins=extra_joins,

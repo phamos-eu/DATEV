@@ -19,6 +19,7 @@ frappe.ui.form.on("DATEV Settings", {
 			);
 		}
 		set_tax_id_field_options(frm);
+		set_kost_source_options(frm);
 		lock_account_number_length(frm);
 	},
 
@@ -526,5 +527,27 @@ function set_tax_id_field_options(frm) {
 				frm.refresh_field(fieldname);
 			}
 		});
+	});
+}
+
+// KOST1/KOST2 (GitLab #83): Cost Center, Project and the enabled Accounting Dimensions.
+// The code table offers only the doctypes chosen as a KOST source.
+function set_kost_source_options(frm) {
+	frappe.call("datev.datev.kost.get_kost_source_options").then((r) => {
+		const options = r.message || [];
+		frm.kost_source_doctypes = Object.fromEntries(options.map((o) => [o.value, o.doctype]));
+		["kost1_source", "kost2_source"].forEach((fieldname) =>
+			frm.set_df_property(
+				fieldname,
+				"options",
+				options.map((o) => ({ value: o.value, label: o.label }))
+			)
+		);
+	});
+	frm.set_query("link_doctype", "kost_codes", () => {
+		const doctypes = ["kost1_source", "kost2_source"]
+			.map((fieldname) => (frm.kost_source_doctypes || {})[frm.doc[fieldname]])
+			.filter(Boolean);
+		return { filters: { name: ["in", doctypes] } };
 	});
 }

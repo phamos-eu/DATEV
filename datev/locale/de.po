@@ -2065,3 +2065,63 @@ msgstr "{0}: {1} kommt doppelt vor."
 
 msgid "DATEV Export {0} created. The Belege package is being built in the background; download both from the export record."
 msgstr "DATEV Export {0} erstellt. Das Belegpaket wird im Hintergrund erstellt; beides im Export-Datensatz herunterladen."
+
+msgid "Cost Accounting (KOST1/KOST2)"
+msgstr "Kostenrechnung (KOST1/KOST2)"
+
+msgid "Fill the DATEV columns KOST1 and KOST2 from a booking dimension, e.g. the Sphäre of a non-profit on SKR42. Leave both empty if your Steuerberater does not use KOST."
+msgstr "Füllt die DATEV-Spalten KOST1 und KOST2 aus einer Buchungsdimension, z. B. der Sphäre eines gemeinnützigen Vereins im SKR42. Beide leer lassen, wenn Ihre Steuerberatung KOST nicht nutzt."
+
+msgid "KOST1 from"
+msgstr "KOST1 aus"
+
+msgid "KOST2 from"
+msgstr "KOST2 aus"
+
+msgid "Cost Center, Project or an Accounting Dimension. Each export row gets the value booked on its line, or its code from the table below."
+msgstr "Kostenstelle, Projekt oder eine Buchhaltungsdimension. Jede Exportzeile erhält den auf ihrer Position gebuchten Wert oder dessen Code aus der Tabelle unten."
+
+msgid "Optional second dimension. Must differ from KOST1 from."
+msgstr "Optionale zweite Dimension. Muss sich von „KOST1 aus“ unterscheiden."
+
+msgid "KOST Codes"
+msgstr "KOST-Codes"
+
+msgid "Optional. A value without a row is exported by its name, with characters DATEV does not accept removed (\"Haupt - ZAM\" becomes \"Haupt  ZAM\")."
+msgstr "Optional. Ein Wert ohne Zeile wird mit seinem Namen exportiert; Zeichen, die DATEV nicht annimmt, werden entfernt (aus „Haupt - ZAM“ wird „Haupt  ZAM“)."
+
+msgid "DATEV KOST Code"
+msgstr "DATEV KOST-Code"
+
+msgid "Dimension"
+msgstr "Dimension"
+
+msgid "The doctype chosen in KOST1 from or KOST2 from, e.g. Sphere or Cost Center."
+msgstr "Der in „KOST1 aus“ oder „KOST2 aus“ gewählte DocType, z. B. Sphere oder Kostenstelle."
+
+msgid "Value"
+msgstr "Wert"
+
+msgid "One record of that dimension, e.g. the sphere Zweckbetrieb."
+msgstr "Ein Datensatz dieser Dimension, z. B. die Sphäre Zweckbetrieb."
+
+msgid "DATEV Code"
+msgstr "DATEV-Code"
+
+msgid "The code your Steuerberater uses in DATEV for this value. Letters, digits, underscore and spaces, at most 36 characters."
+msgstr "Der Code, den Ihre Steuerberatung in DATEV für diesen Wert verwendet. Buchstaben, Ziffern, Unterstrich und Leerzeichen, höchstens 36 Zeichen."
+
+msgid "{0}: {1} is neither Cost Center, Project nor an enabled Accounting Dimension."
+msgstr "{0}: {1} ist weder Kostenstelle, Projekt noch eine aktive Buchhaltungsdimension."
+
+msgid "KOST1 and KOST2 cannot come from the same field."
+msgstr "KOST1 und KOST2 können nicht aus demselben Feld kommen."
+
+msgid "Row {0} of KOST Codes: {1} is not a KOST source. Choose it in KOST1 from or KOST2 from."
+msgstr "Zeile {0} der KOST-Codes: {1} ist keine KOST-Quelle. Wählen Sie es in „KOST1 aus“ oder „KOST2 aus“."
+
+msgid "Row {0} of KOST Codes: DATEV Code {1} may only hold letters, digits, underscore and spaces, at most 36 characters."
+msgstr "Zeile {0} der KOST-Codes: DATEV-Code {1} darf nur Buchstaben, Ziffern, Unterstrich und Leerzeichen enthalten, höchstens 36 Zeichen."
+
+msgid "Row {0} of KOST Codes: {1} {2} appears twice."
+msgstr "Zeile {0} der KOST-Codes: {1} {2} kommt doppelt vor."
