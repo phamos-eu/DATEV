@@ -267,6 +267,11 @@ msgstr "Stornierte Belege"
 msgid "Change DATEV Settings"
 msgstr "DATEV-Einstellungen ändern"
 
+#. Label of the skr (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:130
+msgid "Chart of Accounts (SKR)"
+msgstr "Kontenrahmen (SKR)"
+
 #: datev/datev/party_account.py:387
 #, python-brace-format
 msgid "Choose a Personenkonto mode in the DATEV Settings of {0} first."
@@ -598,6 +603,16 @@ msgstr ""
 "Lieferanten für das gewählte Unternehmen. Wird im DATEV-Export als Konto "
 "oder Gegenkonto verwendet. Leer lassen, um die Kontonummer des Forderungs- "
 "oder Verbindlichkeitenkontos zu verwenden."
+
+#. Description of the 'Chart of Accounts (SKR)' (Select) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:130
+msgid ""
+"DATEV chart of accounts in the file header. Empty: taken from the "
+"company's chart of accounts."
+msgstr ""
+"DATEV-Kontenrahmen im Dateikopf. Leer: aus dem Kontenrahmen des "
+"Unternehmens."
 
 #: datev/datev/report/datev/datev.py:812
 #, python-brace-format
@@ -1804,6 +1819,1278 @@ msgstr ""
 msgid "{0}: {1} must be a Data field on both Customer and Supplier."
 msgstr "{0}: {1} muss bei Kunde und Lieferant ein Datenfeld sein."
 
+#: datev/datev/coa_switch.py
+msgid "Chart of accounts template {0} not found."
+msgstr "Kontenrahmen-Vorlage {0} nicht gefunden."
+
+#: datev/datev/coa_switch.py
+msgid "Row {0}: {1} is not an account of {2}."
+msgstr "Zeile {0}: {1} ist kein Konto von {2}."
+
+#: datev/datev/coa_switch.py
+msgid "(empty)"
+msgstr "(leer)"
+
+#: datev/datev/coa_switch.py
+msgid "Row {0}: {1} is {2}, the target {3} is {4}. Only accounts of the same root type can be merged."
+msgstr "Zeile {0}: {1} ist {2}, das Zielkonto {3} ist {4}. Nur Konten derselben Kontenart können zusammengeführt werden."
+
+#: datev/datev/coa_switch.py
+msgid "Keeps account type {0}: ERPNext does not change it on accounts with ledger entries."
+msgstr "Behält den Kontotyp {0}: ERPNext ändert ihn bei Konten mit Buchungen nicht."
+
+#: datev/datev/coa_switch.py
+msgid "Account type changes from {0} to {1}."
+msgstr "Kontotyp ändert sich: {0} → {1}."
+
+#: datev/datev/coa_switch.py
+msgid "Row {0}: {1} has ledger entries and cannot be removed."
+msgstr "Zeile {0}: {1} hat Buchungen und kann nicht entfernt werden."
+
+#: datev/datev/coa_switch.py
+msgid "Number {0} is also used by {1} in the target chart."
+msgstr "Die Nummer {0} gehört im Ziel-Kontenrahmen zu {1}."
+
+#: datev/datev/coa_switch.py
+msgid "Number {0} means {1} in the target chart; check whether that is the same account."
+msgstr "Die Nummer {0} steht im Ziel-Kontenrahmen für {1}; prüfen Sie, ob das dasselbe Konto ist."
+
+#: datev/datev/coa_switch.py
+msgid "Mapping cannot be saved"
+msgstr "Zuordnung kann nicht gespeichert werden"
+
+#: datev/datev/coa_switch.py
+msgid "The file is empty."
+msgstr "Die Datei ist leer."
+
+#: datev/datev/coa_switch.py
+msgid "The file has no {0} column."
+msgstr "Die Datei hat keine Spalte {0}."
+
+#: datev/datev/coa_switch.py
+msgid "Has ledger entries but no confirmed decision."
+msgstr "Hat Buchungen, aber keine bestätigte Entscheidung."
+
+#: datev/datev/coa_switch.py
+msgid "Target {0} is not valid; save the mapping again."
+msgstr "Zielkonto {0} ist ungültig; speichern Sie die Zuordnung erneut."
+
+#: datev/datev/coa_switch.py
+msgid "Is kept, but its number {0} is needed for {1}. Map it, or change its number first."
+msgstr "Wird beibehalten, aber die Nummer {0} wird für {1} gebraucht. Ordnen Sie es zu oder ändern Sie vorher seine Nummer."
+
+#: datev/datev/coa_switch.py
+msgid "Has ledger entries and cannot be removed."
+msgstr "Hat Buchungen und kann nicht entfernt werden."
+
+#: datev/datev/coa_switch.py
+msgid "No decision; the account stays as it is."
+msgstr "Keine Entscheidung; das Konto bleibt, wie es ist."
+
+#: datev/datev/coa_switch.py
+msgid "Stays as it is, but its number {0} is needed for {1}. Map or remove it."
+msgstr "Bleibt, wie es ist, aber die Nummer {0} wird für {1} gebraucht. Ordnen Sie es zu oder entfernen Sie es."
+
+#: datev/datev/coa_switch.py
+msgid "Is used elsewhere (for example in a template or a default) and cannot be removed. Map or keep it instead."
+msgstr "Wird an anderer Stelle verwendet (zum Beispiel in einer Vorlage oder als Standardkonto) und kann nicht entfernt werden. Ordnen Sie es zu oder behalten Sie es."
+
+#: datev/datev/coa_switch.py
+msgid "Accounts of different currencies ({0}) cannot be merged into {1}."
+msgstr "Konten in verschiedenen Währungen ({0}) können nicht in {1} zusammengeführt werden."
+
+#: datev/datev/coa_switch.py
+msgid "Accounts of type {0} with ledger entries can only be merged with accounts of the same type ({1})."
+msgstr "Konten vom Typ {0} mit Buchungen können nur mit Konten desselben Typs zusammengeführt werden ({1})."
+
+#: datev/datev/coa_switch.py
+msgid "Companies in a group (parent or child companies) cannot be switched with this tool."
+msgstr "Unternehmen in einem Unternehmensverbund (Mutter- oder Tochterunternehmen) können mit diesem Werkzeug nicht umgestellt werden."
+
+#: datev/datev/coa_switch.py
+msgid "The switch is {0}."
+msgstr "Der Kontenrahmenwechsel ist {0}."
+
+#: datev/datev/coa_switch.py
+msgid "The target chart needs a group named {0}, but this ledger account has that name."
+msgstr "Der Ziel-Kontenrahmen braucht eine Gruppe {0}, aber dieses Sachkonto trägt diesen Namen."
+
+#: datev/datev/coa_switch.py
+msgid "The target chart has a group {0} of root type {1}; the existing group is {2}."
+msgstr "Der Ziel-Kontenrahmen hat eine Gruppe {0} der Kontenart {1}; die vorhandene Gruppe ist {2}."
+
+#: datev/datev/coa_switch.py
+msgid "Please confirm that a backup of the site was made."
+msgstr "Bitte bestätigen Sie, dass eine Sicherung der Seite erstellt wurde."
+
+#: datev/datev/coa_switch.py
+msgid "The dry run still shows {0} blockers."
+msgstr "Der Probelauf zeigt noch {0} Hindernisse."
+
+#: datev/datev/coa_switch.py
+msgid "Switch cannot run"
+msgstr "Kontenrahmenwechsel kann nicht laufen"
+
+#: datev/datev/coa_switch.py
+msgid "The switch was rolled back; nothing was changed."
+msgstr "Der Kontenrahmenwechsel wurde zurückgesetzt; nichts wurde geändert."
+
+#: datev/datev/coa_switch.py
+msgid "The dry run shows blockers; the switch did not run."
+msgstr "Der Probelauf zeigt Hindernisse; der Kontenrahmenwechsel ist nicht gelaufen."
+
+#: datev/datev/coa_switch.py
+msgid "Something tried to commit while the chart of accounts was being switched; the switch is rolled back."
+msgstr "Während des Kontenrahmenwechsels wollte etwas Änderungen festschreiben; der Wechsel wird zurückgesetzt."
+
+#: datev/datev/coa_switch.py
+msgid "{0} unused accounts removed, {1} unused accounts replaced by their target account."
+msgstr "{0} unbenutzte Konten entfernt, {1} unbenutzte Konten durch ihr Zielkonto ersetzt."
+
+#: datev/datev/coa_switch.py
+msgid "{0} accounts renumbered, {1} of them via a temporary number."
+msgstr "{0} Konten umnummeriert, davon {1} über eine vorläufige Nummer."
+
+#: datev/datev/coa_switch.py
+msgid "{0} accounts merged."
+msgstr "{0} Konten zusammengeführt."
+
+#: datev/datev/coa_switch.py
+msgid "{0} accounts moved into their target groups."
+msgstr "{0} Konten in ihre Zielgruppen verschoben."
+
+#: datev/datev/coa_switch.py
+msgid "{0} target accounts created."
+msgstr "{0} Zielkonten angelegt."
+
+#: datev/datev/coa_switch.py
+msgid "{0} empty old groups removed."
+msgstr "{0} leere alte Gruppen entfernt."
+
+#: datev/datev/coa_switch.py
+msgid "Company {0} now uses {1}."
+msgstr "Unternehmen {0} verwendet jetzt {1}."
+
+#: datev/datev/coa_switch.py
+msgid "{0} cannot be merged into {1}: {2} must be the same."
+msgstr "{0} kann nicht in {1} zusammengeführt werden: {2} müssen übereinstimmen."
+
+#: datev/datev/coa_switch.py
+msgid "{0} groups created, {1} existing groups reused."
+msgstr "{0} Gruppen angelegt, {1} vorhandene Gruppen weiterverwendet."
+
+#: datev/datev/coa_switch.py
+msgid "Group {0} is empty but still used elsewhere; it stays."
+msgstr "Gruppe {0} ist leer, wird aber noch verwendet; sie bleibt."
+
+#: datev/datev/coa_switch.py
+msgid "The total of all ledger entries changed; the switch was rolled back."
+msgstr "Die Summe aller Buchungen hat sich geändert; der Kontenrahmenwechsel wurde zurückgesetzt."
+
+#: datev/datev/coa_switch.py
+msgid "Balances differ after the switch; it was rolled back:"
+msgstr "Die Salden weichen nach dem Wechsel ab; er wurde zurückgesetzt:"
+
+#: datev/datev/coa_switch.py
+msgid "Balances checked: {0} accounts, all as expected."
+msgstr "Salden geprüft: {0} Konten, alle wie erwartet."
+
+#: datev/datev/coa_switch.py
+msgid "The switch is running in the background. This page reloads by itself."
+msgstr "Der Kontenrahmenwechsel läuft im Hintergrund. Diese Seite lädt sich selbst neu."
+
+#: datev/datev/coa_switch.py
+msgid "The last run failed and was rolled back; nothing was changed. See the log, adjust the mapping and run again."
+msgstr "Der letzte Lauf ist fehlgeschlagen und wurde zurückgesetzt; nichts wurde geändert. Sehen Sie ins Protokoll, passen Sie die Zuordnung an und starten Sie erneut."
+
+#: datev/datev/coa_switch.py
+msgid "Check Default Accounts"
+msgstr "Standardkonten prüfen"
+
+#: datev/datev/coa_switch.py
+msgid "Refresh DATEV Fields"
+msgstr "DATEV-Felder aktualisieren"
+
+#: datev/datev/coa_switch.py
+msgid "The switch is done. Next: check the default accounts, then refresh the DATEV fields of submitted records."
+msgstr "Der Kontenrahmenwechsel ist abgeschlossen. Als Nächstes: Standardkonten prüfen, dann die DATEV-Felder gebuchter Belege aktualisieren."
+
+#: datev/datev/coa_switch.py
+msgid "Reload Accounts"
+msgstr "Konten neu laden"
+
+#: datev/datev/coa_switch.py
+msgid "Export to Excel"
+msgstr "Nach Excel exportieren"
+
+#: datev/datev/coa_switch.py
+msgid "Import from Excel"
+msgstr "Aus Excel importieren"
+
+#: datev/datev/coa_switch.py
+msgid "Dry Run"
+msgstr "Probelauf"
+
+#: datev/datev/coa_switch.py
+msgid "Run Switch"
+msgstr "Wechsel ausführen"
+
+#: datev/datev/coa_switch.py
+msgid "Pick the company and the target chart, then save. The accounts are loaded with a proposal for each."
+msgstr "Wählen Sie Unternehmen und Ziel-Kontenrahmen und speichern Sie. Die Konten werden mit je einem Vorschlag geladen."
+
+#: datev/datev/coa_switch.py
+msgid "Ledger Accounts"
+msgstr "Sachkonten"
+
+#: datev/datev/coa_switch.py
+msgid "Need a decision"
+msgstr "Brauchen eine Entscheidung"
+
+#: datev/datev/coa_switch.py
+msgid "Proposals to check"
+msgstr "Zu prüfende Vorschläge"
+
+#: datev/datev/coa_switch.py
+msgid "Map to Target"
+msgstr "Zielkonto zuordnen"
+
+#: datev/datev/coa_switch.py
+msgid "Filter the table with the row above its header, for example Confirmed = No. Every account with ledger entries needs a confirmed decision."
+msgstr "Filtern Sie die Tabelle mit der Zeile über ihrem Kopf, zum Beispiel Bestätigt = Nein. Jedes Konto mit Buchungen braucht eine bestätigte Entscheidung."
+
+#: datev/datev/coa_switch.py
+msgid "{0} rows changed"
+msgstr "{0} Zeilen geändert"
+
+#: datev/datev/coa_switch.py
+msgid "Save the mapping first."
+msgstr "Speichern Sie zuerst die Zuordnung."
+
+#: datev/datev/coa_switch.py
+msgid "Checking every account..."
+msgstr "Alle Konten werden geprüft …"
+
+#: datev/datev/coa_switch.py
+msgid "Dry Run: what the switch would do"
+msgstr "Probelauf: was der Wechsel tun würde"
+
+#: datev/datev/coa_switch.py
+msgid "Groups to create"
+msgstr "Anzulegende Gruppen"
+
+#: datev/datev/coa_switch.py
+msgid "Unused accounts replaced by their target"
+msgstr "Unbenutzte Konten, die durch ihr Zielkonto ersetzt werden"
+
+#: datev/datev/coa_switch.py
+msgid "Accounts renumbered"
+msgstr "Umnummerierte Konten"
+
+#: datev/datev/coa_switch.py
+msgid "of them via a temporary number"
+msgstr "davon über eine vorläufige Nummer"
+
+#: datev/datev/coa_switch.py
+msgid "Accounts merged into another"
+msgstr "In ein anderes Konto zusammengeführte Konten"
+
+#: datev/datev/coa_switch.py
+msgid "Target accounts created empty"
+msgstr "Leer angelegte Zielkonten"
+
+#: datev/datev/coa_switch.py
+msgid "Accounts kept as they are"
+msgstr "Unverändert beibehaltene Konten"
+
+#: datev/datev/coa_switch.py
+msgid "Unused accounts removed"
+msgstr "Entfernte unbenutzte Konten"
+
+#: datev/datev/coa_switch.py
+msgid "{0} blockers: the switch cannot run yet."
+msgstr "{0} Hindernisse: der Wechsel kann noch nicht laufen."
+
+#: datev/datev/coa_switch.py
+msgid "No blockers: the switch can run."
+msgstr "Keine Hindernisse: der Wechsel kann laufen."
+
+#: datev/datev/coa_switch.py
+msgid "differs"
+msgstr "weicht ab"
+
+#: datev/datev/coa_switch.py
+msgid "Blockers"
+msgstr "Hindernisse"
+
+#: datev/datev/coa_switch.py
+msgid "None."
+msgstr "Keine."
+
+#: datev/datev/coa_switch.py
+msgid "Balance per root type"
+msgstr "Saldo je Kontenart"
+
+#: datev/datev/coa_switch.py
+msgid "Renumbering and merging move the ledger entries with the account; amounts do not change."
+msgstr "Umnummerieren und Zusammenführen nehmen die Buchungen mit dem Konto mit; Beträge ändern sich nicht."
+
+#: datev/datev/coa_switch.py
+msgid "Run the switch"
+msgstr "Kontenrahmenwechsel ausführen"
+
+#: datev/datev/coa_switch.py
+msgid "The switch renumbers, merges and deletes accounts of {0} in one go. Posted entries move with their accounts; amounts do not change. If anything goes wrong, nothing is changed."
+msgstr "Der Wechsel nummeriert Konten von {0} in einem Durchgang um, führt sie zusammen und löscht sie. Gebuchte Einträge wandern mit ihren Konten; Beträge ändern sich nicht. Geht etwas schief, wird nichts geändert."
+
+#: datev/datev/coa_switch.py
+msgid "Afterwards the only way back is a backup. Run it when nobody posts entries; ERPNext refuses while entries were posted in the last 5 minutes."
+msgstr "Danach führt der einzige Weg zurück über eine Sicherung. Starten Sie ihn, wenn niemand bucht; ERPNext lehnt ab, solange in den letzten 5 Minuten gebucht wurde."
+
+#: datev/datev/coa_switch.py
+msgid "A current backup of the site was made"
+msgstr "Eine aktuelle Sicherung der Seite wurde erstellt"
+
+#: datev/datev/coa_switch.py
+msgid "Checking the plan..."
+msgstr "Der Plan wird geprüft …"
+
+#: datev/datev/coa_switch.py
+msgid "In the new chart"
+msgstr "Im neuen Kontenrahmen"
+
+#: datev/datev/coa_switch.py
+msgid "Kept account, not in the new chart"
+msgstr "Beibehaltenes Konto, nicht im neuen Kontenrahmen"
+
+#: datev/datev/coa_switch.py
+msgid "Account does not exist"
+msgstr "Konto existiert nicht"
+
+#: datev/datev/coa_switch.py
+msgid "Suggestion"
+msgstr "Vorschlag"
+
+#: datev/datev/coa_switch.py
+msgid "Default Accounts of {0}"
+msgstr "Standardkonten von {0}"
+
+#: datev/datev/coa_switch.py
+msgid "Apply Suggestions"
+msgstr "Vorschläge übernehmen"
+
+#: datev/datev/coa_switch.py
+msgid "{0} default accounts set"
+msgstr "{0} Standardkonten gesetzt"
+
+#: datev/datev/coa_switch.py
+msgid "Switch Chart of Accounts"
+msgstr "Kontenrahmen wechseln"
+
+#: datev/datev/coa_switch.py
+msgid "Chart of Accounts Switch"
+msgstr "Kontenrahmenwechsel"
+
+#: datev/datev/coa_switch.py
+msgid "Company whose chart of accounts is switched."
+msgstr "Unternehmen, dessen Kontenrahmen gewechselt wird."
+
+#: datev/datev/coa_switch.py
+msgid "Target Chart of Accounts"
+msgstr "Ziel-Kontenrahmen"
+
+#: datev/datev/coa_switch.py
+msgid "Chart of accounts template the company switches to, for example SKR42 mit Kontonummern."
+msgstr "Kontenrahmen-Vorlage, auf die das Unternehmen wechselt, zum Beispiel SKR42 mit Kontonummern."
+
+#: datev/datev/coa_switch.py
+msgid "Current Chart of Accounts"
+msgstr "Aktueller Kontenrahmen"
+
+#: datev/datev/coa_switch.py
+msgid "Template the company was created with. Used to find a mapping shipped with the app."
+msgstr "Vorlage, mit der das Unternehmen angelegt wurde. Damit wird eine mitgelieferte Zuordnung gefunden."
+
+#: datev/datev/coa_switch.py
+msgid "What the run did, or why it failed. A failed run is rolled back completely."
+msgstr "Was der Lauf getan hat oder warum er fehlgeschlagen ist. Ein fehlgeschlagener Lauf wird vollständig zurückgesetzt."
+
+#: datev/datev/coa_switch.py
+msgid "One row per ledger account of the company. Work through the rows that need a decision; use the filter row above the table to find them."
+msgstr "Eine Zeile je Sachkonto des Unternehmens. Arbeiten Sie die Zeilen ab, die eine Entscheidung brauchen; die Filterzeile über der Tabelle hilft beim Finden."
+
+#: datev/datev/coa_switch.py
+msgid "Chart of Accounts Switch Account"
+msgstr "Kontenrahmenwechsel Konto"
+
+#: datev/datev/coa_switch.py
+msgid "Existing ledger account of the company."
+msgstr "Vorhandenes Sachkonto des Unternehmens."
+
+#: datev/datev/coa_switch.py
+msgid "Ledger Entries"
+msgstr "Buchungen"
+
+#: datev/datev/coa_switch.py
+msgid "Number of ledger entries (not cancelled) posted on this account."
+msgstr "Anzahl der (nicht stornierten) Buchungen auf diesem Konto."
+
+#: datev/datev/coa_switch.py
+msgid "Debit minus credit over all ledger entries."
+msgstr "Soll minus Haben über alle Buchungen."
+
+#: datev/datev/coa_switch.py
+msgid "Decision"
+msgstr "Entscheidung"
+
+#: datev/datev/coa_switch.py
+msgid "Map to Target: the account becomes the target account (renumbered, or merged when several accounts share a target). Keep: the account stays as it is. Remove: the account is deleted; only for accounts without ledger entries."
+msgstr "Zielkonto zuordnen: das Konto wird zum Zielkonto (umnummeriert, oder zusammengeführt, wenn mehrere Konten dasselbe Ziel haben). Behalten: das Konto bleibt, wie es ist. Entfernen: das Konto wird gelöscht; nur für Konten ohne Buchungen."
+
+#: datev/datev/coa_switch.py
+msgid "Target Account"
+msgstr "Zielkonto"
+
+#: datev/datev/coa_switch.py
+msgid "Account of the target chart this account becomes. Only accounts of the same root type are offered."
+msgstr "Konto des Ziel-Kontenrahmens, zu dem dieses Konto wird. Angeboten werden nur Konten derselben Kontenart."
+
+#: datev/datev/coa_switch.py
+msgid "Set when a person has checked the decision. Every account with ledger entries needs a confirmed decision before the switch can run."
+msgstr "Wird gesetzt, wenn jemand die Entscheidung geprüft hat. Jedes Konto mit Buchungen braucht eine bestätigte Entscheidung, bevor der Wechsel laufen kann."
+
+#: datev/datev/coa_switch.py
+msgid "Where the decision came from. Proposals are suggestions until they are confirmed."
+msgstr "Woher die Entscheidung stammt. Vorschläge bleiben Vorschläge, bis sie bestätigt sind."
+
+#: datev/datev/coa_switch.py
+msgid "Shipped mapping"
+msgstr "Mitgelieferte Zuordnung"
+
+#: datev/datev/coa_switch.py
+msgid "Same number"
+msgstr "Gleiche Nummer"
+
+#: datev/datev/coa_switch.py
+msgid "Similar name"
+msgstr "Ähnlicher Name"
+
+#: datev/datev/coa_switch.py
+msgid "Unused account"
+msgstr "Unbenutztes Konto"
+
+#: datev/datev/coa_switch.py
+msgid "Target Number"
+msgstr "Zielnummer"
+
+#: datev/datev/coa_switch.py
+msgid "Target Account Type"
+msgstr "Kontotyp des Zielkontos"
+
+#: datev/datev/coa_switch.py
+msgid "Keep"
+msgstr "Behalten"
+
+#: datev/datev/coa_switch.py
+msgid "Proposal"
+msgstr "Vorschlag"
+
+#: datev/datev/coa_switch.py
+msgid "Empty"
+msgstr "Leer"
+
+#: datev/datev/coa_switch.py
+msgid "Before the switch"
+msgstr "Vor dem Wechsel"
+
+#: datev/datev/coa_switch.py
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "After the switch"
+msgstr "Nach dem Wechsel"
+
+#: datev/datev/coa_switch.py
+msgid "Account type does not fit"
+msgstr "Kontotyp passt nicht"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Accounts with bookings"
+msgstr "Konten mit Buchungen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Unused accounts"
+msgstr "Ungenutzte Konten"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Steuerberater review"
+msgstr "Prüfung durch Steuerberater"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Dry run"
+msgstr "Probelauf"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Steps of the switch"
+msgstr "Schritte der Umstellung"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Open the step"
+msgstr "Schritt öffnen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "The switch is done."
+msgstr "Die Umstellung ist abgeschlossen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} of {1} rows still need a confirmed decision."
+msgstr "{0} von {1} Zeilen brauchen noch eine bestätigte Entscheidung."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"These accounts have ledger entries. Each one needs a decision (Map to "
+"Target or Keep) and a confirmation."
+msgstr ""
+"Diese Konten haben Buchungen. Jedes braucht eine Entscheidung (Auf "
+"Zielkonto abbilden oder Behalten) und eine Bestätigung."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"The decision on these rows needs a second look. Read the warning, then"
+" confirm the row or change it."
+msgstr ""
+"Die Entscheidung in diesen Zeilen braucht einen zweiten Blick. Hinweis"
+" lesen, dann die Zeile bestätigen oder ändern."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Accounts without ledger entries. They follow their proposal; change a "
+"row only where the proposal is wrong."
+msgstr ""
+"Konten ohne Buchungen. Sie folgen ihrem Vorschlag; ändern Sie eine "
+"Zeile nur, wo der Vorschlag nicht passt."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Optional: export the mapping to Excel for the Steuerberater and import"
+" the reviewed file. Skip this step if no review is needed."
+msgstr ""
+"Optional: Zuordnung für den Steuerberater nach Excel exportieren und "
+"die geprüfte Datei importieren. Ohne Prüfung diesen Schritt "
+"überspringen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Shows what the switch would do, without changing anything. The switch "
+"can only run without blockers."
+msgstr ""
+"Zeigt, was die Umstellung tun würde, ohne etwas zu ändern. Die "
+"Umstellung läuft nur ohne Hindernisse."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Renumbers, merges and removes the accounts in one transaction. Make a "
+"backup of the site first."
+msgstr ""
+"Nummeriert Konten um, führt sie zusammen und entfernt sie in einer "
+"Transaktion. Vorher eine Sicherung der Site anlegen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Check the default accounts, refresh the DATEV fields of submitted "
+"records, then compare one old and one new DATEV export."
+msgstr ""
+"Standardkonten prüfen, DATEV-Felder gebuchter Belege aktualisieren, "
+"dann einen alten und einen neuen DATEV-Export vergleichen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Accept all in this step ({0})"
+msgstr "Alle in diesem Schritt übernehmen ({0})"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} rows confirmed"
+msgstr "{0} Zeilen bestätigt"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} rows in this step still need a confirmed decision."
+msgstr ""
+"{0} Zeilen in diesem Schritt brauchen noch eine bestätigte "
+"Entscheidung."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Run the dry run on the saved mapping; it must show no blockers."
+msgstr ""
+"Probelauf mit der gespeicherten Zuordnung ausführen; er darf keine "
+"Hindernisse zeigen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "To go on:"
+msgstr "Zum Weitermachen:"
+
+#: datev/datev/coa_switch.py
+msgid "Rows with a warning are confirmed one by one."
+msgstr "Zeilen mit Hinweis werden einzeln bestätigt."
+
+#: datev/datev/coa_switch.py
+msgid "Has a warning; check it and confirm the row."
+msgstr "Hat einen Hinweis; prüfen und die Zeile bestätigen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Checking..."
+msgstr "Wird geprüft …"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Completed on {0} by {1}. The log is below."
+msgstr "Abgeschlossen am {0} von {1}. Das Protokoll steht unten."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "DATEV fields of submitted records refreshed."
+msgstr "DATEV-Felder gebuchter Belege aktualisiert."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Default accounts of the company point to accounts of the new chart."
+msgstr ""
+"Standardkonten des Unternehmens zeigen auf Konten des neuen "
+"Kontenrahmens."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Hide the list"
+msgstr "Liste ausblenden"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Show the list"
+msgstr "Liste anzeigen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Keep the {0} accounts that are used elsewhere"
+msgstr "Die {0} anderweitig verwendeten Konten behalten"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "One month before and one after the switch exported and compared."
+msgstr "Je einen Monat vor und nach der Umstellung exportiert und verglichen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Open DATEV Export"
+msgstr "DATEV-Export öffnen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Run the dry run again"
+msgstr "Probelauf erneut ausführen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "The mapping changed since the last dry run. Run it again."
+msgstr ""
+"Die Zuordnung hat sich seit dem letzten Probelauf geändert. Bitte "
+"erneut ausführen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} accounts are kept"
+msgstr "{0} Konten werden behalten"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} kept"
+msgstr "{0} behalten"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} mapped"
+msgstr "{0} zugeordnet"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} removed"
+msgstr "{0} entfernt"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} to check"
+msgstr "{0} zu prüfen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} unused accounts:"
+msgstr "{0} ungenutzte Konten:"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} without a decision (they stay as they are)"
+msgstr "{0} ohne Entscheidung (sie bleiben, wie sie sind)"
+
+#. Label of the personenkonto_length (Int) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Personenkonto Length"
+msgstr "Länge der Personenkonten"
+
+#. Description of the personenkonto_length (Int) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid ""
+"Account Number Length + 1. DATEV gives a Debitor/Kreditor one digit more "
+"than a Sachkonto."
+msgstr ""
+"Kontonummerlänge + 1. DATEV gibt Debitoren und Kreditoren eine Stelle mehr "
+"als Sachkonten."
+
+#. Description of the account_number_length (Int) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid ""
+"Sachkontenlänge in DATEV. Locked once the company has bookings: changing it "
+"alone would renumber no account."
+msgstr ""
+"Sachkontenlänge in DATEV. Gesperrt, sobald das Unternehmen Buchungen hat: "
+"eine Änderung allein würde kein Konto umnummerieren."
+
+#: datev/datev/doctype/datev_settings/datev_settings.js
+msgid ""
+"Locked: {0} already has bookings. Changing the length alone would renumber "
+"no account, and the export would mix up Sachkonten and Personenkonten."
+msgstr ""
+"Gesperrt: {0} hat bereits Buchungen. Eine Änderung der Länge allein würde "
+"kein Konto umnummerieren, und der Export würde Sachkonten und Personenkonten "
+"verwechseln."
+
+#: datev/datev/doctype/datev_settings/datev_settings.py
+#, python-brace-format
+msgid ""
+"{0} already has bookings, so the Account Number Length stays {1}. Changing "
+"it alone would renumber no account, and the export would mix up Sachkonten "
+"and Personenkonten. The length can only change together with the accounts."
+msgstr ""
+"{0} hat bereits Buchungen, daher bleibt die Kontonummerlänge {1}. Eine "
+"Änderung allein würde kein Konto umnummerieren, und der Export würde "
+"Sachkonten und Personenkonten verwechseln. Die Länge kann sich nur zusammen "
+"mit den Konten ändern."
+
+#: datev/datev/doctype/datev_settings/datev_settings.py
+msgid "Account Number Length locked"
+msgstr "Kontonummerlänge gesperrt"
+
+#: datev/datev/report/datev/datev.py
+#, python-brace-format
+msgid ""
+"These account numbers have neither {0} digits (Sachkonto) nor {1} "
+"(Personenkonto), as the Account Number Length {0} requires: {2}"
+msgstr ""
+"Diese Kontonummern haben weder {0} Stellen (Sachkonto) noch {1} "
+"(Personenkonto), wie es die Kontonummerlänge {0} verlangt: {2}"
+
+#: datev/datev/report/datev/datev.py
+msgid "Account numbers don't fit"
+msgstr "Kontonummern passen nicht"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid "Account Number Length After the Switch"
+msgstr "Kontonummernlänge nach der Umstellung"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid "Account Number Length Now"
+msgstr "Kontonummernlänge jetzt"
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid ""
+"Cannot be shortened to {0} digits without losing digits other than "
+"zeros."
+msgstr ""
+"Kann nicht auf {0} Stellen gekürzt werden, ohne andere Ziffern als "
+"Nullen zu verlieren."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Company, target chart and the account number length after the switch. "
+"Reload Accounts brings in accounts created since this switch was "
+"saved; decisions already taken stay."
+msgstr ""
+"Unternehmen, Ziel-Kontenrahmen und die Kontonummernlänge nach der "
+"Umstellung. Konten neu laden holt Konten, die seit dem Speichern "
+"dieser Umstellung angelegt wurden; getroffene Entscheidungen bleiben."
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "DATEV Settings: Account Number Length {0}, Personenkonten {1} digits."
+msgstr ""
+"DATEV-Einstellungen: Kontonummernlänge {0}, Personenkonten "
+"{1}-stellig."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Debtor/Creditor Numbers"
+msgstr "Debitoren-/Kreditorennummern"
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "Has {0} digits: neither a Sachkonto ({1}) nor a Personenkonto ({2})."
+msgstr "Hat {0} Stellen: weder Sachkonto ({1}) noch Personenkonto ({2})."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Kept accounts that get the new length"
+msgstr "Behaltene Konten, die die neue Länge erhalten"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Now"
+msgstr "Jetzt"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Number ranges"
+msgstr "Nummernkreise"
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "Number {0} is outside the range {1} to {2}."
+msgstr "Nummer {0} liegt außerhalb des Bereichs {1} bis {2}."
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "Number {0} would also be used by {1}."
+msgstr "Nummer {0} würde auch von {1} verwendet."
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "Number {0} would be used by {1} accounts after the switch: {2}."
+msgstr "Nummer {0} würde nach der Umstellung von {1} Konten verwendet: {2}."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid ""
+"Only used when the length changes. Zeros at the end: 10001 becomes "
+"100010. Zeros after the first digit: 10001 becomes 100001. Sachkonten "
+"always get zeros at the end (1200 becomes 12000)."
+msgstr ""
+"Nur relevant, wenn sich die Länge ändert. Nullen am Ende: aus 10001 "
+"wird 100010. Nullen nach der ersten Ziffer: aus 10001 wird 100001. "
+"Sachkonten erhalten immer Nullen am Ende (aus 1200 wird 12000)."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid "Personenkonten Get Their New Length By"
+msgstr "Personenkonten erhalten ihre neue Länge durch"
+
+#: datev/datev/coa_switch_length.py
+msgid "Pick how Personenkonten get their new length."
+msgstr "Bitte wählen, wie Personenkonten ihre neue Länge erhalten."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid ""
+"Range for new Debitoren after the switch; Account Number Length + 1 "
+"digits. Proposed from DATEV Settings."
+msgstr ""
+"Bereich für neue Debitoren nach der Umstellung; Kontonummernlänge + 1 "
+"Stellen. Vorschlag aus den DATEV-Einstellungen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid ""
+"Range for new Kreditoren after the switch; Account Number Length + 1 "
+"digits. Proposed from DATEV Settings."
+msgstr ""
+"Bereich für neue Kreditoren nach der Umstellung; Kontonummernlänge + 1"
+" Stellen. Vorschlag aus den DATEV-Einstellungen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid ""
+"Sachkontenlänge after the switch, 4 to 8 digits. Personenkonten get "
+"one digit more. Agree on it with the Steuerberater: DATEV expects the "
+"length the Mandant is set up with."
+msgstr ""
+"Sachkontenlänge nach der Umstellung, 4 bis 8 Stellen. Personenkonten "
+"erhalten eine Stelle mehr. Mit dem Steuerberater abstimmen: DATEV "
+"erwartet die Länge, mit der der Mandant angelegt ist."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid ""
+"Sachkontenlänge on DATEV Settings when the switch was created. "
+"Personenkonten have one digit more."
+msgstr ""
+"Sachkontenlänge in den DATEV-Einstellungen beim Anlegen der "
+"Umstellung. Personenkonten haben eine Stelle mehr."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Sachkonto {0} becomes {1}; Personenkonto {2} becomes {3}."
+msgstr "Aus Sachkonto {0} wird {1}, aus Personenkonto {2} wird {3}."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Shorter numbers need zeros at those places; numbers without them block"
+" the dry run."
+msgstr ""
+"Kürzere Nummern brauchen an diesen Stellen Nullen; Nummern ohne sie "
+"blockieren den Probelauf."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid "The 9000 account of DATEV Settings with the new length."
+msgstr "Das 9000er-Konto der DATEV-Einstellungen in der neuen Länge."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid "The 9090 account of DATEV Settings with the new length."
+msgstr "Das 9090er-Konto der DATEV-Einstellungen in der neuen Länge."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"The account number length changes, so the Debitoren and Kreditoren "
+"ranges and the 9090 and 9000 accounts change with it. They are "
+"proposed from DATEV Settings; change them if the Steuerberater wants "
+"other ranges."
+msgstr ""
+"Die Kontonummernlänge ändert sich, daher ändern sich auch die "
+"Debitoren- und Kreditorenbereiche sowie die Konten 9090 und 9000. Sie "
+"sind aus den DATEV-Einstellungen vorgeschlagen; ändern Sie sie, wenn "
+"der Steuerberater andere Bereiche wünscht."
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "The account number length must be between {0} and {1}."
+msgstr "Die Kontonummernlänge muss zwischen {0} und {1} liegen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid "Zeros after the first digit"
+msgstr "Nullen nach der ersten Ziffer"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.json
+msgid "Zeros at the end"
+msgstr "Nullen am Ende"
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "{0} Debtor/Creditor Numbers changed."
+msgstr "{0} Debitoren-/Kreditorennummern geändert."
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "{0} kept accounts got the new account number length."
+msgstr "{0} behaltene Konten haben die neue Kontonummernlänge erhalten."
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid "{0} must have {1} digits."
+msgstr "{0} muss {1} Stellen haben."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} numbers change"
+msgstr "{0} Nummern ändern sich"
+
+#: datev/datev/coa_switch_length.py
+#, python-brace-format
+msgid ""
+"{0}: the range {1} to {2} must have {3} digits (Account Number Length "
+"+ 1)."
+msgstr ""
+"{0}: Der Bereich {1} bis {2} muss {3} Stellen haben (Kontonummernlänge"
+" + 1)."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Show as list"
+msgstr "Als Liste anzeigen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Show as table"
+msgstr "Als Tabelle anzeigen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "All ({0})"
+msgstr "Alle ({0})"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Open ({0})"
+msgstr "Offen ({0})"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Show {0} more"
+msgstr "{0} weitere anzeigen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "No rows to decide in this step."
+msgstr "In diesem Schritt ist nichts zu entscheiden."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "No decision"
+msgstr "Keine Entscheidung"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} ledger entries"
+msgstr "{0} Buchungen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "no ledger entries"
+msgstr "keine Buchungen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Target account: type a number or name"
+msgstr "Zielkonto: Nummer oder Name eingeben"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Map to {0}"
+msgstr "Zuordnen zu {0}"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "a target account"
+msgstr "ein Zielkonto"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Confirmed: {0}."
+msgstr "Bestätigt: {0}."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Check it, then confirm the row or change the decision."
+msgstr "Prüfen, dann die Zeile bestätigen oder die Entscheidung ändern."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "No proposal: pick Map to Target and a target account, or Keep."
+msgstr "Kein Vorschlag: Zuordnen und ein Zielkonto wählen, oder Behalten."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Confirm it or change it."
+msgstr "Bestätigen oder ändern."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Personenkonto: stays as it is (Keep)."
+msgstr "Personenkonto: bleibt, wie es ist (Behalten)."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Warnings on several rows"
+msgstr "Warnungen auf mehreren Zeilen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Read the warning and the rows it applies to; if it is fine for all of "
+"them, confirm them at once. The other rows are below."
+msgstr ""
+"Warnung und betroffene Zeilen lesen; passt sie für alle, sie gemeinsam"
+" bestätigen. Die übrigen Zeilen stehen darunter."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "{0} rows"
+msgstr "{0} Zeilen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Confirm these {0} rows"
+msgstr "Diese {0} Zeilen bestätigen"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "none"
+msgstr "ohne"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Accumulated Depreciation"
+msgstr "Kumulierte Abschreibungen"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Asset Received But Not Billed"
+msgstr "Erhaltene, nicht berechnete Anlagen"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Bank"
+msgstr "Bank"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Cash"
+msgstr "Kasse"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Chargeable"
+msgstr "Weiterberechenbar"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Capital Work in Progress"
+msgstr "Anlagen im Bau"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Cost of Goods Sold"
+msgstr "Wareneinsatz"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Current Asset"
+msgstr "Umlaufvermögen"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Current Liability"
+msgstr "Kurzfristige Verbindlichkeiten"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Depreciation"
+msgstr "Abschreibungen"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Direct Expense"
+msgstr "Direkter Aufwand"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Direct Income"
+msgstr "Direkter Ertrag"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Equity"
+msgstr "Eigenkapital"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Expense Account"
+msgstr "Aufwand"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Expenses Included In Asset Valuation"
+msgstr "Aktivierte Aufwendungen (Anlagen)"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Expenses Included In Valuation"
+msgstr "Aktivierte Aufwendungen (Bestand)"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Fixed Asset"
+msgstr "Anlagevermögen"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Income Account"
+msgstr "Ertrag"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Indirect Expense"
+msgstr "Indirekter Aufwand"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Indirect Income"
+msgstr "Indirekter Ertrag"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Liability"
+msgstr "Verbindlichkeiten"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Payable"
+msgstr "Kreditoren"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Receivable"
+msgstr "Debitoren"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Round Off"
+msgstr "Rundungsdifferenzen"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Round Off for Opening"
+msgstr "Rundungsdifferenzen Eröffnung"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Stock"
+msgstr "Vorräte"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Stock Adjustment"
+msgstr "Bestandsveränderung"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Stock Received But Not Billed"
+msgstr "Erhaltene, nicht berechnete Ware"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Service Received But Not Billed"
+msgstr "Erhaltene, nicht berechnete Leistungen"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Tax"
+msgstr "Steuer"
+
+#. Account type name in the warnings of the Chart of Accounts Switch
+#: datev/datev/coa_switch.py
+msgctxt "Account Type"
+msgid "Temporary"
+msgstr "Interimskonto"
+
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Wording"
+msgstr "Formulierungen"
+
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Accounting Terms for Account Types"
+msgstr "Buchhalterische Namen für Kontotypen"
+
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid ""
+"Name account types in accounting terms in the messages of this app, "
+"e.g. Debitoren, Kreditoren, Kasse and Rundungsdifferenzen in German "
+"instead of ERPNext's Forderung, Zahlbar, Bargeld and Abschliessen. "
+"Used in the warnings of the Chart of Accounts Switch. ERPNext's own "
+"forms and lists always keep ERPNext's names."
+msgstr ""
+"Kontotypen in den Meldungen dieser App buchhalterisch benennen, z. B. "
+"Debitoren, Kreditoren, Kasse und Rundungsdifferenzen statt ERPNexts "
+"Forderung, Zahlbar, Bargeld und Abschliessen. Gilt für die Warnungen "
+"des Kontenrahmenwechsels. ERPNexts eigene Formulare und Listen "
+"behalten immer die Namen von ERPNext."
 
 msgid "A PDF is larger than 20 MB, the DATEV limit per file."
 msgstr "Eine PDF ist größer als 20 MB, die DATEV-Grenze je Datei."
@@ -2002,3 +3289,129 @@ msgstr "{0}: {1} kommt doppelt vor."
 
 msgid "DATEV Export {0} created. The Belege package is being built in the background; download both from the export record."
 msgstr "DATEV Export {0} erstellt. Das Belegpaket wird im Hintergrund erstellt; beides im Export-Datensatz herunterladen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Undo last"
+msgstr "Letzte rückgängig"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid "Pick a decision first."
+msgstr "Zuerst eine Entscheidung wählen."
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+#, python-brace-format
+msgid "Reopen {0}"
+msgstr "{0} wieder öffnen"
+
+#: datev/datev/doctype/chart_of_accounts_switch/chart_of_accounts_switch.js
+msgid ""
+"Confirm takes the row off the list and puts the next one in its place;"
+" Undo last brings it back. Ctrl+S saves."
+msgstr ""
+"Bestätigen nimmt die Zeile aus der Liste, die nächste rückt an ihre "
+"Stelle; Letzte rückgängig holt sie zurück. Strg+S speichert."
+
+msgid "Cost Accounting (KOST1/KOST2)"
+msgstr "Kostenrechnung (KOST1/KOST2)"
+
+
+msgid "KOST1 from"
+msgstr "KOST1 aus"
+
+msgid "KOST2 from"
+msgstr "KOST2 aus"
+
+
+msgid "Optional second dimension. Must differ from KOST1 from."
+msgstr "Optionale zweite Dimension. Muss sich von „KOST1 aus“ unterscheiden."
+
+msgid "KOST Codes"
+msgstr "KOST-Codes"
+
+
+msgid "DATEV KOST Code"
+msgstr "DATEV KOST-Code"
+
+msgid "Dimension"
+msgstr "Dimension"
+
+msgid "The doctype chosen in KOST1 from or KOST2 from, e.g. Sphere or Cost Center."
+msgstr "Der in „KOST1 aus“ oder „KOST2 aus“ gewählte DocType, z. B. Sphere oder Kostenstelle."
+
+msgid "Value"
+msgstr "Wert"
+
+msgid "One record of that dimension, e.g. the sphere Zweckbetrieb."
+msgstr "Ein Datensatz dieser Dimension, z. B. die Sphäre Zweckbetrieb."
+
+msgid "DATEV Code"
+msgstr "DATEV-Code"
+
+msgid "The code your Steuerberater uses in DATEV for this value. Letters, digits, underscore and spaces, at most 36 characters."
+msgstr "Der Code, den Ihre Steuerberatung in DATEV für diesen Wert verwendet. Buchstaben, Ziffern, Unterstrich und Leerzeichen, höchstens 36 Zeichen."
+
+msgid "{0}: {1} is neither Cost Center, Project nor an enabled Accounting Dimension."
+msgstr "{0}: {1} ist weder Kostenstelle, Projekt noch eine aktive Buchhaltungsdimension."
+
+msgid "KOST1 and KOST2 cannot come from the same field."
+msgstr "KOST1 und KOST2 können nicht aus demselben Feld kommen."
+
+msgid "Row {0} of KOST Codes: {1} is not a KOST source. Choose it in KOST1 from or KOST2 from."
+msgstr "Zeile {0} der KOST-Codes: {1} ist keine KOST-Quelle. Wählen Sie es in „KOST1 aus“ oder „KOST2 aus“."
+
+msgid "Row {0} of KOST Codes: DATEV Code {1} may only hold letters, digits, underscore and spaces, at most 36 characters."
+msgstr "Zeile {0} der KOST-Codes: DATEV-Code {1} darf nur Buchstaben, Ziffern, Unterstrich und Leerzeichen enthalten, höchstens 36 Zeichen."
+
+msgid "Row {0} of KOST Codes: {1} {2} appears twice."
+msgstr "Zeile {0} der KOST-Codes: {1} {2} kommt doppelt vor."
+
+msgid "Fill the DATEV columns KOST1 and KOST2 from a booking dimension. On SKR42 KOST1 holds the Sphäre (DATEV's KOST system Nr. 9), set up automatically for companies created with the SKR42 chart. Leave both empty if your Steuerberater does not use KOST."
+msgstr "Füllt die DATEV-Spalten KOST1 und KOST2 aus einer Buchungsdimension. Im SKR42 enthält KOST1 die Sphäre (DATEV-KOST-System Nr. 9); für Unternehmen, die mit dem SKR42 angelegt werden, wird das automatisch eingerichtet. Beide leer lassen, wenn Ihre Steuerberatung KOST nicht nutzt."
+
+msgid "Cost Center, Project or an Accounting Dimension such as Sphere. Each export row gets the number of the value booked on its line (Sphere Number, Cost Center Number), a code from the table below, or else its name."
+msgstr "Kostenstelle, Projekt oder eine Buchhaltungsdimension wie Sphäre. Jede Exportzeile erhält die Nummer des auf ihrer Position gebuchten Werts (Sphärennummer, Kostenstellennummer), einen Code aus der Tabelle unten oder sonst dessen Namen."
+
+msgid "Optional, overrides the number. A value with neither a row nor a number is exported by its name, with characters DATEV does not accept removed (\"Haupt - ZAM\" becomes \"Haupt  ZAM\")."
+msgstr "Optional, hat Vorrang vor der Nummer. Ein Wert ohne Zeile und ohne Nummer wird mit seinem Namen exportiert; Zeichen, die DATEV nicht annimmt, werden entfernt (aus „Haupt - ZAM“ wird „Haupt  ZAM“)."
+
+msgid "Sphere"
+msgstr "Sphäre"
+
+msgid "Sphere Number"
+msgstr "Sphärennummer"
+
+msgid "Sphere Name"
+msgstr "Sphärenname"
+
+msgid "The DATEV Kostenstelle of this sphere, written to KOST1 in the DATEV export. DATEV's SKR42 uses 1 Ideeller Bereich, 2 Vermögensverwaltung, 3 Zweckbetrieb, 4 Wirtschaftlicher Geschäftsbetrieb, 9 Sammelposten; 11–19, 21–29, 31–39 and 41–49 for subdivisions."
+msgstr "Die DATEV-Kostenstelle dieser Sphäre; der DATEV-Export schreibt sie in KOST1. Der SKR42 von DATEV nutzt 1 Ideeller Bereich, 2 Vermögensverwaltung, 3 Zweckbetrieb, 4 Wirtschaftlicher Geschäftsbetrieb, 9 Sammelposten; 11–19, 21–29, 31–39 und 41–49 für Unterteilungen."
+
+msgid "Optional: which bookings belong to this sphere, as agreed with the Steuerberater."
+msgstr "Optional: welche Buchungen zu dieser Sphäre gehören, wie mit der Steuerberatung abgestimmt."
+
+msgid "Set Up SKR42 Spheres"
+msgstr "SKR42-Sphären einrichten"
+
+msgid "Create the DATEV spheres 1–4 and 9, the Accounting Dimension Sphere with Sammelposten as default for {0}, and fill KOST1 from the sphere number?"
+msgstr "Die DATEV-Sphären 1–4 und 9 anlegen, die Buchhaltungsdimension Sphäre mit Sammelposten als Standard für {0} einrichten und KOST1 aus der Sphärennummer füllen?"
+
+msgid "Spheres are set up for {0}: KOST1 is filled from the sphere number."
+msgstr "Die Sphären sind für {0} eingerichtet: KOST1 wird aus der Sphärennummer gefüllt."
+
+msgid "VAT row {0} could not be matched to a revenue or expense row"
+msgstr "Steuerzeile {0} konnte keiner Erlös- oder Aufwandszeile zugeordnet werden"
+
+msgid "Zusatzinformation (KOST1)"
+msgstr "Zusatzinformation (KOST1)"
+
+msgid "Zusatzinformation (KOST2)"
+msgstr "Zusatzinformation (KOST2)"
+
+msgid "Optional. Written as Zusatzinformation – Art on every row with a KOST1 value; the Inhalt is the value's name, e.g. the project title. Up to 20 characters, e.g. Abteilung / Projekt."
+msgstr "Optional. Wird als Zusatzinformation – Art in jede Zeile mit einem KOST1-Wert geschrieben; der Inhalt ist der Name des Werts, z. B. der Projekttitel. Bis zu 20 Zeichen, z. B. Abteilung / Projekt."
+
+msgid "Optional. Written as Zusatzinformation – Art on every row with a KOST2 value; the Inhalt is the value's name, e.g. the project title. Up to 20 characters, e.g. Abteilung / Projekt."
+msgstr "Optional. Wird als Zusatzinformation – Art in jede Zeile mit einem KOST2-Wert geschrieben; der Inhalt ist der Name des Werts, z. B. der Projekttitel. Bis zu 20 Zeichen, z. B. Abteilung / Projekt."
+
+msgid "{0}: DATEV allows at most {1} characters, {2} has {3}."
+msgstr "{0}: DATEV erlaubt höchstens {1} Zeichen, {2} hat {3}."

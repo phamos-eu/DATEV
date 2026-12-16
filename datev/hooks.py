@@ -194,6 +194,8 @@ doc_events = {
 	# Company.on_update creates the accounts; see datev.datev.chart_of_accounts
 	"Company": {
 		"validate": "datev.datev.chart_of_accounts.install_chart_loader",
+		# Sphären for a company on the SKR42 chart (GitLab #83)
+		"after_insert": "datev.datev.sphere.setup_spheres_on_company_insert",
 	},
 }
 
@@ -256,7 +258,9 @@ override_whitelisted_methods = {
 # Ignore links to specified DocTypes when deleting documents
 # -----------------------------------------------------------
 
-# ignore_links_on_delete = ["Communication", "ToDo"]
+# A Chart of Accounts Switch lists every account of the company; its rows must not stop the
+# switch from deleting the unused accounts it was told to remove (GitLab #84).
+ignore_links_on_delete = ["Chart of Accounts Switch", "Chart of Accounts Switch Account"]
 
 # Request Events
 # ----------------
