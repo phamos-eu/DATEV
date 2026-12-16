@@ -226,6 +226,8 @@ datev.journal_entry = {
 					]),
 					"red"
 				);
+			} else if (data.warnings && data.warnings.length) {
+				frm.dashboard.set_headline_alert(`DATEV: ${data.warnings.join("; ")}`, "orange");
 			} else if (data.grouped) {
 				const direction_label = data.party_account_type || data.direction || "";
 				frm.dashboard.set_headline_alert(
