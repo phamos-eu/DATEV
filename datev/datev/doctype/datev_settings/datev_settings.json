@@ -15,6 +15,7 @@
   "invoice_amount_basis",
   "section_break_4",
   "account_number_length",
+  "skr",
   "column_break_6",
   "temporary_against_account_number",
   "opening_against_account_number",
@@ -131,6 +132,13 @@
    "label": "Account Number Length",
    "reqd": 1,
    "description": "Sachkontenlänge in DATEV. Locked once the company has bookings: changing it alone would renumber no account."
+  },
+  {
+   "description": "DATEV chart of accounts in the file header. Empty: taken from the company's chart of accounts.",
+   "fieldname": "skr",
+   "fieldtype": "Select",
+   "label": "Chart of Accounts (SKR)",
+   "options": "\nSKR03\nSKR04\nSKR42"
   },
   {
    "allow_in_quick_entry": 1,
@@ -442,7 +450,7 @@
  ],
  "grid_page_length": 50,
  "links": [],
- "modified": "2026-12-15 18:00:00.000000",
+ "modified": "2026-12-15 19:19:49.000000",
  "modified_by": "Administrator",
  "module": "DATEV",
  "name": "DATEV Settings",

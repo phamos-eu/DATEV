@@ -267,6 +267,11 @@ msgstr "Stornierte Belege"
 msgid "Change DATEV Settings"
 msgstr "DATEV-Einstellungen ändern"
 
+#. Label of the skr (Select) field in DocType 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:130
+msgid "Chart of Accounts (SKR)"
+msgstr "Kontenrahmen (SKR)"
+
 #: datev/datev/party_account.py:387
 #, python-brace-format
 msgid "Choose a Personenkonto mode in the DATEV Settings of {0} first."
@@ -598,6 +603,16 @@ msgstr ""
 "Lieferanten für das gewählte Unternehmen. Wird im DATEV-Export als Konto "
 "oder Gegenkonto verwendet. Leer lassen, um die Kontonummer des Forderungs- "
 "oder Verbindlichkeitenkontos zu verwenden."
+
+#. Description of the 'Chart of Accounts (SKR)' (Select) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:130
+msgid ""
+"DATEV chart of accounts in the file header. Empty: taken from the "
+"company's chart of accounts."
+msgstr ""
+"DATEV-Kontenrahmen im Dateikopf. Leer: aus dem Kontenrahmen des "
+"Unternehmens."
 
 #: datev/datev/report/datev/datev.py:812
 #, python-brace-format
