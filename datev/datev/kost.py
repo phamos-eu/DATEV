@@ -48,6 +48,18 @@ STANDARD_KOST_SOURCES = {
 
 FIELDNAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 
+# Zusatzinformation label per KOST source field (GitLab #106)
+ZUSATZINFO_LABEL_FIELDS = {
+	"kost1_source": "kost1_zusatzinfo_label",
+	"kost2_source": "kost2_zusatzinfo_label",
+}
+ZUSATZINFO_SLOTS = 20
+ZUSATZINFO_ART_MAX_LENGTH = 20
+ZUSATZINFO_INHALT_MAX_LENGTH = 210
+# Cost Center has no title field in its meta, but a name without the company abbreviation
+TITLE_FIELDS = {"Cost Center": "cost_center_name"}
+LINE_BREAKS = re.compile(r"\s*[\r\n]+\s*")
+
 
 @frappe.whitelist()
 def get_kost_source_options():
@@ -74,7 +86,20 @@ def get_kost_source_doctypes():
 
 
 def validate_kost_settings(settings):
-	"""Check the KOST sources and the code table of a DATEV Settings document."""
+	"""Check the KOST sources, the Zusatzinformation labels and the code table of a DATEV Settings document."""
+	for label_field in ZUSATZINFO_LABEL_FIELDS.values():
+		label = (settings.get(label_field) or "").strip()
+		settings.set(label_field, label)
+		if len(label) > ZUSATZINFO_ART_MAX_LENGTH:
+			frappe.throw(
+				_("{0}: DATEV allows at most {1} characters, {2} has {3}.").format(
+					_(settings.meta.get_label(label_field)),
+					ZUSATZINFO_ART_MAX_LENGTH,
+					frappe.bold(frappe.utils.escape_html(label)),
+					len(label),
+				)
+			)
+
 	sources = get_kost_source_doctypes()
 	chosen = {}
 	for fieldname in KOST_COLUMNS:
@@ -228,4 +253,81 @@ def apply_kost_columns(transactions, filters):
 			key = KOST_ROW_KEYS[column]
 			if key in row:
 				row[column] = to_kost_code(row.get(key), codes)
+	return apply_kost_zusatzinfo(transactions, filters)
+
+
+def get_kost_zusatzinfo(company):
+	"""{KOST column: (Zusatzinformation label, linked doctype)} for KOST columns that have a label."""
+	config = get_kost_config(company)
+	if not config or not frappe.db.exists("DATEV Settings", company):
+		return {}
+
+	settings = frappe.get_cached_doc("DATEV Settings", company)
+	sources = get_kost_source_doctypes()
+	zusatzinfo = {}
+	for fieldname, column in KOST_COLUMNS.items():
+		label = (settings.get(ZUSATZINFO_LABEL_FIELDS[fieldname]) or "").strip()
+		if column in config and label:
+			zusatzinfo[column] = (label[:ZUSATZINFO_ART_MAX_LENGTH], sources.get(config[column][0]))
+	return zusatzinfo
+
+
+def get_kost_titles(transactions, zusatzinfo):
+	"""{(doctype, name): title} of every KOST value in the export, one query per doctype."""
+	names_by_doctype = {}
+	for column, (_label, doctype) in zusatzinfo.items():
+		names_by_doctype.setdefault(doctype, set()).update(
+			row.get(KOST_ROW_KEYS[column]) for row in transactions if row.get(KOST_ROW_KEYS[column])
+		)
+
+	titles = {}
+	for doctype, names in names_by_doctype.items():
+		if not doctype or not names:
+			continue
+		title_field = frappe.get_meta(doctype).title_field or TITLE_FIELDS.get(doctype)
+		if title_field and title_field != "name" and frappe.db.has_column(doctype, title_field):
+			for name, title in frappe.get_all(
+				doctype, filters={"name": ("in", list(names))}, fields=["name", title_field], as_list=True
+			):
+				titles[(doctype, name)] = title
+	return titles
+
+
+def to_zusatzinfo_inhalt(title):
+	"""One line of at most 210 characters."""
+	return LINE_BREAKS.sub(" ", str(title)).strip()[:ZUSATZINFO_INHALT_MAX_LENGTH].strip()
+
+
+def set_kost_zusatzinfo(row, label, inhalt):
+	"""Write the pair into the first free Zusatzinformation slot of the row."""
+	for n in range(1, ZUSATZINFO_SLOTS + 1):
+		art_column = f"Zusatzinformation - Art {n}"
+		inhalt_column = f"Zusatzinformation - Inhalt {n}"
+		if not row.get(art_column) and not row.get(inhalt_column):
+			row[art_column] = label
+			row[inhalt_column] = inhalt
+			return
+
+
+def apply_kost_zusatzinfo(transactions, filters):
+	"""
+	Label and title of the KOST values as Zusatzinformation (GitLab #106).
+
+	For each KOST column with a label in DATEV Settings, a row with a value gets
+	the label as Art and the value's title (e.g. the project name) as Inhalt in
+	the next free slot, KOST1 first. Without labels nothing changes.
+	"""
+	zusatzinfo = get_kost_zusatzinfo((filters or {}).get("company"))
+	if not zusatzinfo:
+		return transactions
+
+	titles = get_kost_titles(transactions, zusatzinfo)
+	for row in transactions:
+		for column, (label, doctype) in zusatzinfo.items():
+			value = row.get(KOST_ROW_KEYS[column])
+			if not value:
+				continue
+			inhalt = to_zusatzinfo_inhalt(titles.get((doctype, value)) or value)
+			if inhalt:
+				set_kost_zusatzinfo(row, label, inhalt)
 	return transactions

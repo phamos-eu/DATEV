@@ -3400,3 +3400,18 @@ msgstr "Die Sphären sind für {0} eingerichtet: KOST1 wird aus der Sphärennumm
 
 msgid "VAT row {0} could not be matched to a revenue or expense row"
 msgstr "Steuerzeile {0} konnte keiner Erlös- oder Aufwandszeile zugeordnet werden"
+
+msgid "Zusatzinformation (KOST1)"
+msgstr "Zusatzinformation (KOST1)"
+
+msgid "Zusatzinformation (KOST2)"
+msgstr "Zusatzinformation (KOST2)"
+
+msgid "Optional. Written as Zusatzinformation – Art on every row with a KOST1 value; the Inhalt is the value's name, e.g. the project title. Up to 20 characters, e.g. Abteilung / Projekt."
+msgstr "Optional. Wird als Zusatzinformation – Art in jede Zeile mit einem KOST1-Wert geschrieben; der Inhalt ist der Name des Werts, z. B. der Projekttitel. Bis zu 20 Zeichen, z. B. Abteilung / Projekt."
+
+msgid "Optional. Written as Zusatzinformation – Art on every row with a KOST2 value; the Inhalt is the value's name, e.g. the project title. Up to 20 characters, e.g. Abteilung / Projekt."
+msgstr "Optional. Wird als Zusatzinformation – Art in jede Zeile mit einem KOST2-Wert geschrieben; der Inhalt ist der Name des Werts, z. B. der Projekttitel. Bis zu 20 Zeichen, z. B. Abteilung / Projekt."
+
+msgid "{0}: DATEV allows at most {1} characters, {2} has {3}."
+msgstr "{0}: DATEV erlaubt höchstens {1} Zeichen, {2} hat {3}."

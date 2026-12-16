@@ -21,8 +21,10 @@
   "opening_against_account_number",
   "section_break_kost",
   "kost1_source",
+  "kost1_zusatzinfo_label",
   "column_break_kost",
   "kost2_source",
+  "kost2_zusatzinfo_label",
   "section_break_kost_codes",
   "kost_codes",
   "section_break_bu_schluessel",
@@ -169,6 +171,14 @@
    "description": "Cost Center, Project or an Accounting Dimension such as Sphere. Each export row gets the number of the value booked on its line (Sphere Number, Cost Center Number), a code from the table below, or else its name."
   },
   {
+   "fieldname": "kost1_zusatzinfo_label",
+   "fieldtype": "Data",
+   "length": 20,
+   "label": "Zusatzinformation (KOST1)",
+   "depends_on": "eval:doc.kost1_source",
+   "description": "Optional. Written as Zusatzinformation – Art on every row with a KOST1 value; the Inhalt is the value's name, e.g. the project title. Up to 20 characters, e.g. Abteilung / Projekt."
+  },
+  {
    "fieldname": "column_break_kost",
    "fieldtype": "Column Break"
   },
@@ -177,6 +187,14 @@
    "fieldtype": "Autocomplete",
    "label": "KOST2 from",
    "description": "Optional second dimension. Must differ from KOST1 from."
+  },
+  {
+   "fieldname": "kost2_zusatzinfo_label",
+   "fieldtype": "Data",
+   "length": 20,
+   "label": "Zusatzinformation (KOST2)",
+   "depends_on": "eval:doc.kost2_source",
+   "description": "Optional. Written as Zusatzinformation – Art on every row with a KOST2 value; the Inhalt is the value's name, e.g. the project title. Up to 20 characters, e.g. Abteilung / Projekt."
   },
   {
    "fieldname": "section_break_kost_codes",
@@ -450,7 +468,7 @@
  ],
  "grid_page_length": 50,
  "links": [],
- "modified": "2026-12-15 19:19:49.000000",
+ "modified": "2026-12-15 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "DATEV",
  "name": "DATEV Settings",
