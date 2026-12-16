@@ -218,6 +218,18 @@ COLUMNS = [
 		"fieldtype": "Date",
 		"width": 100,
 	},
+	{
+		"label": "Leistungsdatum",
+		"fieldname": "Leistungsdatum",
+		"fieldtype": "Date",
+		"width": 100,
+	},
+	{
+		"label": "Datum Zuord. Steuerperiode",
+		"fieldname": "Datum Zuord. Steuerperiode",
+		"fieldtype": "Date",
+		"width": 100,
+	},
 ]
 
 
@@ -1537,6 +1549,9 @@ def get_grouped_payment_entry_rows(voucher_no, voucher_rows, filters):
 		row["Umsatz (ohne Soll/Haben-Kz)"] = to_datev_amount(flt(bank_row.get("Umsatz (ohne Soll/Haben-Kz)")))
 		row["Beleginfo - Art 2"] = None
 		row["Beleginfo - Inhalt 2"] = None
+		# No single invoice date either (GitLab #105)
+		row["Leistungsdatum"] = None
+		row["Datum Zuord. Steuerperiode"] = None
 		return [row]
 
 	rows = []
@@ -2380,11 +2395,22 @@ def get_payment_entry_params(filters):
 		, 'Buchungstag' as 'Beleginfo - Art 6'
 		, pe.reference_date as 'Beleginfo - Inhalt 6'
 		, '' as 'Fälligkeit'
+		-- The settled invoice's date; empty on the bank row and unallocated amounts (GitLab #105)
+		, COALESCE(ref_si.posting_date, ref_pi.posting_date) as 'Leistungsdatum'
+		, COALESCE(ref_si.posting_date, ref_pi.posting_date) as 'Datum Zuord. Steuerperiode'
 	"""
 
 	extra_joins = """
 		LEFT JOIN `tabPayment Entry` pe
 		ON gl.voucher_no = pe.name
+
+		LEFT JOIN `tabSales Invoice` ref_si
+		ON gl.against_voucher_type = 'Sales Invoice'
+		AND gl.against_voucher = ref_si.name
+
+		LEFT JOIN `tabPurchase Invoice` ref_pi
+		ON gl.against_voucher_type = 'Purchase Invoice'
+		AND gl.against_voucher = ref_pi.name
 	"""
 
 	extra_filters = """
@@ -2403,6 +2429,9 @@ def get_sales_invoice_params(filters):
 		, '' as 'Beleginfo - Inhalt 6'
 		-- DATEV allows no Fälligkeit on a Gutschrift (REW02890, GitLab #97)
 		, CASE WHEN si.is_return = 1 THEN NULL ELSE si.due_date END as 'Fälligkeit'
+		-- Leistungsdatum and Datum Zuord. Steuerperiode: the invoice date (GitLab #105)
+		, si.posting_date as 'Leistungsdatum'
+		, si.posting_date as 'Datum Zuord. Steuerperiode'
 	"""
 
 	extra_joins = """
@@ -2427,6 +2456,9 @@ def get_purchase_invoice_params(filters):
 		, pi.bill_date as 'Beleginfo - Inhalt 6'
 		-- DATEV allows no Fälligkeit on a Gutschrift (REW02890, GitLab #97)
 		, CASE WHEN pi.is_return = 1 THEN NULL ELSE pi.due_date END as 'Fälligkeit'
+		-- Leistungsdatum and Datum Zuord. Steuerperiode: the invoice date (GitLab #105)
+		, pi.posting_date as 'Leistungsdatum'
+		, pi.posting_date as 'Datum Zuord. Steuerperiode'
 	"""
 
 	extra_joins = """
@@ -2449,6 +2481,8 @@ def get_journal_entry_params(filters):
 		, '' as 'Beleginfo - Art 6'
 		, '' as 'Beleginfo - Inhalt 6'
 		, '' as 'Fälligkeit'
+		, '' as 'Leistungsdatum'
+		, '' as 'Datum Zuord. Steuerperiode'
 	"""
 
 	extra_joins = """
@@ -2472,6 +2506,8 @@ def get_generic_params(filters):
 		, '' as 'Beleginfo - Art 6'
 		, '' as 'Beleginfo - Inhalt 6'
 		, '' as 'Fälligkeit'
+		, '' as 'Leistungsdatum'
+		, '' as 'Datum Zuord. Steuerperiode'
 	"""
 	extra_joins = ""
 
