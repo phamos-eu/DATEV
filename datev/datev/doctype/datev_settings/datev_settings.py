@@ -39,8 +39,10 @@ class DATEVSettings(Document):
 				)
 			)
 
+		# Hidden and unused when opening entries are left out (GitLab #114)
 		if (
-			self.opening_against_account_number
+			self.opening_entries != "leave_out"
+			and self.opening_against_account_number
 			and len(self.opening_against_account_number) != self.account_number_length
 		):
 			throw(
