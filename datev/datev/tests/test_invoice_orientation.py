@@ -83,7 +83,7 @@ LIVE_INVOICE_MAPPING = mapping(
 
 
 class InvoiceExportCase(TestCase):
-	def export(self, vouchers, mappings=None, query_due_date=None, **filters):
+	def export(self, vouchers, mappings=None, query_due_date=None, debitor=DEBITOR, **filters):
 		gl_rows = [
 			gl_row(voucher_type, voucher.name, "Customer" if voucher_type == "Sales Invoice" else "Supplier")
 			for (voucher_type, _), voucher in vouchers.items()
@@ -98,7 +98,7 @@ class InvoiceExportCase(TestCase):
 		}
 
 		def party_number(party_type, **kwargs):
-			return DEBITOR if party_type == "Customer" else KREDITOR
+			return debitor if party_type == "Customer" else KREDITOR
 
 		with (
 			patch(f"{DATEV_MODULE}.get_transactions", return_value=gl_rows),
@@ -177,6 +177,17 @@ class TestFaelligkeit(InvoiceExportCase):
 			mappings={"Sales Invoice": {"Both": LIVE_INVOICE_MAPPING}},
 		)
 		self.assertEqual(str(rows[0]["Fälligkeit"]), "2026-12-31")
+
+	def test_customer_without_debitor_number_gets_no_due_date(self):
+		# No Debitor number: Konto falls back to the receivable account (GitLab #112)
+		rows = self.export(
+			{("Sales Invoice", "RG-6"): invoice("RG-6", "8300", "")},
+			mappings={"Sales Invoice": {"Both": LIVE_INVOICE_MAPPING}},
+			debitor="1410",
+			account_number_length=4,
+		)
+		self.assertEqual(self.summary(rows), [("1410", "8300", "S", "")])
+		self.assertIsNone(rows[0]["Fälligkeit"])
 
 	def test_return_gets_no_due_date_from_mapping(self):
 		rows = self.export(
@@ -261,14 +272,19 @@ class TestFaelligkeit(InvoiceExportCase):
 
 
 class TestClearFaelligkeitOffInvoiceSide(TestCase):
-	def row(self, party_type, sh, party_column=None):
+	def row(self, party_type, sh, party_column=None, party_no=DEBITOR, other_no="8300"):
 		row = {SH: sh, "Beleginfo - Art 3": party_type, "Fälligkeit": "2026-12-31"}
+		if party_column == GEGENKONTO:
+			row["Konto"], row[GEGENKONTO] = other_no, party_no
+		else:
+			row["Konto"], row[GEGENKONTO] = party_no, other_no
 		if party_column:
 			row["_datev_party_column"] = party_column
 		return row
 
-	def kept(self, row):
-		return clear_faelligkeit_off_invoice_side([row])[0]["Fälligkeit"] is not None
+	def kept(self, row, account_number_length=4):
+		filters = {"account_number_length": account_number_length}
+		return clear_faelligkeit_off_invoice_side([row], filters)[0]["Fälligkeit"] is not None
 
 	def test_invoice_side_keeps_due_date(self):
 		self.assertTrue(self.kept(self.row("Customer", "S")))
@@ -286,6 +302,22 @@ class TestClearFaelligkeitOffInvoiceSide(TestCase):
 	def test_rows_without_customer_or_supplier_keep_due_date(self):
 		self.assertTrue(self.kept(self.row(None, "S")))
 		self.assertTrue(self.kept(self.row("Employee", "S")))
+		# The Personenkonto may sit on either side
+		self.assertTrue(self.kept(self.row(None, "S", party_no="8300", other_no=DEBITOR)))
+
+	def test_sachkonto_drops_due_date(self):
+		# REW02418: DATEV keeps open items on Personenkonten only (GitLab #112)
+		self.assertFalse(self.kept(self.row("Customer", "S", party_no="1410")))
+		self.assertFalse(self.kept(self.row("Supplier", "S", party_column=GEGENKONTO, party_no="1600")))
+		self.assertFalse(self.kept(self.row(None, "S", party_no="1410")))
+
+	def test_customer_is_judged_by_its_own_column(self):
+		# Debitor number missing; a Personenkonto on the other side is not the invoice party
+		self.assertFalse(self.kept(self.row("Customer", "S", party_no="1410", other_no=KREDITOR)))
+
+	def test_account_number_length_comes_from_settings(self):
+		# A 5-digit Sachkontenlänge makes 10035 a Sachkonto
+		self.assertFalse(self.kept(self.row("Customer", "S", party_no="10035"), account_number_length=5))
 
 
 class TestKeepSollHabenWithPersonenkonto(TestCase):

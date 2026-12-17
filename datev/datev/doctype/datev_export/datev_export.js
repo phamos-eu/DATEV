@@ -13,7 +13,7 @@ frappe.ui.form.on("DATEV Export", {
 		if (frm.doc.master_data_warnings) {
 			frm.dashboard.set_headline_alert(
 				__(
-					"Some Customers or Suppliers have no Debitor/Kreditor number and are missing from the master data files. See Master Data Warnings."
+					"This export has points to check before you send it to DATEV. See Master Data Warnings."
 				),
 				"orange"
 			);

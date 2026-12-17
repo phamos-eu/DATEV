@@ -39,8 +39,10 @@ class DATEVSettings(Document):
 				)
 			)
 
+		# Hidden and unused when opening entries are left out (GitLab #114)
 		if (
-			self.opening_against_account_number
+			self.opening_entries != "leave_out"
+			and self.opening_against_account_number
 			and len(self.opening_against_account_number) != self.account_number_length
 		):
 			throw(
@@ -60,6 +62,9 @@ class DATEVSettings(Document):
 
 		if self.payment_belegfeld_1 not in {"payment_entry", "invoice", None, ""}:
 			throw(_("Belegfeld 1 on Payment Lines must be payment_entry or invoice."))
+
+		if self.credit_note_belegfeld_1 not in {"credit_note", "original_invoice", None, ""}:
+			throw(_("Belegfeld 1 on Credit Notes must be credit_note or original_invoice."))
 
 		for fieldname in ("steuernummer_field", "ust_idnr_field"):
 			value = self.get(fieldname)

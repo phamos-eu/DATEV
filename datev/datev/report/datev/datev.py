@@ -9,6 +9,7 @@ Provide a report and downloadable CSV according to the German DATEV format.
 
 import json
 import re
+from collections import Counter
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -17,6 +18,7 @@ from erpnext.accounts.utils import get_fiscal_year
 from erpnext.stock.get_item_details import NOT_APPLICABLE_TAX
 from frappe import _
 from frappe.utils import cint, cstr, escape_html, flt
+from frappe.utils.caching import request_cache
 
 from datev.datev.duo import enqueue_belege_package, link_belege, set_export_belege
 from datev.datev.kost import (
@@ -57,6 +59,20 @@ PARTY_ACCOUNT_TYPES = frozenset({"Receivable", "Payable"})
 # Party-less multi-row Journal Entry: the other rows book against one of these (GitLab #108)
 ANCHOR_ROOT_TYPES = frozenset({"Asset", "Liability"})
 
+# Remarks ERPNext writes itself, in English or German (GitLab #116): the placeholder,
+# the Payment Entry text ("Amount EUR 10.0 paid to …") and the Purchase Invoice bill text
+ERPNEXT_PLACEHOLDER_REMARK = r"(?:No Remarks|Keine Anmerkungen)"
+ERPNEXT_DEFAULT_REMARK_PATTERN = re.compile(
+	r"^\s*(?:"
+	rf"{ERPNEXT_PLACEHOLDER_REMARK}\s*$"
+	r"|(?:Amount|Betrag) [A-Z]{3} -?\d"
+	r"|(?:Against Supplier Invoice|Gegen Lieferantenrechnung) "
+	r")",
+	re.IGNORECASE,
+)
+ERPNEXT_PLACEHOLDER_REMARK_PATTERN = re.compile(rf"^\s*{ERPNEXT_PLACEHOLDER_REMARK}?\s*$", re.IGNORECASE)
+BUCHUNGSTEXT_MAX_LENGTH = Transactions.MAX_LENGTHS["Buchungstext"]
+
 EXPORT_MODE_CONSULTANT = "consultant_booking"
 
 AMOUNT_BASIS_NET = "net"
@@ -67,6 +83,11 @@ PAYMENT_LINES_PER_INVOICE = "per_invoice"
 PAYMENT_LINES_PER_PAYMENT = "per_payment"
 PAYMENT_BELEGFELD_PAYMENT_ENTRY = "payment_entry"
 PAYMENT_BELEGFELD_INVOICE = "invoice"
+# DATEV Settings "Belegfeld 1 on Credit Notes" (GitLab #113)
+CREDIT_NOTE_BELEGFELD_CREDIT_NOTE = "credit_note"
+CREDIT_NOTE_BELEGFELD_ORIGINAL_INVOICE = "original_invoice"
+# Payment Entry references DATEV OPOS can match; others (orders) are advances (GitLab #113)
+SPLIT_REFERENCE_DOCTYPES = frozenset({"Sales Invoice", "Purchase Invoice", "Journal Entry"})
 
 # DATEV Settings "Include Cancelled Vouchers" / "Storno Rows" (GitLab #106)
 STORNO_MODE_GENERALUMKEHR = "generalumkehr"
@@ -79,6 +100,10 @@ STEUERNUMMER_KEY = "_steuernummer"
 UST_IDNR_KEY = "_ust_idnr"
 # Remark ERPNext writes on the GL rows that reverse a voucher (make_reverse_gl_entries)
 ERPNEXT_REVERSAL_REMARK = "On cancellation of "
+
+# DATEV Settings "Opening Entries" (GitLab #114)
+OPENING_ENTRIES_EXPORT = "export"
+OPENING_ENTRIES_LEAVE_OUT = "leave_out"
 
 # DATEV Settings "Disabled Customers/Suppliers" (GitLab #76)
 DISABLED_PARTY_EXPORT = "export"
@@ -242,7 +267,7 @@ def execute(filters=None):
 	if filters and validate(filters):
 		filters.update(get_datev_export_filter_values(filters.get("company")))
 		transactions = prepare_buchungsstapel_transactions(filters)
-		length = frappe.db.get_value("DATEV Settings", filters.get("company"), "account_number_length")
+		length = filters.get("account_number_length")
 		wrong = get_account_numbers_with_wrong_length(transactions, length)
 		if wrong:
 			message = '<div class="alert alert-warning">{}</div>'.format(
@@ -301,11 +326,16 @@ def get_datev_export_filter_values(company):
 		"umsatz_decimal_separator": UMSATZ_DECIMAL_COMMA,
 		"payment_line_mode": settings.get("payment_line_mode") or PAYMENT_LINES_PER_INVOICE,
 		"payment_belegfeld_1": settings.get("payment_belegfeld_1") or PAYMENT_BELEGFELD_PAYMENT_ENTRY,
+		"opening_entries": settings.get("opening_entries") or OPENING_ENTRIES_EXPORT,
+		"credit_note_belegfeld_1": settings.get("credit_note_belegfeld_1")
+		or CREDIT_NOTE_BELEGFELD_CREDIT_NOTE,
 		"include_cancelled": cint(settings.get("include_cancelled")),
 		"storno_mode": settings.get("storno_mode") or STORNO_MODE_GENERALUMKEHR,
 		"steuernummer_field": settings.get("steuernummer_field"),
 		"ust_idnr_field": settings.get("ust_idnr_field"),
 		"disabled_party_mode": settings.get("disabled_party_mode") or DISABLED_PARTY_EXPORT,
+		# Tells Personenkonten from Sachkonten, also in the report preview (GitLab #112)
+		"account_number_length": cint(settings.get("account_number_length")) or 4,
 	}
 
 
@@ -337,9 +367,11 @@ def prepare_buchungsstapel_transactions(filters):
 	transactions = apply_buchungsstapel_mapping(transactions, filters)
 	transactions = keep_soll_haben_with_personenkonto(transactions)
 	# After mapping and the S/H follow-up, so the final S/H decides
-	transactions = clear_faelligkeit_off_invoice_side(transactions)
+	transactions = clear_faelligkeit_off_invoice_side(transactions, filters)
 	# After mapping: mapping finds the voucher by Belegfeld 1
 	transactions = apply_payment_entry_belegfeld_1(transactions, filters)
+	# After grouping and mapping, so a mapped Buchungstext stays (GitLab #116)
+	transactions = replace_default_buchungstext(transactions)
 	# After grouping and mapping, so neither can bring the BU back
 	transactions = clear_automatic_account_bu_schluessel(transactions, filters)
 	# After mapping, which may set a Beleglink of its own; before the Storno rows,
@@ -408,9 +440,14 @@ def keep_soll_haben_with_personenkonto(transactions):
 	return transactions
 
 
-def clear_faelligkeit_off_invoice_side(transactions):
+def clear_faelligkeit_off_invoice_side(transactions, filters=None):
 	"""
-	Drop the Fälligkeit where the Personenkonto is not on the invoice side (GitLab #97).
+	Drop the Fälligkeit where no Personenkonto is on the invoice side (GitLab #97, #112).
+
+	DATEV keeps open items only on Personenkonten. A row that books no
+	Personenkonto, e.g. an invoice of a Customer without Debitor number that falls
+	back to the receivable account (1410), loses its Fälligkeit; DATEV would
+	discard it with REW02418 anyway.
 
 	DATEV reads Debitor Soll / Kreditor Haben as an invoice and the other side as
 	a Gutschrift or payment, which may carry no Fälligkeit (REW02890). Deciding
@@ -419,24 +456,144 @@ def clear_faelligkeit_off_invoice_side(transactions):
 
 	S/H refers to Konto, so it is read the other way round when the Personenkonto
 	sits on Gegenkonto. Raw GL rows (GL mirror, ungrouped vouchers) book the party
-	account on Konto. Rows without a Customer/Supplier keep their Fälligkeit.
+	account on Konto. Rows without a Customer/Supplier keep their Fälligkeit as
+	long as Konto or Gegenkonto is a Personenkonto.
 	"""
+	account_number_length = cint((filters or {}).get("account_number_length")) or 4
 	for row in transactions:
 		if not row.get("Fälligkeit"):
 			continue
 
+		party_column = row.get("_datev_party_column") or "Konto"
 		invoice_side = INVOICE_SIDE_BY_PARTY_TYPE.get(row.get("Beleginfo - Art 3"))
+		# A Customer/Supplier row is judged by its own column, any other row by both
+		columns = [party_column] if invoice_side else ACCOUNT_MAP_COLUMNS
+		if not any(is_personenkonto(row.get(column), account_number_length) for column in columns):
+			row["Fälligkeit"] = None
+			continue
+
 		if not invoice_side:
 			continue
 
 		party_side = row.get("Soll/Haben-Kennzeichen")
-		if (row.get("_datev_party_column") or "Konto") != "Konto":
+		if party_column != "Konto":
 			party_side = "H" if party_side == "S" else "S"
 
 		if party_side != invoice_side:
 			row["Fälligkeit"] = None
 
 	return transactions
+
+
+def is_personenkonto(account_number, account_number_length):
+	"""Debitor/Kreditor numbers are longer than a Sachkonto (DATEV header field #14)."""
+	return len(cstr(account_number).strip()) > account_number_length
+
+
+def replace_default_buchungstext(transactions):
+	"""
+	Replace ERPNext's own remarks in the Buchungstext with party name and document (GitLab #116).
+
+	"No Remarks", "Amount EUR 169.5 paid to L-0032 Transaction reference no …" or
+	"Against Supplier Invoice …" tell the Steuerberater nothing and show the
+	internal party ID. A remark a user wrote, or a text a DATEV Mapping set, stays.
+	Invoices get the party name, Purchase Invoices also the supplier's bill number;
+	payments get the party name and the settled document (for a Purchase Invoice
+	its bill number). Rows without a party only lose the "No Remarks" placeholder.
+	"""
+	rows = [row for row in transactions if is_erpnext_default_remark(row.get("Buchungstext"))]
+	if not rows:
+		return transactions
+
+	party_names = get_party_names(rows)
+	bill_numbers = get_purchase_invoice_bill_numbers(
+		{get_buchungstext_reference(row) for row in rows} - {None}
+	)
+	for row in rows:
+		party = (row.get("Beleginfo - Art 3"), row.get("Beleginfo - Inhalt 3"))
+		if not party[1]:
+			# Without a party ERPNext's text is all there is (an Internal Transfer
+			# names both accounts); only the placeholder goes
+			if ERPNEXT_PLACEHOLDER_REMARK_PATTERN.match(cstr(row.get("Buchungstext"))):
+				row["Buchungstext"] = ""
+			continue
+
+		if row.get("Beleginfo - Art 1") == "Purchase Invoice":
+			document = row.get("Beleginfo - Inhalt 5")
+		else:
+			reference = get_buchungstext_reference(row)
+			document = bill_numbers.get(reference) or reference
+
+		row["Buchungstext"] = make_buchungstext(party_names.get(party) or party[1], document)
+
+	return transactions
+
+
+def is_erpnext_default_remark(text):
+	return not cstr(text).strip() or bool(ERPNEXT_DEFAULT_REMARK_PATTERN.match(cstr(text)))
+
+
+def get_buchungstext_reference(row):
+	"""The document a payment row settles, if any."""
+	if row.get("Beleginfo - Art 1") != "Payment Entry":
+		return None
+	reference = row.get("_datev_payment_reference") or row.get("Beleginfo - Inhalt 2")
+	if not reference or reference == row.get("Beleginfo - Inhalt 1"):
+		return None
+	return reference
+
+
+def make_buchungstext(name, document):
+	"""
+	"<name> <document>" in at most 60 characters.
+
+	The document number is what the Steuerberater matches the Beleg with, so a
+	long name is shortened and the number kept whole.
+	"""
+	name = clean_buchungstext_part(name)
+	document = clean_buchungstext_part(document)
+	if not document:
+		return cut_text(name, BUCHUNGSTEXT_MAX_LENGTH)
+
+	room = BUCHUNGSTEXT_MAX_LENGTH - len(document) - 1
+	if not name or room <= 0:
+		return cut_text(document, BUCHUNGSTEXT_MAX_LENGTH)
+
+	return f"{cut_text(name, room)} {document}"
+
+
+def clean_buchungstext_part(value):
+	return " ".join(cstr(value).split())
+
+
+def get_party_names(rows):
+	"""{(party_type, party): customer_name / supplier_name} for the rows' parties."""
+	names = {}
+	for party_type, name_field in (("Customer", "customer_name"), ("Supplier", "supplier_name")):
+		parties = {
+			row.get("Beleginfo - Inhalt 3") for row in rows if row.get("Beleginfo - Art 3") == party_type
+		}
+		parties.discard(None)
+		if not parties:
+			continue
+		for party in frappe.get_all(
+			party_type, filters={"name": ["in", list(parties)]}, fields=["name", name_field]
+		):
+			names[(party_type, party.name)] = party.get(name_field)
+	return names
+
+
+def get_purchase_invoice_bill_numbers(names):
+	"""{Purchase Invoice: bill_no} for the given names that have one."""
+	if not names:
+		return {}
+	return {
+		row.name: row.bill_no
+		for row in frappe.get_all(
+			"Purchase Invoice", filters={"name": ["in", list(names)]}, fields=["name", "bill_no"]
+		)
+		if row.bill_no
+	}
 
 
 def clear_automatic_account_bu_schluessel(transactions, filters):
@@ -611,12 +768,39 @@ def collect_used_master_data(transactions, filters):
 		)
 		for number in orphans
 	]
+	warnings += get_invoice_total_gap_warnings(transactions)
 
 	return {
 		"parties": {party_type: sorted(names) for party_type, names in parties.items()},
 		"account_numbers": sorted(numbers - party_numbers - set(orphans)),
 		"warnings": warnings,
 	}
+
+
+def get_invoice_total_gap_warnings(transactions):
+	"""Invoices whose export rows miss the invoice total, once per invoice (GitLab #117)."""
+	warnings = []
+	seen = set()
+	for row in transactions:
+		gap = row.get("_datev_total_gap")
+		# A Storno row copies the flagged row; the invoice is listed once
+		if not gap or gap["voucher"] in seen:
+			continue
+
+		seen.add(gap["voucher"])
+		voucher_type, voucher_no = gap["voucher"]
+		warnings.append(
+			_(
+				"{0} {1}: the export rows add up to {2}, not {3} ({4}). Check the DATEV account and tax of its items."
+			).format(
+				_(voucher_type),
+				escape_html(voucher_no),
+				frappe.format_value(gap["rows_total"], {"fieldtype": "Currency"}),
+				frappe.format_value(gap["expected"], {"fieldtype": "Currency"}),
+				_(gap["total_label"]),
+			)
+		)
+	return warnings
 
 
 def get_personenkonto_sql(party_account_alias, account_alias):
@@ -849,6 +1033,8 @@ def create_datev_export(company, from_date, to_date, voucher_type=None, remarks=
 			"voucher_type": voucher_type or "",
 			"export_mode": EXPORT_MODE_CONSULTANT,
 			"invoice_amount_basis": settings.get("invoice_amount_basis"),
+			# Never empty on the record: an empty setting exports, so it says export
+			"opening_entries": settings.get("opening_entries") or OPENING_ENTRIES_EXPORT,
 			"include_cancelled": settings.get("include_cancelled"),
 			"storno_mode": settings.get("storno_mode") if settings.get("include_cancelled") else "",
 			"status": "Generated",
@@ -1089,6 +1275,7 @@ def get_grouped_invoice_rows(voucher_type, voucher_no, voucher_rows, filters):
 	base_row = get_invoice_base_row(voucher_rows)
 	party_konto = get_invoice_party_konto(voucher_type, voucher_doc, base_row, filters)
 	tax_accounts = get_invoice_tax_accounts(voucher_doc)
+	invoice_item_taxes = get_invoice_level_item_taxes(voucher_doc)
 	grouped_rows = {}
 	group_tax_rates = {}
 
@@ -1102,12 +1289,19 @@ def get_grouped_invoice_rows(voucher_type, voucher_no, voucher_rows, filters):
 		if amount == 0:
 			continue
 
-		bu_schluessel = item.get("custom_bu_schlussel") or ""
-		tax_grouping_key = get_invoice_item_tax_grouping_key(item)
+		# Items without an Item Tax Template: rate and tax accounts as ERPNext computed them
+		# per item row; None when the invoice has no such rows (GitLab #117)
+		invoice_tax = None if item.get("item_tax_template") else invoice_item_taxes.get(item.get("name"))
+
+		bu_schluessel = item.get("custom_bu_schlussel") or get_invoice_tax_bu_schluessel(invoice_tax)
+		tax_grouping_key = get_invoice_item_tax_grouping_key(item, invoice_tax)
 		# Items of different spheres (or other KOST values) stay apart (GitLab #83)
 		group_key = (item_konto, tax_grouping_key, get_kost_grouping_key(item, filters))
 		# The grouping key holds the item tax rate, so one group has one rate
-		group_tax_rates.setdefault(group_key, get_invoice_item_tax_rate_total(item, tax_accounts))
+		group_tax_rates.setdefault(
+			group_key,
+			invoice_tax["rate"] if invoice_tax else get_invoice_item_tax_rate_total(item, tax_accounts),
+		)
 
 		if group_key not in grouped_rows:
 			grouped_rows[group_key] = make_grouped_invoice_row(
@@ -1121,7 +1315,8 @@ def get_grouped_invoice_rows(voucher_type, voucher_no, voucher_rows, filters):
 			set_kost_values(grouped_rows[group_key], item, filters)
 			continue
 
-		existing_amount = Decimal(str(grouped_rows[group_key]["Umsatz (ohne Soll/Haben-Kz)"]))
+		# Signed: Umsatz holds the absolute value, a return's lines are negative (GitLab #115)
+		existing_amount = get_invoice_row_signed_amount(voucher_type, grouped_rows[group_key])
 		total_amount = existing_amount + amount
 		grouped_rows[group_key]["Umsatz (ohne Soll/Haben-Kz)"] = abs(total_amount)
 		grouped_rows[group_key]["Soll/Haben-Kennzeichen"] = get_grouped_invoice_amount_indicator(
@@ -1137,10 +1332,77 @@ def get_grouped_invoice_rows(voucher_type, voucher_no, voucher_rows, filters):
 
 	if grouped_rows:
 		rows = list(grouped_rows.values())
+		if (filters or {}).get("invoice_amount_basis") == AMOUNT_BASIS_GROSS:
+			match_invoice_rows_to_grand_total(voucher_type, voucher_doc, rows)
+		# After the cent matching: what is left is a real gap (GitLab #117)
+		flag_invoice_total_gap(voucher_type, voucher_doc, rows, filters)
 		rows.extend(get_invoice_settlement_rows(voucher_type, voucher_doc, base_row, party_konto, filters))
+		set_credit_note_offset_invoice(voucher_doc, base_row, rows)
 		return rows
 
 	return voucher_rows
+
+
+def match_invoice_rows_to_grand_total(voucher_type, voucher_doc, rows):
+	"""
+	Put the rounding gap between the gross item rows and the invoice total on the largest row.
+
+	Each group (account, tax key, KOST) is rounded to gross on its own, while
+	ERPNext rounds the tax once per tax row. Several groups can then miss
+	base_grand_total by a cent, and an Is Paid or payment row for the grand
+	total leaves 0,01 open in DATEV OPOS (GitLab #115). A gap of more than a
+	cent per item means something else is missing (e.g. a charge without item
+	account) and is left alone.
+	"""
+	grand_total = voucher_doc.get("base_grand_total")
+	if grand_total in (None, "") or not rows:
+		return rows
+
+	signed = [get_invoice_row_signed_amount(voucher_type, row) for row in rows]
+	gap = to_datev_amount(grand_total) - sum(signed)
+	max_gap = Decimal("0.01") * max(1, len(voucher_doc.get("items") or []))
+	if not gap or abs(gap) > max_gap:
+		return rows
+
+	# max() keeps the first of equal rows, so the result is the same on every export
+	index = max(range(len(rows)), key=lambda i: abs(signed[i]))
+	amount = signed[index] + gap
+	rows[index]["Umsatz (ohne Soll/Haben-Kz)"] = abs(amount)
+	rows[index]["Soll/Haben-Kennzeichen"] = get_grouped_invoice_amount_indicator(voucher_type, amount)
+	return rows
+
+
+def flag_invoice_total_gap(voucher_type, voucher_doc, rows, filters):
+	"""
+	Mark the first row when the invoice's item rows miss the invoice total (GitLab #117).
+
+	Items without a DATEV account are left out of the export, and so are
+	charges and tax the export cannot assign to an item. A rounding difference
+	(0,01 per item) is no gap. The DATEV Export lists flagged invoices as warnings.
+	"""
+	gross = (filters or {}).get("invoice_amount_basis") == AMOUNT_BASIS_GROSS
+	expected = voucher_doc.get("base_grand_total" if gross else "base_net_total")
+	if expected in (None, "") or not rows:
+		return
+
+	expected = to_datev_amount(expected)
+	rows_total = sum(get_invoice_row_signed_amount(voucher_type, row) for row in rows)
+	if abs(expected - rows_total) <= Decimal("0.01") * max(1, len(voucher_doc.get("items") or [])):
+		return
+
+	rows[0]["_datev_total_gap"] = {
+		"voucher": (voucher_type, voucher_doc.get("name")),
+		"rows_total": rows_total,
+		"expected": expected,
+		"total_label": "Grand Total" if gross else "Net Total",
+	}
+
+
+def get_invoice_row_signed_amount(voucher_type, row):
+	"""Item row amount with the invoice's sign: positive on the invoice side, negative on a return."""
+	amount = Decimal(str(row.get("Umsatz (ohne Soll/Haben-Kz)") or 0))
+	invoice_indicator = get_grouped_invoice_amount_indicator(voucher_type, Decimal("1"))
+	return amount if row.get("Soll/Haben-Kennzeichen") == invoice_indicator else -amount
 
 
 # DATEV Buchungsstapel field 40 "EU-Land u. UStID (Bestimmung)"
@@ -1225,6 +1487,23 @@ def normalize_eu_vat_id(value):
 		return None
 	# DATEV field 40 takes at most 15 characters
 	return number[:15]
+
+
+def set_credit_note_offset_invoice(voucher_doc, base_row, rows):
+	"""
+	Remember the invoice a credit note reduces, for "Belegfeld 1 on Credit Notes" (GitLab #113).
+
+	Only when ERPNext books the credit note against that invoice: its party GL
+	row names the original in against_voucher. A return that keeps its own
+	outstanding (Update Outstanding for Self) names itself and is left alone.
+	"""
+	offset_invoice = base_row.get("Beleginfo - Inhalt 2")
+	if not cint(voucher_doc.get("is_return")) or offset_invoice in (None, "", voucher_doc.name):
+		return rows
+
+	for row in rows:
+		row["_datev_offset_invoice"] = offset_invoice
+	return rows
 
 
 def get_invoice_base_row(voucher_rows):
@@ -1362,16 +1641,88 @@ def get_invoice_item_tax_rate_total(item, tax_accounts=None):
 	return total_rate
 
 
-def get_invoice_item_tax_grouping_key(item):
+def get_invoice_item_tax_grouping_key(item, invoice_tax=None):
 	parts = []
 	for fieldname in ("item_tax_template", "item_tax_rate", "custom_bu_schlussel"):
 		value = item.get(fieldname)
-		if value in (None, "", {}, []):
+		if value in (None, "", {}, [], "{}"):
 			continue
 
 		parts.append("{}:{}".format(fieldname, normalize_invoice_grouping_value(value)))
 
+	if invoice_tax:
+		# Items taxed on the invoice level: one row per tax rate (GitLab #117)
+		parts.append("invoice_tax:{}".format(invoice_tax["key"]))
+
 	return "|".join(parts)
+
+
+def parse_tax_rate(rate):
+	"""A tax rate as Decimal, or None for an empty rate or ERPNext v16's "N/A"."""
+	if rate in (None, "", NOT_APPLICABLE_TAX):
+		return None
+
+	return Decimal(str(rate).replace(",", "."))
+
+
+def get_invoice_level_item_taxes(voucher_doc):
+	"""
+	Tax rate per item row from the invoice's Taxes and Charges table (GitLab #117).
+
+	ERPNext v16 stores which item row each tax row taxed at which rate in the
+	invoice's Item Wise Tax Detail table (`item_wise_tax_details`). New v16
+	invoices also copy the invoice's tax rates into `item_tax_rate`, but
+	invoices migrated from v15 keep an empty `item_tax_rate`: for items without
+	an Item Tax Template only this table holds their own rate. Only "On Net Total" rows give a percentage
+	of the item's net ("On Item Quantity" stores an amount per unit, the
+	"Previous Row" types a percentage of another row). Valuation-only rows (no
+	tax posting), rows without account and zero rates are skipped; Deduct rows
+	subtract. Returns {item row name: {"rate", "accounts", "key"}}.
+	"""
+	tax_rows = {
+		row.get("name"): row
+		for row in voucher_doc.get("taxes") or []
+		if row.get("account_head")
+		and row.get("charge_type") == "On Net Total"
+		and row.get("category") != "Valuation"
+	}
+
+	taxes = {}
+	for detail in voucher_doc.get("item_wise_tax_details") or []:
+		tax_row = tax_rows.get(detail.get("tax_row"))
+		rate = parse_tax_rate(detail.get("rate"))
+		if not tax_row or not rate or not detail.get("item_row"):
+			continue
+
+		sign = Decimal("-1") if tax_row.get("add_deduct_tax") == "Deduct" else Decimal("1")
+		entry = taxes.setdefault(detail.get("item_row"), {"rate": Decimal("0"), "accounts": set()})
+		entry["rate"] += sign * rate
+		entry["accounts"].add(tax_row.get("account_head"))
+
+	for entry in taxes.values():
+		entry["key"] = "{}:{}".format(
+			normalize_tax_rate_key(entry["rate"]), ",".join(sorted(entry["accounts"]))
+		)
+
+	return taxes
+
+
+def get_invoice_tax_bu_schluessel(invoice_tax):
+	"""
+	BU-Schlüssel for an item taxed on the invoice level, from its tax accounts (GitLab #117).
+
+	Taken from the Item Tax Templates that use the same tax account(s), and
+	only when they all agree on one BU-Schlüssel. Otherwise left empty.
+	"""
+	if not invoice_tax:
+		return ""
+
+	bu_by_account = get_item_tax_template_bu_schluessel_by_account()
+	candidates = set()
+	for account in invoice_tax["accounts"]:
+		candidates |= bu_by_account.get(account) or set()
+
+	return next(iter(candidates)) if len(candidates) == 1 else ""
 
 
 def normalize_invoice_grouping_value(value):
@@ -1528,6 +1879,8 @@ def get_grouped_payment_entry_rows(voucher_no, voucher_rows, filters):
 	if not party_rows or len(other_rows) != 1:
 		return voucher_rows
 
+	# A payment reconciled afterwards: its GL names no invoice (GitLab #113)
+	party_rows = split_unreferenced_party_row(voucher_doc, party_rows)
 	bank_row = other_rows[0]
 	if len(party_rows) > 1 and not payment_party_rows_settle_bank_row(voucher_doc, party_rows, bank_row):
 		return voucher_rows
@@ -1569,6 +1922,129 @@ def get_grouped_payment_entry_rows(voucher_no, voucher_rows, filters):
 		rows.append(row)
 
 	return rows
+
+
+def split_unreferenced_party_row(voucher_doc, party_rows):
+	"""
+	Rebuild the party row a reconciliation left without a reference (GitLab #113).
+
+	Reconciling a payment afterwards (Payment Reconciliation) updates its
+	references and the Payment Ledger, but not its GL Entries (see
+	erpnext.accounts.utils.reconcile_against_document). The party GL row then
+	names no invoice: no Belegfeld 1 for DATEV OPOS, no Beleglink, no
+	Leistungsdatum. That row becomes one row per reference no other party row
+	names, with Beleginfo - Art 2 / Inhalt 2 set; an unallocated rest keeps a
+	row of its own. Each row copies the GL row, so KOST and accounts stay.
+
+	Company currency only, invoices and Journal Entries only (orders are
+	advances), and only when the references fit into the row. The split
+	follows the live Payment Entry: unreconciling it changes a re-export.
+	"""
+	# Separate advance accounts: reconciling posts new GL entries, nothing to rebuild
+	if cint(voucher_doc.get("book_advance_payments_in_separate_party_account")):
+		return party_rows
+
+	unreferenced = [row for row in party_rows if not get_party_row_reference(row, voucher_doc.name)]
+	if len(unreferenced) != 1:
+		return party_rows
+
+	references = voucher_doc.get("references") or []
+	if any(reference.get("reference_doctype") not in SPLIT_REFERENCE_DOCTYPES for reference in references):
+		return party_rows
+
+	# A reference with a GL row of its own was allocated when the payment was made.
+	# ERPNext writes one party GL row per reference row, so each GL row covers one
+	# reference of that name: a later reconciliation with the same invoice still splits.
+	gl_references = Counter(get_party_row_reference(row, voucher_doc.name) for row in party_rows)
+	open_references = []
+	for reference in references:
+		if gl_references[reference.get("reference_name")]:
+			gl_references[reference.get("reference_name")] -= 1
+		elif flt(reference.get("allocated_amount")):
+			open_references.append(reference)
+	references = open_references
+	if not references:
+		return party_rows
+
+	company_currency = frappe.get_cached_value("Company", voucher_doc.company, "default_currency")
+	if voucher_doc.get("party_account_currency") not in (None, "", company_currency):
+		return party_rows
+
+	party_row = unreferenced[0]
+	total = get_payment_party_row_signed_amount(voucher_doc, party_row)
+	party_account_type = frappe.get_cached_value("Party Type", voucher_doc.party_type, "account_type")
+	amounts = [
+		get_reference_signed_amount(voucher_doc, reference, party_account_type) for reference in references
+	]
+	rest = total - sum(amounts)
+	# Each allocation is rounded on its own: a cent of difference goes to the last
+	# reference, so the rows still add up to the bank amount
+	if abs(rest) <= Decimal("0.01"):
+		amounts[-1] += rest
+		rest = Decimal("0")
+	if total <= 0 or rest < 0:
+		return party_rows
+
+	# total > 0: the GL row runs in the payment's own direction
+	normal_indicator = party_row.get("Soll/Haben-Kennzeichen")
+	other_indicator = "S" if normal_indicator == "H" else "H"
+
+	def make_row(amount, reference=None):
+		row = dict(party_row)
+		row["Umsatz (ohne Soll/Haben-Kz)"] = abs(amount)
+		row["Soll/Haben-Kennzeichen"] = normal_indicator if amount > 0 else other_indicator
+		row["Beleginfo - Art 2"] = reference.get("reference_doctype") if reference else None
+		row["Beleginfo - Inhalt 2"] = reference.get("reference_name") if reference else None
+		# The settled invoice's date, as the query gives a referenced GL row (GitLab #105)
+		invoice_date = get_reference_invoice_date(reference)
+		row["Leistungsdatum"] = invoice_date
+		row["Datum Zuord. Steuerperiode"] = invoice_date
+		return row
+
+	split_rows = [make_row(amount, reference) for reference, amount in zip(references, amounts, strict=True)]
+	if rest:
+		split_rows.append(make_row(rest))
+
+	rows = []
+	for row in party_rows:
+		rows.extend(split_rows if row is party_row else [row])
+	return rows
+
+
+def get_party_row_reference(row, voucher_no):
+	"""The document a party GL row settles, or None when it names only the payment itself."""
+	reference = row.get("Beleginfo - Inhalt 2")
+	return reference if reference and reference != voucher_no else None
+
+
+def get_reference_signed_amount(voucher_doc, reference, party_account_type):
+	"""
+	Allocated amount of one reference, positive in the payment's own direction.
+
+	A credit note normally runs against the payment (negative). A refund, a
+	Pay entry to a customer against a credit note or a Receive entry from a
+	supplier against a debit note, is booked by ERPNext in the payment's own
+	direction (see PaymentEntry.add_party_gl_entries), so it counts positive.
+	"""
+	amount = to_datev_amount(flt(reference.get("allocated_amount")))
+	is_refund = (
+		amount < 0
+		and reference.get("reference_doctype") in ("Sales Invoice", "Purchase Invoice")
+		and (
+			(party_account_type == "Receivable" and voucher_doc.payment_type == "Pay")
+			or (party_account_type == "Payable" and voucher_doc.payment_type == "Receive")
+		)
+	)
+	return abs(amount) if is_refund else amount
+
+
+def get_reference_invoice_date(reference):
+	"""Posting date of a referenced invoice; None for a Journal Entry or the rest row."""
+	if not reference or reference.get("reference_doctype") not in ("Sales Invoice", "Purchase Invoice"):
+		return None
+	return frappe.db.get_value(
+		reference.get("reference_doctype"), reference.get("reference_name"), "posting_date"
+	)
 
 
 def make_payment_entry_row(party_row, konto, gegenkonto):
@@ -1629,15 +2105,22 @@ def apply_payment_entry_belegfeld_1(transactions, filters):
 	Put the settled invoice number into Belegfeld 1 when DATEV Settings ask for it.
 
 	Lets DATEV OPOS match payment and open item. The Payment Entry number stays
-	in Beleginfo - Inhalt 1.
+	in Beleginfo - Inhalt 1. A credit note booked against its original invoice
+	gets that invoice's number the same way when "Belegfeld 1 on Credit Notes"
+	says so (GitLab #113); its own number stays in Beleginfo - Inhalt 1.
 	"""
-	if filters.get("payment_belegfeld_1") != PAYMENT_BELEGFELD_INVOICE:
+	use_payment_reference = filters.get("payment_belegfeld_1") == PAYMENT_BELEGFELD_INVOICE
+	use_offset_invoice = filters.get("credit_note_belegfeld_1") == CREDIT_NOTE_BELEGFELD_ORIGINAL_INVOICE
+	if not use_payment_reference and not use_offset_invoice:
 		return transactions
 
 	for row in transactions:
-		reference = row.get("_datev_payment_reference")
+		reference = use_payment_reference and row.get("_datev_payment_reference")
+		offset_invoice = use_offset_invoice and row.get("_datev_offset_invoice")
 		if reference:
 			row["Belegfeld 1"] = reference
+		elif offset_invoice:
+			row["Belegfeld 1"] = offset_invoice
 
 	return transactions
 
@@ -2497,7 +2980,9 @@ def get_item_tax_template_accounts():
 	return set(build_item_tax_template_bu_schluessel_by_account(include_blank=True))
 
 
+@request_cache
 def get_item_tax_template_bu_schluessel_by_account():
+	# Once per request: invoices without Item Tax Template ask for it per item (GitLab #117)
 	return build_item_tax_template_bu_schluessel_by_account(include_blank=False)
 
 
@@ -2814,6 +3299,7 @@ def run_query(filters, extra_fields, extra_joins, extra_filters, as_dict=1):
 		AND DATE(gl.posting_date) >= %(from_date)s
 		AND DATE(gl.posting_date) <= %(to_date)s
 		{cancelled_filter}
+		{opening_filter}
 
 		{extra_filters}
 
@@ -2821,6 +3307,7 @@ def run_query(filters, extra_fields, extra_joins, extra_filters, as_dict=1):
 		cancelled_fields=cancelled_fields,
 		kost_fields=get_kost_query_fields(filters),
 		cancelled_filter=cancelled_filter,
+		opening_filter=get_opening_entries_filter(filters),
 		extra_fields=extra_fields,
 		extra_joins=extra_joins,
 		extra_filters=extra_filters,
@@ -2829,6 +3316,59 @@ def run_query(filters, extra_fields, extra_joins, extra_filters, as_dict=1):
 	gl_entries = frappe.db.sql(query, filters, as_dict=as_dict)
 
 	return gl_entries
+
+
+def get_opening_entries_filter(filters):
+	"""
+	Leave opening bookings out when DATEV Settings say so (GitLab #114).
+
+	When the Steuerberater carries balances and open items forward in DATEV
+	(Jahresübernahme), ERPNext's opening bookings would book them a second
+	time. Opening means GL Entry "Is Opening" (Opening Invoice Creation Tool,
+	Journal Entries with Is Opening) or any row of a Journal Entry of type
+	Opening Entry, whose Is Opening may have been left at No.
+
+	A return or debit note against an opening invoice ("Return Against" set)
+	is no opening booking, but ERPNext copies Is Opening from the invoice onto
+	it and its GL rows. It stays in the export: DATEV carried the opening
+	invoice forward, so only the return clears that open item in DATEV's OPOS.
+	A stand-alone opening credit note (no "Return Against") was carried
+	forward itself and stays out.
+	"""
+	if filters.get("opening_entries") != OPENING_ENTRIES_LEAVE_OUT:
+		return ""
+
+	return """
+		AND (
+			IFNULL(gl.is_opening, 'No') != 'Yes'
+			OR (
+				gl.voucher_type = 'Sales Invoice'
+				AND EXISTS (
+					SELECT 1 FROM `tabSales Invoice` opening_return
+					WHERE opening_return.name = gl.voucher_no
+					AND (opening_return.is_return = 1 OR opening_return.is_debit_note = 1)
+					AND IFNULL(opening_return.return_against, '') != ''
+				)
+			)
+			OR (
+				gl.voucher_type = 'Purchase Invoice'
+				AND EXISTS (
+					SELECT 1 FROM `tabPurchase Invoice` opening_return
+					WHERE opening_return.name = gl.voucher_no
+					AND opening_return.is_return = 1
+					AND IFNULL(opening_return.return_against, '') != ''
+				)
+			)
+		)
+		AND NOT (
+			gl.voucher_type = 'Journal Entry'
+			AND EXISTS (
+				SELECT 1 FROM `tabJournal Entry` opening_je
+				WHERE opening_je.name = gl.voucher_no
+				AND opening_je.voucher_type = 'Opening Entry'
+			)
+		)
+	"""
 
 
 def get_cancelled_query_parts(filters):

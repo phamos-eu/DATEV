@@ -236,6 +236,16 @@ msgstr ""
 "welches Kunden-/Lieferantenfeld die Steuernummer und welches die USt-IdNr "
 "enthält. Beide dürfen dasselbe Feld nennen. Es fehlt:"
 
+#. Label of the credit_note_belegfeld_1 (Select) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:266
+msgid "Belegfeld 1 on Credit Notes"
+msgstr "Belegfeld 1 bei Gutschriften"
+
+#: datev/datev/doctype/datev_settings/datev_settings.py:65
+msgid "Belegfeld 1 on Credit Notes must be credit_note or original_invoice."
+msgstr "Belegfeld 1 bei Gutschriften muss credit_note oder original_invoice sein."
+
 #. Label of the payment_belegfeld_1 (Select) field in DocType 'DATEV Settings'
 #: datev/datev/doctype/datev_settings/datev_settings.json:181
 msgid "Belegfeld 1 on Payment Lines"
@@ -702,6 +712,24 @@ msgstr ""
 #: datev/datev/doctype/datev_settings/datev_settings.js:255
 msgid "Document Type"
 msgstr ""
+
+#. Description of the 'Belegfeld 1 on Credit Notes' (Select) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:263
+msgid ""
+"Document number in Belegfeld 1 of a credit note (Is Return) that is booked "
+"against its original invoice. credit_note: the credit note's own number. "
+"original_invoice: the original invoice number, so DATEV OPOS offsets credit "
+"note and invoice. The credit note number stays in Beleginfo - Inhalt 1 "
+"either way. A credit note with its own outstanding amount always keeps its "
+"own number."
+msgstr ""
+"Belegnummer in Belegfeld 1 einer Gutschrift (Rückgabe), die gegen ihre "
+"ursprüngliche Rechnung gebucht ist. credit_note: die eigene Nummer der "
+"Gutschrift. original_invoice: die Nummer der ursprünglichen Rechnung, damit "
+"DATEV OPOS Gutschrift und Rechnung miteinander verrechnet. Die Nummer der "
+"Gutschrift bleibt in jedem Fall in Beleginfo - Inhalt 1. Eine Gutschrift mit "
+"eigenem offenen Betrag behält immer ihre eigene Nummer."
 
 #. Description of the 'Belegfeld 1 on Payment Lines' (Select) field in DocType
 #. 'DATEV Settings'
@@ -1183,6 +1211,31 @@ msgstr "Gegenkontonummer für Eröffnungsbuchungen"
 msgid "Opening Against Account Number must be {0} digits long"
 msgstr "Gegenkontonummer für Eröffnungsbuchungen muss {0} Ziffern lang sein"
 
+#. Label of the opening_entries (Select) field in DocType 'DATEV Settings'
+#. Label of the opening_entries (Data) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Opening Entries"
+msgstr "Eröffnungsbuchungen"
+
+#. Description of the 'Opening Entries' (Select) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid ""
+"Opening bookings: GL entries marked Is Opening (e.g. from the Opening "
+"Invoice Creation Tool) and Journal Entries of type Opening Entry. export: in "
+"the Buchungsstapel, against the Opening Against Account Number. leave_out: "
+"not exported, because the Steuerberater carries balances and open items "
+"forward in DATEV (Jahresübernahme); exporting them would book them twice. "
+"Agree with the Steuerberater."
+msgstr ""
+"Eröffnungsbuchungen: Buchungen zum Hauptbuch mit „Ist Eröffnungsbuchung“ "
+"(z. B. aus „Offene Rechnungen übertragen“) und Buchungssätze vom Typ "
+"Eröffnungsbuchung. export: im Buchungsstapel, gegen die Gegenkontonummer für "
+"Eröffnungsbuchungen. leave_out: nicht exportiert, weil der Steuerberater "
+"Salden und offene Posten in DATEV vorträgt (Jahresübernahme); ein Export "
+"würde sie doppelt buchen. Mit dem Steuerberater abstimmen."
+
 #: datev/datev/doctype/datev_settings/datev_settings.js:291
 msgid "Parties"
 msgstr "Parteien"
@@ -1487,11 +1540,11 @@ msgstr ""
 
 #: datev/datev/doctype/datev_export/datev_export.js:5
 msgid ""
-"Some Customers or Suppliers have no Debitor/Kreditor number and are missing "
-"from the master data files. See Master Data Warnings."
+"This export has points to check before you send it to DATEV. See Master "
+"Data Warnings."
 msgstr ""
-"Einige Kunden oder Lieferanten haben keine Debitoren-/Kreditorennummer und "
-"fehlen in den Stammdatendateien. Siehe Hinweise zu Stammdaten."
+"Dieser Export enthält Punkte, die vor dem Versand an DATEV zu prüfen sind. "
+"Siehe Hinweise zu Stammdaten."
 
 #. Label of the status (Select) field in DocType 'DATEV Export'
 #: datev/datev/doctype/datev_export/datev_export.json:85
@@ -1618,10 +1671,13 @@ msgstr "Nicht angekreuzt: alle aktiven Kunden und Lieferanten."
 #. Description of the 'Master Data Warnings' (Small Text) field in DocType
 #. 'DATEV Export'
 #: datev/datev/doctype/datev_export/datev_export.json:136
-msgid "Used in the Buchungsstapel but left out of the Debitoren/Kreditoren files"
+msgid ""
+"Parties used in the Buchungsstapel but left out of the Debitoren/Kreditoren "
+"files, and invoices whose rows miss the invoice total"
 msgstr ""
-"Im Buchungsstapel verwendet, aber nicht in den Debitoren-/Kreditorendateien "
-"enthalten"
+"Im Buchungsstapel verwendete Parteien, die nicht in den "
+"Debitoren-/Kreditorendateien enthalten sind, und Rechnungen, deren Zeilen "
+"nicht den Rechnungsbetrag ergeben"
 
 #: datev/datev/page/datev/datev.js:205
 msgid "View"
@@ -3415,3 +3471,7 @@ msgstr "Optional. Wird als Zusatzinformation – Art in jede Zeile mit einem KOS
 
 msgid "{0}: DATEV allows at most {1} characters, {2} has {3}."
 msgstr "{0}: DATEV erlaubt höchstens {1} Zeichen, {2} hat {3}."
+
+#: datev/datev/report/datev/datev.py
+msgid "{0} {1}: the export rows add up to {2}, not {3} ({4}). Check the DATEV account and tax of its items."
+msgstr "{0} {1}: Die Exportzeilen ergeben {2} statt {3} ({4}). Bitte DATEV-Konto und Steuer der Positionen prüfen."
