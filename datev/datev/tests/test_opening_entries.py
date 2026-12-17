@@ -7,6 +7,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 import frappe
+from erpnext.controllers.sales_and_purchase_return import make_return_doc
 from frappe.utils import cint, today
 
 from datev.datev.report.datev.datev import (
@@ -16,9 +17,15 @@ from datev.datev.report.datev.datev import (
 	get_opening_entries_filter,
 	prepare_buchungsstapel_transactions,
 )
-from datev.datev.report.datev.test_datev import make_company, make_datev_settings, setup_fiscal_year
+from datev.datev.report.datev.test_datev import (
+	make_company,
+	make_customer_with_account,
+	make_datev_settings,
+	setup_fiscal_year,
+)
 from datev.datev.tests import test_cancelled_vouchers
 from datev.datev.tests.test_cancelled_vouchers import export_filters
+from datev.datev.tests.test_leistungsdatum import make_service_item, make_supplier
 
 
 DATEV_MODULE = "datev.datev.report.datev.datev"
@@ -112,6 +119,121 @@ class TestOpeningEntriesExport(TestCase):
 		self.assertNotIn(self.opening_entry_without_flag, exported)
 
 
+class TestOpeningInvoiceReturns(TestCase):
+	"""A return of an opening invoice clears the open item DATEV carried forward."""
+
+	def setUp(self):
+		self.company = make_company("_Test GmbH", "_TG")
+		make_datev_settings(self.company)
+		setup_fiscal_year()
+		self.customer = make_customer_with_account("_Test Kunde GmbH", self.company).name
+		self.supplier = make_supplier("_Test Lieferant GmbH")
+		self.item = make_service_item("_Test Leistung")
+		self.temporary_opening = self.make_temporary_opening_account()
+
+	def make_temporary_opening_account(self):
+		"""What the Opening Invoice Creation Tool books against; ERPNext refuses P&L accounts here."""
+		name = frappe.db.get_value(
+			"Account", {"company": self.company.name, "account_type": "Temporary", "is_group": 0}
+		)
+		if name:
+			return name
+		parent = frappe.db.get_value(
+			"Account", {"company": self.company.name, "root_type": "Equity", "is_group": 1}
+		)
+		return (
+			frappe.get_doc(
+				{
+					"doctype": "Account",
+					"account_name": "_Test Temporary Opening",
+					"account_number": "9000",
+					"parent_account": parent,
+					"company": self.company.name,
+					"account_type": "Temporary",
+				}
+			)
+			.insert()
+			.name
+		)
+
+	def make_opening_invoice(self, doctype, qty=1, **extra):
+		if doctype == "Sales Invoice":
+			party = {"customer": self.customer}
+			account = {"income_account": self.temporary_opening}
+		else:
+			party = {"supplier": self.supplier, "bill_no": frappe.generate_hash(length=10)}
+			account = {"expense_account": self.temporary_opening}
+
+		invoice = frappe.get_doc(
+			{
+				"doctype": doctype,
+				**party,
+				"company": self.company.name,
+				"is_opening": "Yes",
+				"posting_date": today(),
+				"due_date": today(),
+				"currency": self.company.default_currency,
+				**extra,
+				"items": [
+					{
+						"item_code": self.item,
+						"qty": qty,
+						"rate": 100,
+						**account,
+						"cost_center": self.company.cost_center,
+					}
+				],
+			}
+		).insert()
+		invoice.submit()
+		return invoice
+
+	def make_return(self, invoice):
+		credit_note = make_return_doc(invoice.doctype, invoice.name)
+		credit_note.posting_date = today()
+		credit_note.insert()
+		credit_note.submit()
+		return credit_note
+
+	def exported(self, opening_entries):
+		filters = export_filters(self.company.name, include_cancelled=0)
+		filters["opening_entries"] = opening_entries
+		return {row["Beleginfo - Inhalt 1"] for row in prepare_buchungsstapel_transactions(filters)}
+
+	def test_return_of_an_opening_invoice_is_exported(self):
+		for doctype in ("Sales Invoice", "Purchase Invoice"):
+			with self.subTest(doctype=doctype):
+				invoice = self.make_opening_invoice(doctype)
+				credit_note = self.make_return(invoice)
+				# ERPNext copies Is Opening onto the return and its GL rows
+				self.assertEqual(credit_note.is_opening, "Yes")
+				self.assertTrue(
+					frappe.db.exists("GL Entry", {"voucher_no": credit_note.name, "is_opening": "Yes"})
+				)
+
+				exported = self.exported(OPENING_ENTRIES_LEAVE_OUT)
+
+				self.assertNotIn(invoice.name, exported)
+				self.assertIn(credit_note.name, exported)
+
+	def test_debit_note_against_an_opening_invoice_is_exported(self):
+		invoice = self.make_opening_invoice("Sales Invoice")
+		# A debit note copied from the opening invoice keeps its Is Opening
+		debit_note = self.make_opening_invoice("Sales Invoice", is_debit_note=1, return_against=invoice.name)
+
+		exported = self.exported(OPENING_ENTRIES_LEAVE_OUT)
+
+		self.assertNotIn(invoice.name, exported)
+		self.assertIn(debit_note.name, exported)
+
+	def test_stand_alone_opening_credit_note_is_left_out(self):
+		# An open credit note of the previous year: DATEV carried it forward too
+		credit_note = self.make_opening_invoice("Sales Invoice", qty=-1, is_return=1)
+
+		self.assertNotIn(credit_note.name, self.exported(OPENING_ENTRIES_LEAVE_OUT))
+		self.assertIn(credit_note.name, self.exported(OPENING_ENTRIES_EXPORT))
+
+
 class TestOpeningAccountValidation(TestCase):
 	"""The hidden Opening Against Account Number doesn't block saving with leave_out."""
 
@@ -139,3 +261,13 @@ class TestDatevExportRecordsOpeningEntries(TestCase):
 		)
 
 		self.assertEqual(values["opening_entries"], OPENING_ENTRIES_LEAVE_OUT)
+
+	@patch(f"{DATEV_MODULE}.assert_datev_settings_complete", new=lambda company: None)
+	def test_export_record_says_export_when_the_setting_is_empty(self):
+		for empty in (None, ""):
+			with self.subTest(setting=empty):
+				values = test_cancelled_vouchers.TestDatevExportRecordsSetting.create(
+					self, {"opening_entries": empty, "include_cancelled": 0}
+				)
+
+				self.assertEqual(values["opening_entries"], OPENING_ENTRIES_EXPORT)
