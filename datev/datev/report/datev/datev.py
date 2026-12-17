@@ -59,6 +59,20 @@ PARTY_ACCOUNT_TYPES = frozenset({"Receivable", "Payable"})
 # Party-less multi-row Journal Entry: the other rows book against one of these (GitLab #108)
 ANCHOR_ROOT_TYPES = frozenset({"Asset", "Liability"})
 
+# Remarks ERPNext writes itself, in English or German (GitLab #116): the placeholder,
+# the Payment Entry text ("Amount EUR 10.0 paid to …") and the Purchase Invoice bill text
+ERPNEXT_PLACEHOLDER_REMARK = r"(?:No Remarks|Keine Anmerkungen)"
+ERPNEXT_DEFAULT_REMARK_PATTERN = re.compile(
+	r"^\s*(?:"
+	rf"{ERPNEXT_PLACEHOLDER_REMARK}\s*$"
+	r"|(?:Amount|Betrag) [A-Z]{3} -?\d"
+	r"|(?:Against Supplier Invoice|Gegen Lieferantenrechnung) "
+	r")",
+	re.IGNORECASE,
+)
+ERPNEXT_PLACEHOLDER_REMARK_PATTERN = re.compile(rf"^\s*{ERPNEXT_PLACEHOLDER_REMARK}?\s*$", re.IGNORECASE)
+BUCHUNGSTEXT_MAX_LENGTH = Transactions.MAX_LENGTHS["Buchungstext"]
+
 EXPORT_MODE_CONSULTANT = "consultant_booking"
 
 AMOUNT_BASIS_NET = "net"
@@ -356,6 +370,8 @@ def prepare_buchungsstapel_transactions(filters):
 	transactions = clear_faelligkeit_off_invoice_side(transactions, filters)
 	# After mapping: mapping finds the voucher by Belegfeld 1
 	transactions = apply_payment_entry_belegfeld_1(transactions, filters)
+	# After grouping and mapping, so a mapped Buchungstext stays (GitLab #116)
+	transactions = replace_default_buchungstext(transactions)
 	# After grouping and mapping, so neither can bring the BU back
 	transactions = clear_automatic_account_bu_schluessel(transactions, filters)
 	# After mapping, which may set a Beleglink of its own; before the Storno rows,
@@ -472,6 +488,112 @@ def clear_faelligkeit_off_invoice_side(transactions, filters=None):
 def is_personenkonto(account_number, account_number_length):
 	"""Debitor/Kreditor numbers are longer than a Sachkonto (DATEV header field #14)."""
 	return len(cstr(account_number).strip()) > account_number_length
+
+
+def replace_default_buchungstext(transactions):
+	"""
+	Replace ERPNext's own remarks in the Buchungstext with party name and document (GitLab #116).
+
+	"No Remarks", "Amount EUR 169.5 paid to L-0032 Transaction reference no …" or
+	"Against Supplier Invoice …" tell the Steuerberater nothing and show the
+	internal party ID. A remark a user wrote, or a text a DATEV Mapping set, stays.
+	Invoices get the party name, Purchase Invoices also the supplier's bill number;
+	payments get the party name and the settled document (for a Purchase Invoice
+	its bill number). Rows without a party only lose the "No Remarks" placeholder.
+	"""
+	rows = [row for row in transactions if is_erpnext_default_remark(row.get("Buchungstext"))]
+	if not rows:
+		return transactions
+
+	party_names = get_party_names(rows)
+	bill_numbers = get_purchase_invoice_bill_numbers(
+		{get_buchungstext_reference(row) for row in rows} - {None}
+	)
+	for row in rows:
+		party = (row.get("Beleginfo - Art 3"), row.get("Beleginfo - Inhalt 3"))
+		if not party[1]:
+			# Without a party ERPNext's text is all there is (an Internal Transfer
+			# names both accounts); only the placeholder goes
+			if ERPNEXT_PLACEHOLDER_REMARK_PATTERN.match(cstr(row.get("Buchungstext"))):
+				row["Buchungstext"] = ""
+			continue
+
+		if row.get("Beleginfo - Art 1") == "Purchase Invoice":
+			document = row.get("Beleginfo - Inhalt 5")
+		else:
+			reference = get_buchungstext_reference(row)
+			document = bill_numbers.get(reference) or reference
+
+		row["Buchungstext"] = make_buchungstext(party_names.get(party) or party[1], document)
+
+	return transactions
+
+
+def is_erpnext_default_remark(text):
+	return not cstr(text).strip() or bool(ERPNEXT_DEFAULT_REMARK_PATTERN.match(cstr(text)))
+
+
+def get_buchungstext_reference(row):
+	"""The document a payment row settles, if any."""
+	if row.get("Beleginfo - Art 1") != "Payment Entry":
+		return None
+	reference = row.get("_datev_payment_reference") or row.get("Beleginfo - Inhalt 2")
+	if not reference or reference == row.get("Beleginfo - Inhalt 1"):
+		return None
+	return reference
+
+
+def make_buchungstext(name, document):
+	"""
+	"<name> <document>" in at most 60 characters.
+
+	The document number is what the Steuerberater matches the Beleg with, so a
+	long name is shortened and the number kept whole.
+	"""
+	name = clean_buchungstext_part(name)
+	document = clean_buchungstext_part(document)
+	if not document:
+		return cut_text(name, BUCHUNGSTEXT_MAX_LENGTH)
+
+	room = BUCHUNGSTEXT_MAX_LENGTH - len(document) - 1
+	if not name or room <= 0:
+		return cut_text(document, BUCHUNGSTEXT_MAX_LENGTH)
+
+	return f"{cut_text(name, room)} {document}"
+
+
+def clean_buchungstext_part(value):
+	return " ".join(cstr(value).split())
+
+
+def get_party_names(rows):
+	"""{(party_type, party): customer_name / supplier_name} for the rows' parties."""
+	names = {}
+	for party_type, name_field in (("Customer", "customer_name"), ("Supplier", "supplier_name")):
+		parties = {
+			row.get("Beleginfo - Inhalt 3") for row in rows if row.get("Beleginfo - Art 3") == party_type
+		}
+		parties.discard(None)
+		if not parties:
+			continue
+		for party in frappe.get_all(
+			party_type, filters={"name": ["in", list(parties)]}, fields=["name", name_field]
+		):
+			names[(party_type, party.name)] = party.get(name_field)
+	return names
+
+
+def get_purchase_invoice_bill_numbers(names):
+	"""{Purchase Invoice: bill_no} for the given names that have one."""
+	if not names:
+		return {}
+	return {
+		row.name: row.bill_no
+		for row in frappe.get_all(
+			"Purchase Invoice", filters={"name": ["in", list(names)]}, fields=["name", "bill_no"]
+		)
+		if row.bill_no
+	}
 
 
 def clear_automatic_account_bu_schluessel(transactions, filters):
