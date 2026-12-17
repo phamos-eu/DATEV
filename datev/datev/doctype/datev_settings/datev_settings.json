@@ -36,6 +36,7 @@
   "payment_line_mode",
   "column_break_payment_lines",
   "payment_belegfeld_1",
+  "credit_note_belegfeld_1",
   "section_break_cancelled",
   "include_cancelled",
   "column_break_cancelled",
@@ -268,6 +269,14 @@
    "options": "payment_entry\ninvoice"
   },
   {
+   "default": "credit_note",
+   "description": "Document number in Belegfeld 1 of a credit note (Is Return) that is booked against its original invoice. credit_note: the credit note's own number. original_invoice: the original invoice number, so DATEV OPOS offsets credit note and invoice. The credit note number stays in Beleginfo - Inhalt 1 either way. A credit note with its own outstanding amount always keeps its own number.",
+   "fieldname": "credit_note_belegfeld_1",
+   "fieldtype": "Select",
+   "label": "Belegfeld 1 on Credit Notes",
+   "options": "credit_note\noriginal_invoice"
+  },
+  {
    "fieldname": "section_break_cancelled",
    "fieldtype": "Section Break",
    "label": "Cancelled Vouchers"
@@ -478,7 +487,7 @@
  ],
  "grid_page_length": 50,
  "links": [],
- "modified": "2026-12-17 14:00:00.000000",
+ "modified": "2026-12-17 14:20:00.000000",
  "modified_by": "Administrator",
  "module": "DATEV",
  "name": "DATEV Settings",
