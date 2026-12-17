@@ -80,6 +80,10 @@ UST_IDNR_KEY = "_ust_idnr"
 # Remark ERPNext writes on the GL rows that reverse a voucher (make_reverse_gl_entries)
 ERPNEXT_REVERSAL_REMARK = "On cancellation of "
 
+# DATEV Settings "Opening Entries" (GitLab #114)
+OPENING_ENTRIES_EXPORT = "export"
+OPENING_ENTRIES_LEAVE_OUT = "leave_out"
+
 # DATEV Settings "Disabled Customers/Suppliers" (GitLab #76)
 DISABLED_PARTY_EXPORT = "export"
 DISABLED_PARTY_EXPORT_INACTIVE = "export_inactive"
@@ -301,6 +305,7 @@ def get_datev_export_filter_values(company):
 		"umsatz_decimal_separator": UMSATZ_DECIMAL_COMMA,
 		"payment_line_mode": settings.get("payment_line_mode") or PAYMENT_LINES_PER_INVOICE,
 		"payment_belegfeld_1": settings.get("payment_belegfeld_1") or PAYMENT_BELEGFELD_PAYMENT_ENTRY,
+		"opening_entries": settings.get("opening_entries") or OPENING_ENTRIES_EXPORT,
 		"include_cancelled": cint(settings.get("include_cancelled")),
 		"storno_mode": settings.get("storno_mode") or STORNO_MODE_GENERALUMKEHR,
 		"steuernummer_field": settings.get("steuernummer_field"),
@@ -849,6 +854,7 @@ def create_datev_export(company, from_date, to_date, voucher_type=None, remarks=
 			"voucher_type": voucher_type or "",
 			"export_mode": EXPORT_MODE_CONSULTANT,
 			"invoice_amount_basis": settings.get("invoice_amount_basis"),
+			"opening_entries": settings.get("opening_entries"),
 			"include_cancelled": settings.get("include_cancelled"),
 			"storno_mode": settings.get("storno_mode") if settings.get("include_cancelled") else "",
 			"status": "Generated",
@@ -2814,6 +2820,7 @@ def run_query(filters, extra_fields, extra_joins, extra_filters, as_dict=1):
 		AND DATE(gl.posting_date) >= %(from_date)s
 		AND DATE(gl.posting_date) <= %(to_date)s
 		{cancelled_filter}
+		{opening_filter}
 
 		{extra_filters}
 
@@ -2821,6 +2828,7 @@ def run_query(filters, extra_fields, extra_joins, extra_filters, as_dict=1):
 		cancelled_fields=cancelled_fields,
 		kost_fields=get_kost_query_fields(filters),
 		cancelled_filter=cancelled_filter,
+		opening_filter=get_opening_entries_filter(filters),
 		extra_fields=extra_fields,
 		extra_joins=extra_joins,
 		extra_filters=extra_filters,
@@ -2829,6 +2837,32 @@ def run_query(filters, extra_fields, extra_joins, extra_filters, as_dict=1):
 	gl_entries = frappe.db.sql(query, filters, as_dict=as_dict)
 
 	return gl_entries
+
+
+def get_opening_entries_filter(filters):
+	"""
+	Leave opening bookings out when DATEV Settings say so (GitLab #114).
+
+	When the Steuerberater carries balances and open items forward in DATEV
+	(Jahresübernahme), ERPNext's opening bookings would book them a second
+	time. Opening means GL Entry "Is Opening" (Opening Invoice Creation Tool,
+	Journal Entries with Is Opening) or any row of a Journal Entry of type
+	Opening Entry, whose Is Opening may have been left at No.
+	"""
+	if filters.get("opening_entries") != OPENING_ENTRIES_LEAVE_OUT:
+		return ""
+
+	return """
+		AND IFNULL(gl.is_opening, 'No') != 'Yes'
+		AND NOT (
+			gl.voucher_type = 'Journal Entry'
+			AND EXISTS (
+				SELECT 1 FROM `tabJournal Entry` opening_je
+				WHERE opening_je.name = gl.voucher_no
+				AND opening_je.voucher_type = 'Opening Entry'
+			)
+		)
+	"""
 
 
 def get_cancelled_query_parts(filters):

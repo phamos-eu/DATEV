@@ -1183,6 +1183,31 @@ msgstr "Gegenkontonummer für Eröffnungsbuchungen"
 msgid "Opening Against Account Number must be {0} digits long"
 msgstr "Gegenkontonummer für Eröffnungsbuchungen muss {0} Ziffern lang sein"
 
+#. Label of the opening_entries (Select) field in DocType 'DATEV Settings'
+#. Label of the opening_entries (Data) field in DocType 'DATEV Export'
+#: datev/datev/doctype/datev_export/datev_export.json
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid "Opening Entries"
+msgstr "Eröffnungsbuchungen"
+
+#. Description of the 'Opening Entries' (Select) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json
+msgid ""
+"Opening bookings: GL entries marked Is Opening (e.g. from the Opening "
+"Invoice Creation Tool) and Journal Entries of type Opening Entry. export: in "
+"the Buchungsstapel, against the Opening Against Account Number. leave_out: "
+"not exported, because the Steuerberater carries balances and open items "
+"forward in DATEV (Jahresübernahme); exporting them would book them twice. "
+"Agree with the Steuerberater."
+msgstr ""
+"Eröffnungsbuchungen: Buchungen zum Hauptbuch mit „Ist Eröffnungsbuchung“ "
+"(z. B. aus „Offene Rechnungen übertragen“) und Buchungssätze vom Typ "
+"Eröffnungsbuchung. export: im Buchungsstapel, gegen die Gegenkontonummer für "
+"Eröffnungsbuchungen. leave_out: nicht exportiert, weil der Steuerberater "
+"Salden und offene Posten in DATEV vorträgt (Jahresübernahme); ein Export "
+"würde sie doppelt buchen. Mit dem Steuerberater abstimmen."
+
 #: datev/datev/doctype/datev_settings/datev_settings.js:291
 msgid "Parties"
 msgstr "Parteien"
