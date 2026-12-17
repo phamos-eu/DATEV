@@ -1033,7 +1033,8 @@ def create_datev_export(company, from_date, to_date, voucher_type=None, remarks=
 			"voucher_type": voucher_type or "",
 			"export_mode": EXPORT_MODE_CONSULTANT,
 			"invoice_amount_basis": settings.get("invoice_amount_basis"),
-			"opening_entries": settings.get("opening_entries"),
+			# Never empty on the record: an empty setting exports, so it says export
+			"opening_entries": settings.get("opening_entries") or OPENING_ENTRIES_EXPORT,
 			"include_cancelled": settings.get("include_cancelled"),
 			"storno_mode": settings.get("storno_mode") if settings.get("include_cancelled") else "",
 			"status": "Generated",
@@ -3326,12 +3327,39 @@ def get_opening_entries_filter(filters):
 	time. Opening means GL Entry "Is Opening" (Opening Invoice Creation Tool,
 	Journal Entries with Is Opening) or any row of a Journal Entry of type
 	Opening Entry, whose Is Opening may have been left at No.
+
+	A return or debit note against an opening invoice ("Return Against" set)
+	is no opening booking, but ERPNext copies Is Opening from the invoice onto
+	it and its GL rows. It stays in the export: DATEV carried the opening
+	invoice forward, so only the return clears that open item in DATEV's OPOS.
+	A stand-alone opening credit note (no "Return Against") was carried
+	forward itself and stays out.
 	"""
 	if filters.get("opening_entries") != OPENING_ENTRIES_LEAVE_OUT:
 		return ""
 
 	return """
-		AND IFNULL(gl.is_opening, 'No') != 'Yes'
+		AND (
+			IFNULL(gl.is_opening, 'No') != 'Yes'
+			OR (
+				gl.voucher_type = 'Sales Invoice'
+				AND EXISTS (
+					SELECT 1 FROM `tabSales Invoice` opening_return
+					WHERE opening_return.name = gl.voucher_no
+					AND (opening_return.is_return = 1 OR opening_return.is_debit_note = 1)
+					AND IFNULL(opening_return.return_against, '') != ''
+				)
+			)
+			OR (
+				gl.voucher_type = 'Purchase Invoice'
+				AND EXISTS (
+					SELECT 1 FROM `tabPurchase Invoice` opening_return
+					WHERE opening_return.name = gl.voucher_no
+					AND opening_return.is_return = 1
+					AND IFNULL(opening_return.return_against, '') != ''
+				)
+			)
+		)
 		AND NOT (
 			gl.voucher_type = 'Journal Entry'
 			AND EXISTS (
