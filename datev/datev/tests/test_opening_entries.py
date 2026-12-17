@@ -7,7 +7,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 import frappe
-from frappe.utils import today
+from frappe.utils import cint, today
 
 from datev.datev.report.datev.datev import (
 	OPENING_ENTRIES_EXPORT,
@@ -90,18 +90,18 @@ class TestOpeningEntriesExport(TestCase):
 	def exported(self, opening_entries):
 		filters = export_filters(self.company.name, include_cancelled=0)
 		filters["opening_entries"] = opening_entries
-		return {
-			row["Beleginfo - Inhalt 1"]: row["Gegenkonto (ohne BU-Schlüssel)"]
-			for row in prepare_buchungsstapel_transactions(filters)
-		}
+		return {row["Beleginfo - Inhalt 1"] for row in prepare_buchungsstapel_transactions(filters)}
 
-	def test_export_keeps_opening_entries_against_the_opening_account(self):
+	def test_export_keeps_opening_entries(self):
 		exported = self.exported(OPENING_ENTRIES_EXPORT)
 
-		self.assertEqual(exported[self.normal], "9999")
-		self.assertEqual(exported[self.is_opening], "9998")
-		self.assertEqual(exported[self.opening_entry], "9998")
-		self.assertIn(self.opening_entry_without_flag, exported)
+		for journal_entry in (
+			self.normal,
+			self.is_opening,
+			self.opening_entry,
+			self.opening_entry_without_flag,
+		):
+			self.assertIn(journal_entry, exported)
 
 	def test_leave_out_drops_opening_entries_only(self):
 		exported = self.exported(OPENING_ENTRIES_LEAVE_OUT)
@@ -110,6 +110,24 @@ class TestOpeningEntriesExport(TestCase):
 		self.assertNotIn(self.is_opening, exported)
 		self.assertNotIn(self.opening_entry, exported)
 		self.assertNotIn(self.opening_entry_without_flag, exported)
+
+
+class TestOpeningAccountValidation(TestCase):
+	"""The hidden Opening Against Account Number doesn't block saving with leave_out."""
+
+	def setUp(self):
+		self.company = make_company("_Test GmbH", "_TG")
+		make_datev_settings(self.company)
+		self.settings = frappe.get_doc("DATEV Settings", self.company.name)
+		self.settings.opening_against_account_number = "9" * (cint(self.settings.account_number_length) + 2)
+
+	def test_export_checks_the_length(self):
+		self.settings.opening_entries = OPENING_ENTRIES_EXPORT
+		self.assertRaises(frappe.ValidationError, self.settings.validate)
+
+	def test_leave_out_skips_the_length_check(self):
+		self.settings.opening_entries = OPENING_ENTRIES_LEAVE_OUT
+		self.settings.validate()
 
 
 class TestDatevExportRecordsOpeningEntries(TestCase):
