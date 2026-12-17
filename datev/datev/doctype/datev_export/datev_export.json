@@ -142,7 +142,7 @@
   },
   {
    "depends_on": "master_data_warnings",
-   "description": "Used in the Buchungsstapel but left out of the Debitoren/Kreditoren files",
+   "description": "Parties used in the Buchungsstapel but left out of the Debitoren/Kreditoren files, and invoices whose rows miss the invoice total",
    "fieldname": "master_data_warnings",
    "fieldtype": "Small Text",
    "label": "Master Data Warnings",
@@ -235,7 +235,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-14 20:00:00.000000",
+ "modified": "2026-12-17 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "DATEV",
  "name": "DATEV Export",
