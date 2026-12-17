@@ -236,6 +236,16 @@ msgstr ""
 "welches Kunden-/Lieferantenfeld die Steuernummer und welches die USt-IdNr "
 "enthält. Beide dürfen dasselbe Feld nennen. Es fehlt:"
 
+#. Label of the credit_note_belegfeld_1 (Select) field in DocType 'DATEV
+#. Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:266
+msgid "Belegfeld 1 on Credit Notes"
+msgstr "Belegfeld 1 bei Gutschriften"
+
+#: datev/datev/doctype/datev_settings/datev_settings.py:65
+msgid "Belegfeld 1 on Credit Notes must be credit_note or original_invoice."
+msgstr "Belegfeld 1 bei Gutschriften muss credit_note oder original_invoice sein."
+
 #. Label of the payment_belegfeld_1 (Select) field in DocType 'DATEV Settings'
 #: datev/datev/doctype/datev_settings/datev_settings.json:181
 msgid "Belegfeld 1 on Payment Lines"
@@ -702,6 +712,24 @@ msgstr ""
 #: datev/datev/doctype/datev_settings/datev_settings.js:255
 msgid "Document Type"
 msgstr ""
+
+#. Description of the 'Belegfeld 1 on Credit Notes' (Select) field in DocType
+#. 'DATEV Settings'
+#: datev/datev/doctype/datev_settings/datev_settings.json:263
+msgid ""
+"Document number in Belegfeld 1 of a credit note (Is Return) that is booked "
+"against its original invoice. credit_note: the credit note's own number. "
+"original_invoice: the original invoice number, so DATEV OPOS offsets credit "
+"note and invoice. The credit note number stays in Beleginfo - Inhalt 1 "
+"either way. A credit note with its own outstanding amount always keeps its "
+"own number."
+msgstr ""
+"Belegnummer in Belegfeld 1 einer Gutschrift (Rückgabe), die gegen ihre "
+"ursprüngliche Rechnung gebucht ist. credit_note: die eigene Nummer der "
+"Gutschrift. original_invoice: die Nummer der ursprünglichen Rechnung, damit "
+"DATEV OPOS Gutschrift und Rechnung miteinander verrechnet. Die Nummer der "
+"Gutschrift bleibt in jedem Fall in Beleginfo - Inhalt 1. Eine Gutschrift mit "
+"eigenem offenen Betrag behält immer ihre eigene Nummer."
 
 #. Description of the 'Belegfeld 1 on Payment Lines' (Select) field in DocType
 #. 'DATEV Settings'
