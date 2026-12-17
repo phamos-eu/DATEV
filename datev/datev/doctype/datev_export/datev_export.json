@@ -19,6 +19,7 @@
   "export_mode",
   "invoice_amount_basis",
   "voucher_type",
+  "opening_entries",
   "include_cancelled",
   "storno_mode",
   "section_break_belege",
@@ -160,6 +161,13 @@
    "hidden": 1,
    "label": "Naming Series",
    "options": "DATEV-EXP-.YYYY.-"
+  },
+  {
+   "depends_on": "opening_entries",
+   "fieldname": "opening_entries",
+   "fieldtype": "Data",
+   "label": "Opening Entries",
+   "read_only": 1
   },
   {
    "default": "0",
