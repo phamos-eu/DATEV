@@ -9,6 +9,7 @@ Provide a report and downloadable CSV according to the German DATEV format.
 
 import json
 import re
+from collections import Counter
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -1807,13 +1808,17 @@ def split_unreferenced_party_row(voucher_doc, party_rows):
 	if any(reference.get("reference_doctype") not in SPLIT_REFERENCE_DOCTYPES for reference in references):
 		return party_rows
 
-	# A reference with a GL row of its own was allocated when the payment was made
-	gl_references = {get_party_row_reference(row, voucher_doc.name) for row in party_rows}
-	references = [
-		reference
-		for reference in references
-		if flt(reference.get("allocated_amount")) and reference.get("reference_name") not in gl_references
-	]
+	# A reference with a GL row of its own was allocated when the payment was made.
+	# ERPNext writes one party GL row per reference row, so each GL row covers one
+	# reference of that name: a later reconciliation with the same invoice still splits.
+	gl_references = Counter(get_party_row_reference(row, voucher_doc.name) for row in party_rows)
+	open_references = []
+	for reference in references:
+		if gl_references[reference.get("reference_name")]:
+			gl_references[reference.get("reference_name")] -= 1
+		elif flt(reference.get("allocated_amount")):
+			open_references.append(reference)
+	references = open_references
 	if not references:
 		return party_rows
 

@@ -175,6 +175,20 @@ class TestReconciledPayment(TestCase):
 			[(Decimal("60.00"), "S", "ACC-SINV-1"), (Decimal("40.00"), "S", "ACC-SINV-2")],
 		)
 
+	def test_rest_reconciled_with_the_same_invoice_splits(self):
+		"""Allocated 60 to an invoice when made, the rest reconciled to that invoice later."""
+		party_rows = [self.gl_row(60, "H", "10318", against="ACC-SINV-1"), self.gl_row(40, "H", "10318")]
+		doc = self.reconciled_doc(
+			"Receive",
+			("Sales Invoice", "ACC-SINV-1", 60),
+			("Sales Invoice", "ACC-SINV-1", 40),
+		)
+		rows = self.split(doc, party_rows)
+		self.assertEqual(
+			[(r[UMSATZ], r[SH], r[INHALT_2]) for r in rows],
+			[(Decimal("60"), "H", "ACC-SINV-1"), (Decimal("40.00"), "H", "ACC-SINV-1")],
+		)
+
 	def test_refund_to_customer_against_credit_note(self):
 		"""ERPNext books a refund in the payment's direction: one line, no rest."""
 		party_rows = [self.gl_row(100, "S", "10318")]
