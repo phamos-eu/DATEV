@@ -562,6 +562,12 @@ def read_datev_csv(csv_data):
 
 
 class TestDatevSalesInvoiceGrouping(TestCase):
+	def setUp(self):
+		# These tests count frappe.db calls through mocks; KOST (GitLab #83) has its own tests
+		patcher = patch("datev.datev.kost.get_kost_config", return_value={})
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
 	def test_execute_applies_grouping_and_mapping_before_returning_rows(self):
 		raw_transactions = [
 			{
@@ -649,7 +655,7 @@ class TestDatevSalesInvoiceGrouping(TestCase):
 				return_value=mapped_transactions,
 			) as map_mock,
 		):
-			columns, data = execute(filters)
+			columns, data = execute(filters)[:2]
 
 		self.assertEqual(
 			[column["fieldname"] for column in columns[:5]],
@@ -3380,6 +3386,12 @@ class TestDatevPaymentEntryGrouping(TestCase):
 
 
 class TestDatevConsultantBooking(TestCase):
+	def setUp(self):
+		# These tests count frappe.db calls through mocks; KOST (GitLab #83) has its own tests
+		patcher = patch("datev.datev.kost.get_kost_config", return_value={})
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
 	def test_stored_gl_mirror_value_still_groups(self):
 		# A DATEV Settings value left from the removed gl_mirror mode changes nothing (GitLab #117)
 		transactions = [

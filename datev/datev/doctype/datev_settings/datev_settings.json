@@ -15,9 +15,18 @@
   "invoice_amount_basis",
   "section_break_4",
   "account_number_length",
+  "skr",
   "column_break_6",
   "temporary_against_account_number",
   "opening_against_account_number",
+  "section_break_kost",
+  "kost1_source",
+  "kost1_zusatzinfo_label",
+  "column_break_kost",
+  "kost2_source",
+  "kost2_zusatzinfo_label",
+  "section_break_kost_codes",
+  "kost_codes",
   "section_break_bu_schluessel",
   "receive_bu_schluessel",
   "column_break_bu_schluessel",
@@ -38,6 +47,7 @@
   "section_break_personenkonten",
   "personenkonto_mode",
   "column_break_personenkonten",
+  "personenkonto_length",
   "section_break_debtors",
   "auto_create_debtor_account",
   "debtor_parent_account",
@@ -55,7 +65,9 @@
   "column_break_duo",
   "duo_generating_system",
   "section_break_duo_mapping",
-  "duo_document_mappings"
+  "duo_document_mappings",
+  "section_break_wording",
+  "accounting_account_type_names"
  ],
  "fields": [
   {
@@ -120,7 +132,15 @@
    "fieldname": "account_number_length",
    "fieldtype": "Int",
    "label": "Account Number Length",
-   "reqd": 1
+   "reqd": 1,
+   "description": "Sachkontenlänge in DATEV. Locked once the company has bookings: changing it alone would renumber no account."
+  },
+  {
+   "description": "DATEV chart of accounts in the file header. Empty: taken from the company's chart of accounts.",
+   "fieldname": "skr",
+   "fieldtype": "Select",
+   "label": "Chart of Accounts (SKR)",
+   "options": "\nSKR03\nSKR04\nSKR42"
   },
   {
    "allow_in_quick_entry": 1,
@@ -137,6 +157,56 @@
    "fieldname": "opening_against_account_number",
    "fieldtype": "Data",
    "label": "Opening Against Account Number"
+  },
+  {
+   "fieldname": "section_break_kost",
+   "fieldtype": "Section Break",
+   "label": "Cost Accounting (KOST1/KOST2)",
+   "description": "Fill the DATEV columns KOST1 and KOST2 from a booking dimension. On SKR42 KOST1 holds the Sphäre (DATEV's KOST system Nr. 9), set up automatically for companies created with the SKR42 chart. Leave both empty if your Steuerberater does not use KOST."
+  },
+  {
+   "fieldname": "kost1_source",
+   "fieldtype": "Autocomplete",
+   "label": "KOST1 from",
+   "description": "Cost Center, Project or an Accounting Dimension such as Sphere. Each export row gets the number of the value booked on its line (Sphere Number, Cost Center Number), a code from the table below, or else its name."
+  },
+  {
+   "fieldname": "kost1_zusatzinfo_label",
+   "fieldtype": "Data",
+   "length": 20,
+   "label": "Zusatzinformation (KOST1)",
+   "depends_on": "eval:doc.kost1_source",
+   "description": "Optional. Written as Zusatzinformation – Art on every row with a KOST1 value; the Inhalt is the value's name, e.g. the project title. Up to 20 characters, e.g. Abteilung / Projekt."
+  },
+  {
+   "fieldname": "column_break_kost",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "kost2_source",
+   "fieldtype": "Autocomplete",
+   "label": "KOST2 from",
+   "description": "Optional second dimension. Must differ from KOST1 from."
+  },
+  {
+   "fieldname": "kost2_zusatzinfo_label",
+   "fieldtype": "Data",
+   "length": 20,
+   "label": "Zusatzinformation (KOST2)",
+   "depends_on": "eval:doc.kost2_source",
+   "description": "Optional. Written as Zusatzinformation – Art on every row with a KOST2 value; the Inhalt is the value's name, e.g. the project title. Up to 20 characters, e.g. Abteilung / Projekt."
+  },
+  {
+   "fieldname": "section_break_kost_codes",
+   "fieldtype": "Section Break",
+   "depends_on": "eval:doc.kost1_source || doc.kost2_source"
+  },
+  {
+   "fieldname": "kost_codes",
+   "fieldtype": "Table",
+   "options": "DATEV KOST Code",
+   "label": "KOST Codes",
+   "description": "Optional, overrides the number. A value with neither a row nor a number is exported by its name, with characters DATEV does not accept removed (\"Haupt - ZAM\" becomes \"Haupt  ZAM\")."
   },
   {
    "fieldname": "section_break_bu_schluessel",
@@ -261,6 +331,14 @@
    "fieldtype": "Column Break"
   },
   {
+   "description": "Account Number Length + 1. DATEV gives a Debitor/Kreditor one digit more than a Sachkonto.",
+   "fieldname": "personenkonto_length",
+   "fieldtype": "Int",
+   "is_virtual": 1,
+   "label": "Personenkonto Length",
+   "read_only": 1
+  },
+  {
    "fieldname": "section_break_debtors",
    "fieldtype": "Section Break",
    "label": "Debitoren",
@@ -374,11 +452,23 @@
    "fieldtype": "Table",
    "label": "Belege per Document Type",
    "options": "DATEV DUO Document Mapping"
+  },
+  {
+   "fieldname": "section_break_wording",
+   "fieldtype": "Section Break",
+   "label": "Wording"
+  },
+  {
+   "default": "0",
+   "description": "Name account types in accounting terms in the messages of this app, e.g. Debitoren, Kreditoren, Kasse and Rundungsdifferenzen in German instead of ERPNext's Forderung, Zahlbar, Bargeld and Abschliessen. Used in the warnings of the Chart of Accounts Switch. ERPNext's own forms and lists always keep ERPNext's names.",
+   "fieldname": "accounting_account_type_names",
+   "fieldtype": "Check",
+   "label": "Accounting Terms for Account Types"
   }
  ],
  "grid_page_length": 50,
  "links": [],
- "modified": "2026-12-14 20:00:00.000000",
+ "modified": "2026-12-15 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "DATEV",
  "name": "DATEV Settings",

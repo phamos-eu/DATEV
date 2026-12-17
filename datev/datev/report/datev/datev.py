@@ -19,6 +19,12 @@ from frappe import _
 from frappe.utils import cint, cstr, escape_html, flt
 
 from datev.datev.duo import enqueue_belege_package, link_belege, set_export_belege
+from datev.datev.kost import (
+	apply_kost_columns,
+	get_kost_grouping_key,
+	get_kost_query_fields,
+	set_kost_values,
+)
 from datev.datev.master_data import is_party_tax_id_field
 from datev.datev.payment_entry import get_settings_bu_schluessel
 from datev.utils.datev_constants import (
@@ -48,6 +54,8 @@ CASH_ACCOUNT_TYPES = frozenset({"Cash", "Bank"})
 PROFIT_AND_LOSS_ROOT_TYPES = frozenset({"Income", "Expense"})
 # Two-row Journal Entry of one party against a balance-sheet account (GitLab #87)
 PARTY_ACCOUNT_TYPES = frozenset({"Receivable", "Payable"})
+# Party-less multi-row Journal Entry: the other rows book against one of these (GitLab #108)
+ANCHOR_ROOT_TYPES = frozenset({"Asset", "Liability"})
 
 EXPORT_MODE_CONSULTANT = "consultant_booking"
 
@@ -212,18 +220,72 @@ COLUMNS = [
 		"fieldtype": "Date",
 		"width": 100,
 	},
+	{
+		"label": "Leistungsdatum",
+		"fieldname": "Leistungsdatum",
+		"fieldtype": "Date",
+		"width": 100,
+	},
+	{
+		"label": "Datum Zuord. Steuerperiode",
+		"fieldname": "Datum Zuord. Steuerperiode",
+		"fieldtype": "Date",
+		"width": 100,
+	},
 ]
 
 
 def execute(filters=None):
 	"""Entry point for frappe."""
 	data = []
+	message = None
 	if filters and validate(filters):
 		filters.update(get_datev_export_filter_values(filters.get("company")))
-		data = prepare_buchungsstapel_transactions(filters)
-		data = [[row.get(column.get("fieldname")) for column in COLUMNS] for row in data]
+		transactions = prepare_buchungsstapel_transactions(filters)
+		length = frappe.db.get_value("DATEV Settings", filters.get("company"), "account_number_length")
+		wrong = get_account_numbers_with_wrong_length(transactions, length)
+		if wrong:
+			message = '<div class="alert alert-warning">{}</div>'.format(
+				get_wrong_length_message(wrong, length)
+			)
+		data = [[row.get(column.get("fieldname")) for column in COLUMNS] for row in transactions]
 
-	return COLUMNS, data
+	return COLUMNS, data, message
+
+
+def get_account_numbers_with_wrong_length(transactions, account_number_length):
+	"""
+	Konto / Gegenkonto numbers DATEV can't place (GitLab #95).
+
+	With Sachkontenlänge L, a Sachkonto has L digits and a Personenkonto L + 1.
+	Any other length makes the batch inconsistent: DATEV reads the number as
+	the wrong kind of account, or refuses it.
+	"""
+	length = cint(account_number_length) or 4
+	allowed = {length, length + 1}
+	numbers = set()
+	for row in transactions:
+		for column in ACCOUNT_MAP_COLUMNS:
+			number = cstr(row.get(column)).strip()
+			if number and len(number) not in allowed:
+				numbers.add(number)
+	return sorted(numbers)
+
+
+def get_wrong_length_message(numbers, account_number_length):
+	length = cint(account_number_length) or 4
+	return _(
+		"These account numbers have neither {0} digits (Sachkonto) nor {1} (Personenkonto), "
+		"as the Account Number Length {0} requires: {2}"
+	).format(length, length + 1, ", ".join(escape_html(n) for n in numbers))
+
+
+def assert_account_number_lengths(transactions, filters):
+	"""Stop an export whose Konto / Gegenkonto numbers don't fit the Account Number Length (GitLab #95)."""
+	length = filters.get("account_number_length")
+	wrong = get_account_numbers_with_wrong_length(transactions, length)
+	if wrong:
+		frappe.throw(get_wrong_length_message(wrong, length), title=_("Account numbers don't fit"))
 
 
 def get_datev_export_filter_values(company):
@@ -270,6 +332,8 @@ def prepare_buchungsstapel_transactions(filters):
 	transactions = group_journal_entry_buchungsstapel(transactions, filters)
 	# Before mapping, so a DATEV Mapping on the same column still wins
 	transactions = set_eu_vat_id_on_invoice_rows(transactions, filters)
+	# Before mapping too: a DATEV Mapping on a KOST column still wins (GitLab #83)
+	transactions = apply_kost_columns(transactions, filters)
 	transactions = apply_buchungsstapel_mapping(transactions, filters)
 	transactions = keep_soll_haben_with_personenkonto(transactions)
 	# After mapping and the S/H follow-up, so the final S/H decides
@@ -442,6 +506,7 @@ def build_datev_export_filters(company, from_date, to_date, voucher_type=None):
 
 def get_datev_csv_files(filters):
 	transactions = prepare_buchungsstapel_transactions(filters)
+	assert_account_number_lengths(transactions, filters)
 	# Master data only for what the Buchungsstapel uses (GitLab #76)
 	used = collect_used_master_data(transactions, filters)
 	account_names = get_account_names(filters, used["account_numbers"])
@@ -1039,7 +1104,8 @@ def get_grouped_invoice_rows(voucher_type, voucher_no, voucher_rows, filters):
 
 		bu_schluessel = item.get("custom_bu_schlussel") or ""
 		tax_grouping_key = get_invoice_item_tax_grouping_key(item)
-		group_key = (item_konto, tax_grouping_key)
+		# Items of different spheres (or other KOST values) stay apart (GitLab #83)
+		group_key = (item_konto, tax_grouping_key, get_kost_grouping_key(item, filters))
 		# The grouping key holds the item tax rate, so one group has one rate
 		group_tax_rates.setdefault(group_key, get_invoice_item_tax_rate_total(item, tax_accounts))
 
@@ -1052,6 +1118,7 @@ def get_grouped_invoice_rows(voucher_type, voucher_no, voucher_rows, filters):
 				bu_schluessel=bu_schluessel,
 				amount=amount,
 			)
+			set_kost_values(grouped_rows[group_key], item, filters)
 			continue
 
 		existing_amount = Decimal(str(grouped_rows[group_key]["Umsatz (ohne Soll/Haben-Kz)"]))
@@ -1484,6 +1551,9 @@ def get_grouped_payment_entry_rows(voucher_no, voucher_rows, filters):
 		row["Umsatz (ohne Soll/Haben-Kz)"] = to_datev_amount(flt(bank_row.get("Umsatz (ohne Soll/Haben-Kz)")))
 		row["Beleginfo - Art 2"] = None
 		row["Beleginfo - Inhalt 2"] = None
+		# No single invoice date either (GitLab #105)
+		row["Leistungsdatum"] = None
+		row["Datum Zuord. Steuerperiode"] = None
 		return [row]
 
 	rows = []
@@ -1651,12 +1721,18 @@ def get_grouped_journal_entry_rows(voucher_no, voucher_rows, filters):
 
 	soll_row, haben_row = get_journal_entry_transfer_rows(voucher_doc)
 	if soll_row:
-		return get_grouped_journal_entry_transfer_rows(voucher_rows, soll_row, haben_row)
+		return get_grouped_journal_entry_transfer_rows(voucher_rows, soll_row, haben_row, filters)
 
 	party_row, counter_row = get_journal_entry_party_pair_rows(voucher_doc)
 	if party_row:
 		return get_grouped_journal_entry_party_pair_rows(
 			voucher_rows, voucher_doc, party_row, counter_row, filters
+		)
+
+	anchor_row, split_rows, unmatched_tax_rows = get_journal_entry_anchor_split(voucher_doc)
+	if anchor_row:
+		return get_grouped_journal_entry_anchor_rows(
+			voucher_rows, anchor_row, split_rows, unmatched_tax_rows, filters
 		)
 
 	party_row, grouped_row_inputs = get_qualifying_journal_entry_grouping(voucher_doc)
@@ -1698,6 +1774,7 @@ def get_grouped_journal_entry_rows(voucher_no, voucher_rows, filters):
 		grouped_row["Konto"] = konto
 		grouped_row["Gegenkonto (ohne BU-Schlüssel)"] = gegenkonto
 		grouped_row["BU-Schlüssel"] = get_business_row_bu_schluessel(business_row, tax_row)
+		set_kost_values(grouped_row, business_row, filters)
 		grouped_row["_datev_party_no"] = party_no
 		grouped_row["_datev_party_column"] = "Gegenkonto (ohne BU-Schlüssel)"
 		grouped_rows.append(grouped_row)
@@ -1705,7 +1782,7 @@ def get_grouped_journal_entry_rows(voucher_no, voucher_rows, filters):
 	return merge_journal_entry_datev_rows(grouped_rows)
 
 
-def get_grouped_journal_entry_transfer_rows(voucher_rows, soll_row, haben_row):
+def get_grouped_journal_entry_transfer_rows(voucher_rows, soll_row, haben_row, filters=None):
 	"""
 	Collapse a party-less two-row transfer (e.g. Bank an Kasse) into one row.
 
@@ -1735,7 +1812,18 @@ def get_grouped_journal_entry_transfer_rows(voucher_rows, soll_row, haben_row):
 	grouped_row["Konto"] = konto
 	grouped_row["Gegenkonto (ohne BU-Schlüssel)"] = gegenkonto
 	grouped_row["BU-Schlüssel"] = get_journal_entry_transfer_bu_schluessel(soll_row, haben_row)
+	# A cash booking (Kasse an Erlöse) takes the KOST of its Erlös/Aufwand row
+	profit_and_loss_row = get_journal_entry_profit_and_loss_row(soll_row, haben_row)
+	if profit_and_loss_row:
+		set_kost_values(grouped_row, profit_and_loss_row, filters)
 	return [grouped_row]
+
+
+def get_journal_entry_profit_and_loss_row(soll_row, haben_row):
+	for row in (soll_row, haben_row):
+		if get_journal_entry_account_root_type(row.get("account")) in PROFIT_AND_LOSS_ROOT_TYPES:
+			return row
+	return None
 
 
 def get_journal_entry_party_pair_rows(voucher_doc):
@@ -1818,6 +1906,219 @@ def get_grouped_journal_entry_party_pair_rows(voucher_rows, voucher_doc, party_r
 	grouped_row["_datev_party_column"] = "Konto"
 	grouped_row["_datev_party_pair_row"] = 1
 	return [grouped_row]
+
+
+def get_journal_entry_anchor_split(voucher_doc):
+	"""
+	Split a party-less multi-row Journal Entry around one anchor row (GitLab #108).
+
+	Returns (anchor_row, [(row, tax_row, tax_amount)], unmatched_tax_rows), else
+	(None, [], []). Qualifies when the JE has more than two amount rows, none with
+	a party or on both sides, and at least one Asset/Liability row that is no tax
+	row. The anchor is the largest of those; on a tie the first.
+
+	Every other row is booked against the anchor. A taxed Erlös/Aufwand row takes
+	its share of the matching VAT row (see match_journal_entry_anchor_tax_rows).
+	"""
+	account_rows = [row for row in (voucher_doc.get("accounts") or []) if has_journal_entry_amount(row)]
+	if len(account_rows) <= 2:
+		return None, [], []
+
+	for row in account_rows:
+		if has_journal_entry_party(row):
+			return None, [], []
+		if (get_journal_entry_debit_amount(row) > 0) == (get_journal_entry_credit_amount(row) > 0):
+			return None, [], []
+
+	tax_rows = [row for row in account_rows if is_journal_entry_tax_row(row)]
+	other_rows = [row for row in account_rows if not any(row is tax_row for tax_row in tax_rows)]
+	anchor_rows = [
+		row
+		for row in other_rows
+		if get_journal_entry_account_root_type(row.get("account")) in ANCHOR_ROOT_TYPES
+	]
+	if not anchor_rows:
+		return None, [], []
+
+	# max() keeps the first of equal amounts
+	anchor_row = max(anchor_rows, key=get_journal_entry_row_amount)
+	other_rows = [row for row in other_rows if row is not anchor_row]
+	taxed_rows = get_journal_entry_taxed_rows(other_rows, voucher_doc.get("company"))
+	tax_by_row, unmatched_tax_rows = match_journal_entry_anchor_tax_rows(taxed_rows, tax_rows)
+
+	split_rows = []
+	for index, row in enumerate(other_rows):
+		tax_row, tax_amount = tax_by_row.get(index, (None, Decimal("0")))
+		split_rows.append((row, tax_row, tax_amount))
+	return anchor_row, split_rows, unmatched_tax_rows
+
+
+def get_journal_entry_taxed_rows(rows, company):
+	"""
+	{index: row} of the Erlös/Aufwand rows that carry tax: an Item Tax Template,
+	a BU-Schlüssel or an Automatikkonto (GitLab #108).
+	"""
+	automatic_accounts = None
+	taxed_rows = {}
+	for index, row in enumerate(rows):
+		if get_journal_entry_account_root_type(row.get("account")) not in PROFIT_AND_LOSS_ROOT_TYPES:
+			continue
+		if row.get("custom_item_tax_template") or row.get("custom_bu_schlussel"):
+			taxed_rows[index] = row
+			continue
+		if automatic_accounts is None:
+			automatic_accounts = get_automatic_account_numbers(company)
+		if cstr(get_journal_entry_export_account_number(row)) in automatic_accounts:
+			taxed_rows[index] = row
+	return taxed_rows
+
+
+def match_journal_entry_anchor_tax_rows(taxed_rows, tax_rows):
+	"""
+	Spread each VAT row over the taxed rows it belongs to (GitLab #108).
+
+	A taxed row belongs to a VAT row on the same side whose account is that of its
+	Item Tax Template, or whose rate is its rate (Item Tax Template, or the rate in
+	the account name). A row without a known rate takes the only VAT account on its
+	side. Among several VAT rows the one on the row's Cost Center wins. A VAT row
+	shared by several rows is split by their net amounts; the last row takes the
+	rounding difference.
+
+	Returns ({index: (tax_row, tax_amount)}, unmatched tax rows).
+	"""
+	rows_by_tax_row = {}
+	for index, row in taxed_rows.items():
+		tax_row = get_journal_entry_anchor_tax_row(row, tax_rows)
+		if tax_row is not None:
+			rows_by_tax_row.setdefault(id(tax_row), []).append(index)
+
+	tax_by_row = {}
+	unmatched_tax_rows = []
+	for tax_row in tax_rows:
+		indexes = rows_by_tax_row.get(id(tax_row))
+		if not indexes:
+			unmatched_tax_rows.append(tax_row)
+			continue
+
+		tax_total = get_journal_entry_row_amount(tax_row)
+		net_total = sum(get_journal_entry_row_amount(taxed_rows[index]) for index in indexes)
+		remaining = tax_total
+		for position, index in enumerate(indexes):
+			if position == len(indexes) - 1:
+				share = remaining
+			else:
+				share = (tax_total * get_journal_entry_row_amount(taxed_rows[index]) / net_total).quantize(
+					Decimal("0.01"), rounding=ROUND_HALF_UP
+				)
+			remaining -= share
+			tax_by_row[index] = (tax_row, share)
+
+	return tax_by_row, unmatched_tax_rows
+
+
+def get_journal_entry_anchor_tax_row(row, tax_rows):
+	is_debit = get_journal_entry_debit_amount(row) > 0
+	candidates = [
+		tax_row for tax_row in tax_rows if (get_journal_entry_debit_amount(tax_row) > 0) == is_debit
+	]
+
+	tax_rate = get_journal_entry_account_tax_rate(row)
+	template = row.get("custom_item_tax_template")
+	if template:
+		matches = [tax_row for tax_row in candidates if tax_row.get("custom_item_tax_template") == template]
+		if not matches:
+			from datev.datev.journal_entry import get_item_tax_template_details
+
+			details = get_item_tax_template_details(template) or {}
+			matches = [
+				tax_row for tax_row in candidates if tax_row.get("account") == details.get("tax_account")
+			]
+			tax_rate = normalize_tax_rate_key(details.get("tax_rate") or "") or tax_rate
+		if matches:
+			candidates, tax_rate = matches, ""
+
+	if tax_rate:
+		candidates = [
+			tax_row for tax_row in candidates if get_journal_entry_tax_row_rate(tax_row) == tax_rate
+		]
+
+	same_cost_center = [
+		tax_row for tax_row in candidates if tax_row.get("cost_center") == row.get("cost_center")
+	]
+	candidates = same_cost_center or candidates
+	if len({tax_row.get("account") for tax_row in candidates}) != 1:
+		return None
+	return candidates[0]
+
+
+def get_journal_entry_tax_row_rate(tax_row):
+	"""Rate of a VAT row: from the account name, else the account's Tax Rate."""
+	tax_rate = get_journal_entry_account_tax_rate(tax_row)
+	if tax_rate or not tax_row.get("account"):
+		return tax_rate
+
+	return normalize_tax_rate_key(frappe.db.get_value("Account", tax_row.get("account"), "tax_rate") or "")
+
+
+def get_grouped_journal_entry_anchor_rows(voucher_rows, anchor_row, split_rows, unmatched_tax_rows, filters):
+	"""
+	One DATEV row per other row against the anchor (GitLab #108).
+
+	Like a transfer, Konto is the debited side and S/H is always S. A taxed
+	Erlös/Aufwand row exports gross with its own BU; its VAT row is absorbed. A VAT
+	row without such a row exports on its own. Each row keeps the KOST of its source
+	row. A row on the anchor's own account books nothing and is left out.
+	"""
+	anchor_no = get_journal_entry_export_account_number(anchor_row)
+	if not anchor_no:
+		return voucher_rows
+
+	base_row = next(
+		(row for row in voucher_rows if row.get("Soll/Haben-Kennzeichen") == "S"),
+		voucher_rows[0],
+	)
+	inputs = list(split_rows) + [(tax_row, None, None) for tax_row in unmatched_tax_rows]
+
+	grouped_rows = []
+	for row, tax_row, tax_amount in inputs:
+		row_no = get_journal_entry_export_account_number(row)
+		if not row_no:
+			return voucher_rows
+		if cstr(row_no) == cstr(anchor_no):
+			continue
+
+		bu_schluessel = ""
+		if tax_amount is not None and (
+			get_journal_entry_account_root_type(row.get("account")) in PROFIT_AND_LOSS_ROOT_TYPES
+		):
+			bu_schluessel = get_business_row_bu_schluessel(row, tax_row)
+
+		amount = get_journal_entry_row_amount(row) + (tax_amount or 0)
+		if get_journal_entry_debit_amount(row) > 0:
+			konto, gegenkonto = row_no, anchor_no
+		else:
+			konto, gegenkonto = anchor_no, row_no
+
+		grouped_row = dict(base_row)
+		grouped_row["Umsatz (ohne Soll/Haben-Kz)"] = abs(
+			Decimal(str(amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+		)
+		grouped_row["Soll/Haben-Kennzeichen"] = "S"
+		grouped_row["Konto"] = konto
+		grouped_row["Gegenkonto (ohne BU-Schlüssel)"] = gegenkonto
+		grouped_row["BU-Schlüssel"] = bu_schluessel
+		set_kost_values(grouped_row, row, filters)
+		grouped_row["_datev_anchor_row"] = 1
+		grouped_rows.append(grouped_row)
+
+	return merge_journal_entry_datev_rows(grouped_rows)
+
+
+def get_journal_entry_anchor_warnings(unmatched_tax_rows):
+	return [
+		_("VAT row {0} could not be matched to a revenue or expense row").format(tax_row.get("idx"))
+		for tax_row in unmatched_tax_rows
+	]
 
 
 def get_journal_entry_transfer_bu_schluessel(soll_row, haben_row):
@@ -1955,6 +2256,8 @@ def merge_journal_entry_datev_rows(grouped_rows):
 			row.get("BU-Schlüssel") or "",
 			row.get("Soll/Haben-Kennzeichen") or "",
 			row.get("Gegenkonto (ohne BU-Schlüssel)") or "",
+			row.get("_datev_kost1") or "",
+			row.get("_datev_kost2") or "",
 		)
 		if group_key not in merged:
 			merged[group_key] = dict(row)
@@ -2313,11 +2616,22 @@ def get_payment_entry_params(filters):
 		, 'Buchungstag' as 'Beleginfo - Art 6'
 		, pe.reference_date as 'Beleginfo - Inhalt 6'
 		, '' as 'Fälligkeit'
+		-- The settled invoice's date; empty on the bank row and unallocated amounts (GitLab #105)
+		, COALESCE(ref_si.posting_date, ref_pi.posting_date) as 'Leistungsdatum'
+		, COALESCE(ref_si.posting_date, ref_pi.posting_date) as 'Datum Zuord. Steuerperiode'
 	"""
 
 	extra_joins = """
 		LEFT JOIN `tabPayment Entry` pe
 		ON gl.voucher_no = pe.name
+
+		LEFT JOIN `tabSales Invoice` ref_si
+		ON gl.against_voucher_type = 'Sales Invoice'
+		AND gl.against_voucher = ref_si.name
+
+		LEFT JOIN `tabPurchase Invoice` ref_pi
+		ON gl.against_voucher_type = 'Purchase Invoice'
+		AND gl.against_voucher = ref_pi.name
 	"""
 
 	extra_filters = """
@@ -2336,6 +2650,9 @@ def get_sales_invoice_params(filters):
 		, '' as 'Beleginfo - Inhalt 6'
 		-- DATEV allows no Fälligkeit on a Gutschrift (REW02890, GitLab #97)
 		, CASE WHEN si.is_return = 1 THEN NULL ELSE si.due_date END as 'Fälligkeit'
+		-- Leistungsdatum and Datum Zuord. Steuerperiode: the invoice date (GitLab #105)
+		, si.posting_date as 'Leistungsdatum'
+		, si.posting_date as 'Datum Zuord. Steuerperiode'
 	"""
 
 	extra_joins = """
@@ -2360,6 +2677,9 @@ def get_purchase_invoice_params(filters):
 		, pi.bill_date as 'Beleginfo - Inhalt 6'
 		-- DATEV allows no Fälligkeit on a Gutschrift (REW02890, GitLab #97)
 		, CASE WHEN pi.is_return = 1 THEN NULL ELSE pi.due_date END as 'Fälligkeit'
+		-- Leistungsdatum and Datum Zuord. Steuerperiode: the invoice date (GitLab #105)
+		, pi.posting_date as 'Leistungsdatum'
+		, pi.posting_date as 'Datum Zuord. Steuerperiode'
 	"""
 
 	extra_joins = """
@@ -2382,6 +2702,8 @@ def get_journal_entry_params(filters):
 		, '' as 'Beleginfo - Art 6'
 		, '' as 'Beleginfo - Inhalt 6'
 		, '' as 'Fälligkeit'
+		, '' as 'Leistungsdatum'
+		, '' as 'Datum Zuord. Steuerperiode'
 	"""
 
 	extra_joins = """
@@ -2405,6 +2727,8 @@ def get_generic_params(filters):
 		, '' as 'Beleginfo - Art 6'
 		, '' as 'Beleginfo - Inhalt 6'
 		, '' as 'Fälligkeit'
+		, '' as 'Leistungsdatum'
+		, '' as 'Datum Zuord. Steuerperiode'
 	"""
 	extra_joins = ""
 
@@ -2470,6 +2794,7 @@ def run_query(filters, extra_fields, extra_joins, extra_filters, as_dict=1):
 			par.debtor_creditor_number as 'Beleginfo - Inhalt 4'
 
 			{cancelled_fields}
+			{kost_fields}
 			{extra_fields}
 
 		FROM `tabGL Entry` gl
@@ -2494,6 +2819,7 @@ def run_query(filters, extra_fields, extra_joins, extra_filters, as_dict=1):
 
 		ORDER BY gl.posting_date, gl.voucher_no""".format(
 		cancelled_fields=cancelled_fields,
+		kost_fields=get_kost_query_fields(filters),
 		cancelled_filter=cancelled_filter,
 		extra_fields=extra_fields,
 		extra_joins=extra_joins,
@@ -2733,6 +3059,10 @@ def get_mapping_target_column(row, map_to_column):
 		return None
 
 	if row.get("_datev_invoice_row") and map_to_column in ACCOUNT_MAP_COLUMNS:
+		return None
+
+	if row.get("_datev_anchor_row") and map_to_column in ACCOUNT_MAP_COLUMNS:
+		# Each row has its own accounts; the header has one pair at most (GitLab #108)
 		return None
 
 	if row.get("_datev_party_pair_row") and map_to_column in ACCOUNT_MAP_COLUMNS:

@@ -12,6 +12,16 @@ frappe.ui.form.on("DATEV Settings", {
 			frm.add_custom_button(__("Fill DATEV Fields"), () =>
 				open_fill_datev_fields_dialog(frm)
 			);
+			// a completed Chart of Accounts Switch sends the user here to refresh the fields
+			if (frappe.route_options && frappe.route_options.refresh_datev_fields) {
+				frappe.route_options = null;
+				open_fill_datev_fields_dialog(frm, { refresh: 1 });
+			}
+		}
+		if (!frm.is_new()) {
+			frm.add_custom_button(__("Switch Chart of Accounts"), () =>
+				frappe.new_doc("Chart of Accounts Switch", { company: frm.doc.name })
+			);
 		}
 		if (!frm.is_new() && frm.doc.personenkonto_mode) {
 			frm.add_custom_button(__("Assign Personenkonten"), () =>
@@ -19,6 +29,13 @@ frappe.ui.form.on("DATEV Settings", {
 			);
 		}
 		set_tax_id_field_options(frm);
+		set_kost_source_options(frm);
+		add_setup_spheres_button(frm);
+		lock_account_number_length(frm);
+	},
+
+	account_number_length(frm) {
+		frm.set_value("personenkonto_length", cint(frm.doc.account_number_length) + 1);
 	},
 
 	belege_transfer(frm) {
@@ -61,12 +78,29 @@ frappe.ui.form.on("DATEV Settings", "onload", (frm) => {
 	});
 });
 
+// Once the company has bookings the length only changes together with the accounts (GitLab #95).
+// The server refuses the change as well; this only makes it visible.
+function lock_account_number_length(frm) {
+	const locked = Boolean(frm.doc.__onload && frm.doc.__onload.has_gl_entries);
+	frm.set_df_property("account_number_length", "read_only", locked ? 1 : 0);
+	if (locked) {
+		frm.set_df_property(
+			"account_number_length",
+			"description",
+			__(
+				"Locked: {0} already has bookings. Changing the length alone would renumber no account, and the export would mix up Sachkonten and Personenkonten.",
+				[frappe.utils.escape_html(frm.doc.client)]
+			)
+		);
+	}
+}
+
 // Fill DATEV fields on submitted records (GitLab #82). Preview and run are
 // background jobs; the dialog asks for the result until the job is done.
 const FILL_METHOD = "datev.datev.fill_datev_fields";
 const FILL_POLL_MS = 2000;
 
-function open_fill_datev_fields_dialog(frm) {
+function open_fill_datev_fields_dialog(frm, defaults = {}) {
 	const company = frm.doc.name;
 	const dialog = new frappe.ui.Dialog({
 		title: __("Fill DATEV Fields"),
@@ -89,6 +123,7 @@ function open_fill_datev_fields_dialog(frm) {
 			{
 				fieldtype: "Check",
 				fieldname: "refresh",
+				default: defaults.refresh || 0,
 				label: __("Refresh fields that already have a value"),
 				description: __(
 					"Needed after accounts were renumbered. A BU-Schlüssel typed on a Journal Entry row is kept."
@@ -505,4 +540,44 @@ function set_tax_id_field_options(frm) {
 			}
 		});
 	});
+}
+
+// KOST1/KOST2 (GitLab #83): Cost Center, Project and the enabled Accounting Dimensions.
+// The code table offers only the doctypes chosen as a KOST source.
+function set_kost_source_options(frm) {
+	frappe.call("datev.datev.kost.get_kost_source_options").then((r) => {
+		const options = r.message || [];
+		frm.kost_source_doctypes = Object.fromEntries(options.map((o) => [o.value, o.doctype]));
+		["kost1_source", "kost2_source"].forEach((fieldname) =>
+			frm.set_df_property(
+				fieldname,
+				"options",
+				options.map((o) => ({ value: o.value, label: o.label }))
+			)
+		);
+	});
+	frm.set_query("link_doctype", "kost_codes", () => {
+		const doctypes = ["kost1_source", "kost2_source"]
+			.map((fieldname) => (frm.kost_source_doctypes || {})[frm.doc[fieldname]])
+			.filter(Boolean);
+		return { filters: { name: ["in", doctypes] } };
+	});
+}
+
+// SKR42 (GitLab #83): spheres as KOST1, e.g. for a company switched to SKR42 after it was created.
+// A new SKR42 company gets them on creation; the button is only shown while KOST is empty.
+function add_setup_spheres_button(frm) {
+	if (frm.is_new() || frm.doc.kost1_source || frm.doc.kost2_source) return;
+	frm.add_custom_button(__("Set Up SKR42 Spheres"), () =>
+		frappe.confirm(
+			__(
+				"Create the DATEV spheres 1–4 and 9, the Accounting Dimension Sphere with Sammelposten as default for {0}, and fill KOST1 from the sphere number?",
+				[frappe.utils.escape_html(frm.doc.client)]
+			),
+			() =>
+				frappe
+					.call("datev.datev.sphere.setup_spheres", { company: frm.doc.client })
+					.then(() => frm.reload_doc())
+		)
+	);
 }

@@ -7,6 +7,8 @@ from frappe.utils import flt
 
 from datev.datev.report.datev.datev import (
 	get_journal_entry_account_type,
+	get_journal_entry_anchor_split,
+	get_journal_entry_anchor_warnings,
 	get_journal_entry_export_account_number,
 	get_journal_entry_party_pair_rows,
 	get_journal_entry_row_amount,
@@ -439,6 +441,20 @@ def get_journal_entry_datev_preview(doc):
 			"party_account_type": "Both",
 			"transfer": True,
 			"party_less": True,
+		}
+
+	anchor_row, split_rows, unmatched_tax_rows = get_journal_entry_anchor_split(doc)
+	if anchor_row:
+		# Party-less multi-row entry: every other row against the anchor (GitLab #108)
+		return {
+			"grouped": True,
+			"rows": len(split_rows) + len(unmatched_tax_rows),
+			"missing_bu": [],
+			"direction": None,
+			"party_account_type": "Both",
+			"transfer": False,
+			"party_less": True,
+			"warnings": get_journal_entry_anchor_warnings(unmatched_tax_rows),
 		}
 
 	direction = get_journal_entry_datev_direction(doc)
