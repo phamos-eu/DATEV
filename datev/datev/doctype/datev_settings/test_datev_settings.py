@@ -105,3 +105,17 @@ class TestDATEVSettings(TestCase):
 
 		self.assertEqual(filter_values["payment_line_mode"], "per_payment")
 		self.assertEqual(filter_values["payment_belegfeld_1"], "invoice")
+
+	def test_account_number_length_for_preview_and_export(self):
+		# The report preview tells Personenkonten from Sachkonten too (GitLab #112)
+		for stored, expected in ((5, 5), (None, 4)):
+			settings = frappe._dict(
+				{"temporary_against_account_number": "9090", "account_number_length": stored}
+			)
+			with patch(
+				"datev.datev.report.datev.datev.frappe.get_cached_doc",
+				return_value=settings,
+			):
+				filter_values = get_datev_export_filter_values("_Test GmbH")
+
+			self.assertEqual(filter_values["account_number_length"], expected)
