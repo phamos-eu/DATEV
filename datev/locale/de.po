@@ -1487,11 +1487,11 @@ msgstr ""
 
 #: datev/datev/doctype/datev_export/datev_export.js:5
 msgid ""
-"Some Customers or Suppliers have no Debitor/Kreditor number and are missing "
-"from the master data files. See Master Data Warnings."
+"This export has points to check before you send it to DATEV. See Master "
+"Data Warnings."
 msgstr ""
-"Einige Kunden oder Lieferanten haben keine Debitoren-/Kreditorennummer und "
-"fehlen in den Stammdatendateien. Siehe Hinweise zu Stammdaten."
+"Dieser Export enthält Punkte, die vor dem Versand an DATEV zu prüfen sind. "
+"Siehe Hinweise zu Stammdaten."
 
 #. Label of the status (Select) field in DocType 'DATEV Export'
 #: datev/datev/doctype/datev_export/datev_export.json:85
@@ -1618,10 +1618,13 @@ msgstr "Nicht angekreuzt: alle aktiven Kunden und Lieferanten."
 #. Description of the 'Master Data Warnings' (Small Text) field in DocType
 #. 'DATEV Export'
 #: datev/datev/doctype/datev_export/datev_export.json:136
-msgid "Used in the Buchungsstapel but left out of the Debitoren/Kreditoren files"
+msgid ""
+"Parties used in the Buchungsstapel but left out of the Debitoren/Kreditoren "
+"files, and invoices whose rows miss the invoice total"
 msgstr ""
-"Im Buchungsstapel verwendet, aber nicht in den Debitoren-/Kreditorendateien "
-"enthalten"
+"Im Buchungsstapel verwendete Parteien, die nicht in den "
+"Debitoren-/Kreditorendateien enthalten sind, und Rechnungen, deren Zeilen "
+"nicht den Rechnungsbetrag ergeben"
 
 #: datev/datev/page/datev/datev.js:205
 msgid "View"
@@ -3415,3 +3418,7 @@ msgstr "Optional. Wird als Zusatzinformation – Art in jede Zeile mit einem KOS
 
 msgid "{0}: DATEV allows at most {1} characters, {2} has {3}."
 msgstr "{0}: DATEV erlaubt höchstens {1} Zeichen, {2} hat {3}."
+
+#: datev/datev/report/datev/datev.py
+msgid "{0} {1}: the export rows add up to {2}, not {3} ({4}). Check the DATEV account and tax of its items."
+msgstr "{0} {1}: Die Exportzeilen ergeben {2} statt {3} ({4}). Bitte DATEV-Konto und Steuer der Positionen prüfen."
